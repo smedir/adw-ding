@@ -755,6 +755,7 @@ var DesktopManager = class {
         }
         let menu = this._createDesktopBackgroundMenu();
         let menuPopover = Gtk.PopoverMenu.new_from_model_full(menu, Gtk.PopoverMenuFlags.NESTED);
+        menuPopover.add_css_class('desktopmenu');
         let rect = new Gdk.Rectangle();
         rect.x = x;
         rect.y = y;
@@ -1288,7 +1289,6 @@ var DesktopManager = class {
 
     _createDesktopBackgroundMenu() {
         let menuContainer = new Gio.Menu();
-        //this._menu.add_css_class('desktopmenu');
         let section = this._newSection(menuContainer);
         this._newMenuElement(_('New Folder'), "new-folder", section);
 
