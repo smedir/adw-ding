@@ -731,82 +731,6 @@ var DesktopManager = class {
         this._desktopMenu.showDesktopMenu(x, y, grid);
     }
 
-
-    async _updateClipBoard() {
-        let atom = Gdk.Atom.intern('CLIPBOARD', false);
-        let atom2 = Gdk.Atom.intern('x-special/gnome-copied-files', false);
-        let clipboard = Gtk.Clipboard.get(atom);
-        this._isCut = false;
-        this._clipboardFiles = null;
-        /*
-            * Reading the clipboard does an IPC round-trip to the clipboard owner, which can take arbitrarily long
-            * (a busy or hung owner, or a very big clipboard), so it is done asynchronously to avoid blocking the
-            * desktop. Remember which request is the most recent one, so a slow reply can never overwrite the
-            * result of a newer request.
-            */
-        const requestId = ++this._clipboardRequestId;
-        /*
-            * Before Gnome Shell 40, St API couldn't access binary data in the clipboard, only text data. Also, the
-            * original Desktop Icons was a pure extension, so it was limited to what Clutter and St offered. That was
-            * the reason why Nautilus accepted a text format for CUT and COPY operations in the form
-            *
-            *     x-special/nautilus-clipboard
-            *     OPERATION
-            *     FILE_URI
-            *     [FILE_URI]
-            *     [...]
-            *
-            * In Gnome Shell 40, St was enhanced and now it supports binary data; that's why Nautilus migrated to a
-            * binary format identified by the atom 'x-special/gnome-copied-files', where the CUT or COPY operation is
-            * shared.
-            *
-            * To maintain compatibility, we first check if there's binary data in that atom, and if not, we check if
-            * there is text data in the old format.
-            */
-        let text;
-        const data = await this._readClipboardContents(clipboard, atom2);
-        if (data) {
-            text = `x-special/nautilus-clipboard\n${ByteArray.toString(data)}\n`;
-        } else {
-            text = await this._readClipboardText(clipboard);
-            if (text && !text.endsWith('\n')) {
-                text += '\n';
-            }
-        }
-        // A newer request was started while this one was in flight; let it win.
-        if (requestId !== this._clipboardRequestId) {
-            return false;
-        }
-        this._setClipboardContent(text);
-        return true;
-    }
-
-    _readClipboardContents(clipboard, atom) {
-        return new Promise(resolve => {
-            // The SelectionData is only valid inside the callback, so the bytes must be
-            // extracted here, not after the await. It is non-null even when the target is
-            // unavailable, with a negative length.
-            clipboard.request_contents(atom, (clip, data) => {
-                resolve(data && (data.get_length() > 0) ? data.get_data() : null);
-            });
-        });
-    }
-
-    _readClipboardText(clipboard) {
-        return new Promise(resolve => {
-            clipboard.request_text((clip, text) => resolve(text));
-        });
-    }
-
-    _setClipboardContent(text) {
-        let [valid, isCut, files] = this._parseClipboardText(text);
-        if (valid) {
-            this._isCut = isCut;
-            this._clipboardFiles = files;
-        }
-        this._pasteMenuItem.set_sensitive(valid);
-    }
-
     showPopup() {
         this._popupCounter++;
     }
@@ -1190,18 +1114,6 @@ var DesktopManager = class {
             if (fileItem.isAllSelectable) {
                 fileItem.setSelected();
             }
-        }
-    }
-
-    doPaste() {
-        if (this._clipboardFiles === null) {
-            return;
-        }
-        let desktopDir = this._desktopDir.get_uri();
-        if (this._isCut) {
-            DBusUtils.RemoteFileOperations.MoveURIsRemote(this._clipboardFiles, desktopDir);
-        } else {
-            DBusUtils.RemoteFileOperations.CopyURIsRemote(this._clipboardFiles, desktopDir);
         }
     }
 
