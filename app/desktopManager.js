@@ -1554,11 +1554,11 @@ var DesktopManager = class {
     }
 
     doCopy() {
-        dndClipboardUtils.manageCutCopy({ copy: true, fileList: this.getCurrentSelection() });
+        dndClipboardUtils.manageCutCopy({ copy: true, fileList: this.getCurrentSelection(false) });
     }
 
     doCut() {
-        dndClipboardUtils.manageCutCopy({ copy: false, fileList: this.getCurrentSelection() });
+        dndClipboardUtils.manageCutCopy({ copy: false, fileList: this.getCurrentSelection(false) });
     }
 
     doTrash() {
@@ -1606,7 +1606,7 @@ var DesktopManager = class {
         return false;
     }
 
-    getCurrentSelection(getUri) {
+    getCurrentSelection(getUri = false) {
         let listToTrash = [];
         for (let fileItem of this._fileList) {
             if ((fileItem.isSelected) || (fileItem.isKeyboardSelected)) {
