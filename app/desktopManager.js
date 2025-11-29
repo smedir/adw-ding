@@ -1015,7 +1015,6 @@ var DesktopManager = class {
         this._findFileWindow = new Gtk.Dialog({
             transientFor: window,
             use_header_bar: true,
-            window_position: Gtk.WindowPosition.CENTER_ON_PARENT,
             resizable: false,
         });
         this._findFileButton = this._findFileWindow.add_button(_('OK'), Gtk.ResponseType.OK);
@@ -1026,8 +1025,7 @@ var DesktopManager = class {
         DesktopIconsUtil.windowHidePagerTaskbarModal(this._findFileWindow, true);
         let contentArea = this._findFileWindow.get_content_area();
         this._findFileTextArea = new Gtk.Entry();
-        contentArea.pack_start(this._findFileTextArea, true, true, 5);
-        contentArea = undefined;
+        contentArea.append(this._findFileTextArea);
         this._findFileSignalManager = new SignalManager.SignalManager();
         this._findFileSignalManager.connectSignal(this._findFileTextArea, 'activate', () => {
             if (this._findFileButton.sensitive) {
@@ -1056,7 +1054,7 @@ var DesktopManager = class {
         } else {
             this.scanForFiles(null);
         }
-        this._findFileWindow.show_all();
+        this._findFileWindow.show();
         this._findFileSignalManager.connectSignal(this._findFileWindow, 'close', () => {
             this._findFileWindow.response(Gtk.ResponseType.CANCEL);
         });
