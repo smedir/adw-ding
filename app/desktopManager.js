@@ -1075,17 +1075,6 @@ var DesktopManager = class {
         } else {
             this.scanForFiles(null);
         }
-        /*this._findFileSignalManager.connectSignal(this._findFileWindow, 'close', () => {
-            this._findFileWindow.response(Gtk.ResponseType.CANCEL);
-        });*/
-        /*this._findFileSignalManager.connectSignal(this._findFileWindow, 'response', (actor, retval) => {
-            if (retval == Gtk.ResponseType.CANCEL) {
-                this.unselectAll();
-            }
-            this._findFileSignalManager.disconnectAllSignals();
-            this._findFileWindow.destroy();
-            this._findFileWindow = null;
-        });*/
     }
 
     _closeFindFiles(cancelled) {
