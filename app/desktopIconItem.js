@@ -196,7 +196,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
 
     _setCursor() {
         if (Prefs.nautilusSettings.get_string('click-policy') === 'single') {
-            this.container.set_cursor_from_name('hand');
+            this.container.set_cursor_from_name('pointer');
         } else {
             this.container.set_cursor(null);
         }
