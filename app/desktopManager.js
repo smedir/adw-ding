@@ -882,8 +882,7 @@ var DesktopManager = class {
             this.doCut();
             return true;
         } else if (isCtrl && ((keyval == Gdk.KEY_V) || (keyval == Gdk.KEY_v))) {
-            this._updateClipBoard();
-            this.doPaste();
+            this.doPaste(true).catch(e => {console.log(`Error doing paste from keyboard: ${e.message}\n${e.stack}`)});;
             return true;
         } else if (isAlt && (keyval == Gdk.KEY_Return)) {
             let currentSelection = this.getCurrentSelection(true);
@@ -965,6 +964,36 @@ var DesktopManager = class {
             return true;
         }
         return false;
+    }
+
+    async updateClipboard() {
+        this._clipboardFiles = null;
+        const clipboardData = await dndClipboardUtils.readClipboard([Enums.DndTargetInfo.GNOME_CLIPBOARD, Enums.DndTargetInfo.URI_LIST]);
+        if (clipboardData === null) {
+            return false;
+        }
+        const data = dndClipboardUtils.processFileList(clipboardData.mimetype, clipboardData.data);
+        if (!['cut', 'copy'].includes(data.action)) {
+            return false;
+        }
+        this._isCut = (data.action === 'cut');
+        this._clipboardFiles = data.files;
+        return true;
+    }
+
+    async doPaste(refresh) {
+        if (refresh) {
+            await this.updateClipboard();
+        }
+        if (this._clipboardFiles === null) {
+            return;
+        }
+        let desktopDir = this._desktopDir.get_uri();
+        if (this._isCut) {
+            DBusUtils.RemoteFileOperations.MoveURIsRemote(this._clipboardFiles, desktopDir);
+        } else {
+            DBusUtils.RemoteFileOperations.CopyURIsRemote(this._clipboardFiles, desktopDir);
+        }
     }
 
     unselectAll() {

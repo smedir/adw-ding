@@ -48,7 +48,7 @@ var DesktopMenu = class extends MenuHelper.MenuHelper {
         );
         this._desktopDir = DesktopIconsUtil.getDesktopDir();
         this._addActions();
-        this._updateClipboard().catch(e => {console.log(`Error updating clipboard: ${e.message}\n${e.stack}`)});
+        this._desktopManager.updateClipboard().catch(e => {console.log(`Error updating clipboard: ${e.message}\n${e.stack}`)});
     }
 
     setClickCoordinates(x, y) {
@@ -100,7 +100,7 @@ var DesktopMenu = class extends MenuHelper.MenuHelper {
         this._addNewAction('changeDesktopIconSettings', null, Prefs.showPreferences);
         this._addNewAction('new-folder', ["<Control><Shift>n"], () => this._desktopManager.doNewFolder());
         this._addNewAction('create-template', null, this._newDocument.bind(this), 's');
-        this._pasteAction = this._addNewAction('paste', null, () => this.doPaste(false));
+        this._pasteAction = this._addNewAction('paste', null, () => this._desktopManager.doPaste(false));
         this._addNewAction('undo', ["<Control>z"], () => {
             DBusUtils.RemoteFileOperations.UndoRemote();
         });
@@ -141,39 +141,8 @@ var DesktopMenu = class extends MenuHelper.MenuHelper {
         });
     }
 
-    async _updateClipboard() {
-        this._clipboardFiles = null;
-        this._pasteAction.enabled = false;
-        const clipboardData = await dndClipboardUtils.readClipboard([Enums.DndTargetInfo.GNOME_CLIPBOARD, Enums.DndTargetInfo.URI_LIST]);
-        if (clipboardData === null) {
-            return;
-        }
-        const data = dndClipboardUtils.processFileList(clipboardData.mimetype, clipboardData.data);
-        if (!['cut', 'copy'].includes(data.action)) {
-            return;
-        }
-        this._isCut = (data.action === 'cut');
-        this._clipboardFiles = data.files;
-        this._pasteAction.enabled = true;
-    }
-
-    async doPaste(refresh) {
-        if (refresh) {
-            await this._updateClipboard();
-        }
-        if (this._clipboardFiles === null) {
-            return;
-        }
-        let desktopDir = this._desktopDir.get_uri();
-        if (this._isCut) {
-            DBusUtils.RemoteFileOperations.MoveURIsRemote(this._clipboardFiles, desktopDir);
-        } else {
-            DBusUtils.RemoteFileOperations.CopyURIsRemote(this._clipboardFiles, desktopDir);
-        }
-    }
-
     async showDesktopMenu(x, y, grid) {
-        await this._updateClipboard();
+        this._pasteAction.enabled = false;
         if (this._lastBgMenu != null) {
             this._lastBgMenu.grid.remove(this._lastBgMenu.menuPopover);
         }
@@ -190,6 +159,7 @@ var DesktopMenu = class extends MenuHelper.MenuHelper {
         menuPopover.show();
         menuPopover.popup();
         this._lastBgMenu = { menuPopover, grid };
+        this._pasteAction.enabled = await this._desktopManager.updateClipboard();
     }
 
     _syncUndoRedo() {
