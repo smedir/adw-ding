@@ -111,22 +111,38 @@ async function deleteFile(file, info = null, cancellable = null,
  * @returns An Uint8Array with all the read data
  */
 async function readAll(stream) {
-    let returnData = new Uint8Array();
-    while(true) {
-        let readData = await new Promise((resolve, reject) => {
-            stream.read_bytes_async(1024, Gio.PRIORITY_DEFAULT, null, (obj, result) => {
-                const data = obj.read_bytes_finish(result);
-                resolve(data);
+    const chunks = [];
+    let totalLength = 0;
+    try {
+        while (true) {
+            let readData = await new Promise((resolve, reject) => {
+                stream.read_bytes_async(8192, GLib.PRIORITY_DEFAULT, null, (obj, result) => {
+                    try {
+                        resolve(obj.read_bytes_finish(result));
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
             });
-        });
-        if (readData.get_size() === 0) {
-            break;
+            if (readData.get_size() === 0) {
+                break;
+            }
+            const data = readData.get_data();
+            chunks.push(data);
+            totalLength += data.length;
         }
-        const data = readData.get_data();
-        let newData = new Uint8Array(returnData.length + data.length);
-        newData.set(returnData, 0);
-        newData.set(data, returnData.length);
-        returnData = newData;
+    } finally {
+        try {
+            stream.close(null);
+        } catch (e) {
+            // ignore close errors
+        }
+    }
+    const returnData = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+        returnData.set(chunk, offset);
+        offset += chunk.length;
     }
     return returnData;
 }
