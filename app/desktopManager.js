@@ -120,7 +120,6 @@ var DesktopManager = class {
         }
         this._clickX = 0;
         this._clickY = 0;
-        this._clipboardRequestId = 0;
         this._dragList = null;
         this.dragItem = null;
         this.thumbnailLoader = new Thumbnails.ThumbnailLoader(this, codePath);
