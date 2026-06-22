@@ -104,6 +104,10 @@ class ManageWindow {
         }
         this._signalIDs = [];
 
+        if (this._deferredControllerAttachId)
+            GLib.source_remove(this._deferredControllerAttachId);
+        this._deferredControllerAttachId = 0;
+
         if (this._checkOnAllWorkspacesID)
             GLib.source_remove(this._checkOnAllWorkspacesID);
         this._checkOnAllWorkspacesID = 0;
@@ -322,6 +326,53 @@ class ManageWindow {
             !raisedDesktopAsDockActive &&
             !dockWindowActive;
 
+        if (raisedDesktopAsDockActive)
+            this._raiseDesktopAsDockWindow();
+        else if (dockWindowActive)
+            this._makeWindowTypeDock();
+        else if (desktopWindowActive)
+            this._makeWindowTypeDesktop();
+        else
+            this._makeWindowTypeNormal();
+
+        this._scheduleDeferredControllerAttachment({
+            raisedDesktopAsDockActive,
+            dockWindowActive,
+            desktopWindowActive,
+        });
+    }
+
+    _scheduleDeferredControllerAttachment({
+        raisedDesktopAsDockActive,
+        dockWindowActive,
+        desktopWindowActive,
+    }) {
+        if (this._deferredControllerAttachId)
+            GLib.source_remove(this._deferredControllerAttachId);
+
+        this._deferredControllerAttachId = GLib.idle_add(
+            GLib.PRIORITY_LOW,
+            () => {
+                this._deferredControllerAttachId = 0;
+
+                if (!this._window)
+                    return GLib.SOURCE_REMOVE;
+
+                this._attachControllersDeferred({
+                    raisedDesktopAsDockActive,
+                    dockWindowActive,
+                    desktopWindowActive,
+                });
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _attachControllersDeferred({
+        raisedDesktopAsDockActive,
+        dockWindowActive,
+        desktopWindowActive,
+    }) {
         if (this._fixed)
             this._keepFixedWindowPosition();
 
@@ -350,13 +401,17 @@ class ManageWindow {
             this._window.unstick();
 
         if (raisedDesktopAsDockActive)
-            this._raiseDesktopAsDockWindow();
-        else if (dockWindowActive)
-            this._makeWindowTypeDock();
-        else if (desktopWindowActive)
-            this._makeWindowTypeDesktop();
-        else
-            this._makeWindowTypeNormal();
+            this._keepWindowUnFullScreen();
+        else if (dockWindowActive || desktopWindowActive)
+            this._keepWindowUnFullScreen();
+
+        if (raisedDesktopAsDockActive) {
+            this._keepWindowOnTop();
+            this._showWindowOnAllDesktops();
+        } else if (desktopWindowActive) {
+            const activateTopWindowOnWorkspace = true;
+            this._onIdleChangedStatusCallback({activateTopWindowOnWorkspace});
+        }
 
         if (this.windowInstanceId)
             this._trackWindowPosition();
@@ -695,22 +750,10 @@ class ManageWindow {
             return;
         }
 
-        // Window manager bug - it treats request to resize window
-        // to monitor size as a fullscreen window request as well and makes
-        // the window fullscreen for some apps.
-        // This makes intellihide for docks/panels hide from desktop window
-        this._keepWindowUnFullScreen();
-
-        const activateTopWindowOnWorkspace = true;
-        this._onIdleChangedStatusCallback({activateTopWindowOnWorkspace});
     }
 
     _raiseDesktopAsDockWindow() {
         this._makeWindowTypeNormal();
-        // Keep it raised without using DOCK so focus behavior stays normal.
-        this._keepWindowUnFullScreen();
-        this._keepWindowOnTop();
-        this._showWindowOnAllDesktops();
     }
 
     _makeWindowTypeNormal() {
@@ -742,7 +785,6 @@ class ManageWindow {
             return;
         }
 
-        this._keepWindowUnFullScreen();
     }
 
     refreshProperties(forceBehaviorRefresh = false) {
