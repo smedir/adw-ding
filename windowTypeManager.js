@@ -373,16 +373,16 @@ class ManageWindow {
         dockWindowActive,
         desktopWindowActive,
     }) {
+        const mutterManagedWindowType =
+            desktopWindowActive || dockWindowActive;
+
         if (this._fixed)
             this._keepFixedWindowPosition();
 
-        if (this._hideFromWindowList)
+        if (this._hideFromWindowList && !mutterManagedWindowType)
             this._keepWindowHidden();
-        else
+        else if (!mutterManagedWindowType)
             this._unhideWindow();
-
-        const mutterManagedWindowType =
-            desktopWindowActive || dockWindowActive;
 
         if (this._keepAtTop && !this._desktopWindow && !this._dockWindow)
             this._keepWindowOnTop();
@@ -739,17 +739,12 @@ class ManageWindow {
     }
 
     _makeWindowTypeDesktop() {
-        if (this._window.get_window_type() === Meta.WindowType.DESKTOP)
-            return;
+        this._keepWindowAtBottom();
+        this._showWindowOnAllDesktops();
+        this._keepWindowUnFullScreen();
 
-        if (typeof this._window.set_type === 'function') {
-            this._window.set_type(Meta.WindowType.DESKTOP);
-        } else {
-            console
-            .error('Meta.Window.set_type() is required for desktop windows');
-            return;
-        }
-
+        const activateTopWindowOnWorkspace = true;
+        this._onIdleChangedStatusCallback({activateTopWindowOnWorkspace});
     }
 
     _raiseDesktopAsDockWindow() {
@@ -757,15 +752,7 @@ class ManageWindow {
     }
 
     _makeWindowTypeNormal() {
-        if (this._window.get_window_type() === Meta.WindowType.NORMAL)
-            return;
-
-        if (typeof this._window.set_type === 'function') {
-            this._window.set_type(Meta.WindowType.NORMAL);
-        } else {
-            console
-            .error('Meta.Window.set_type() is required for normal windows');
-        }
+        return;
     }
 
     _onIdleActivateTopWindowOnActiveWorkspace() {
@@ -774,17 +761,9 @@ class ManageWindow {
     }
 
     _makeWindowTypeDock() {
-        if (this._window.get_window_type() === Meta.WindowType.DOCK)
-            return;
-
-        if (typeof this._window.set_type === 'function') {
-            this._window.set_type(Meta.WindowType.DOCK);
-        } else {
-            console
-            .error('Meta.Window.set_type() is required for dock windows');
-            return;
-        }
-
+        this._keepWindowOnTop();
+        this._showWindowOnAllDesktops();
+        this._keepWindowUnFullScreen();
     }
 
     refreshProperties(forceBehaviorRefresh = false) {
