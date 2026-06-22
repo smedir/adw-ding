@@ -330,9 +330,12 @@ class ManageWindow {
         else
             this._unhideWindow();
 
+        const mutterManagedWindowType =
+            desktopWindowActive || dockWindowActive;
+
         if (this._keepAtTop && !this._desktopWindow && !this._dockWindow)
             this._keepWindowOnTop();
-        else if (this._window.above)
+        else if (!mutterManagedWindowType && this._window.above)
             this._window.unmake_above();
 
         if (this._keepAtBottom && !this._desktopWindow && !this._dockWindow)
@@ -343,7 +346,7 @@ class ManageWindow {
             !this._dockWindow
         )
             this._showWindowOnAllDesktops();
-        else if (this._window.on_all_workspaces)
+        else if (!mutterManagedWindowType && this._window.on_all_workspaces)
             this._window.unstick();
 
         if (raisedDesktopAsDockActive)
