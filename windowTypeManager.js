@@ -739,6 +739,7 @@ class ManageWindow {
     }
 
     _makeWindowTypeDesktop() {
+        this._keepWindowHidden();
         this._keepWindowAtBottom();
         this._showWindowOnAllDesktops();
         this._keepWindowUnFullScreen();
@@ -752,7 +753,15 @@ class ManageWindow {
     }
 
     _makeWindowTypeNormal() {
-        return;
+        if (this._window.get_window_type() === Meta.WindowType.NORMAL)
+            return;
+
+        if (typeof this._window.set_type === 'function') {
+            this._window.set_type(Meta.WindowType.NORMAL);
+        } else {
+            console
+            .error('Meta.Window.set_type() is required for normal windows');
+        }
     }
 
     _onIdleActivateTopWindowOnActiveWorkspace() {
@@ -761,9 +770,16 @@ class ManageWindow {
     }
 
     _makeWindowTypeDock() {
-        this._keepWindowOnTop();
-        this._showWindowOnAllDesktops();
-        this._keepWindowUnFullScreen();
+        if (this._window.get_window_type() === Meta.WindowType.DOCK)
+            return;
+
+        if (typeof this._window.set_type === 'function') {
+            this._window.set_type(Meta.WindowType.DOCK);
+        } else {
+            console
+            .error('Meta.Window.set_type() is required for dock windows');
+            return;
+        }
     }
 
     refreshProperties(forceBehaviorRefresh = false) {
