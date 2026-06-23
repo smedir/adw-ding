@@ -85,7 +85,7 @@ const DisplayGrid = class {
 
             // Wayland compositor may hang on some high-resolution displays
             // unless windows are maximized before first map.
-            this._window.maximize();
+            // this._window.maximize();
 
             this._window.connect('map', () => {
                 if (!this._resolveMapped)
@@ -96,7 +96,7 @@ const DisplayGrid = class {
                 // be moved by the user by dragging down on top panel.
                 // So we unmaximize all windows after they are mapped
                 // as maximization is not needed anymore.
-                this._window.unmaximize();
+                // this._window.unmaximize();
             });
         } else {
             // Opaque black test window
