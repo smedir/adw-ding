@@ -90,10 +90,6 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         /* Disconnect signals */
         this.disconnectAllSignals();
         this.container = null;
-        this._eventBox = null;
-        this._shieldEventBox = null;
-        this._labelEventBox = null;
-        this._shieldLabelEventBox = null;
         this._icon = null;
         this._label = null;
         this._containerRectangle = null;
@@ -121,6 +117,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         this.container = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             halign: Gtk.Align.CENTER,
+            valign: Gtk.Align.START,
         });
         this.connectSignal(this.container, 'destroy', () => this._onDestroy());
 
@@ -134,16 +131,19 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             keep_aspect_ratio: true,
             halign: Gtk.Align.CENTER,
             valign: Gtk.Align.START,
+            vexpand: false,
         });
 
         this._label = new Gtk.Label({
             halign: Gtk.Align.CENTER,
+            valign: Gtk.Align.START,
+            vexpand: false,
             natural_wrap_mode: Gtk.NaturalWrapMode.WORD,
             ellipsize: Pango.EllipsizeMode.END,
             wrap: true,
             wrap_mode: Pango.WrapMode.WORD_CHAR,
             yalign: 0.0,
-            xalign: 0.0,
+            xalign: 0.5,
             justify: Gtk.Justification.CENTER,
             lines: 2,
         });
@@ -152,6 +152,9 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             can_focus: true,
             accessible_role: role,
         });
+        this._accessibleBox.append(new Gtk.Label({
+            vexpand: true,
+        }));
 
         if (this._desktopManager.darkText) {
             this._label.add_css_class('file-label-dark');
@@ -437,11 +440,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
     }
 
     _calculateOffset(widget) {
-        if (widget == this._eventBox) {
-            return [((this.width - this.iconwidth) / 2) + this._buttonPressInitialX, this._buttonPressInitialY];
-        } else {
-            return [((this.width - this.labelwidth) / 2) + this._buttonPressInitialX, (this.iconheight + 2) + this._buttonPressInitialY];
-        }
+        return [((this.width - this.labelwidth) / 2) + this._buttonPressInitialX, (this.iconheight + 2) + this._buttonPressInitialY];
     }
 
     _setDropDestination(dropDestination) {}
@@ -532,8 +531,8 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             }
 
             const iconTexture = Gdk.Texture.new_from_bytes(thumbnailData);
-            let width = Prefs.get_desired_width() - 8;
-            let height = Prefs.get_icon_size() - 8;
+            let width = Prefs.get_desired_width();
+            let height = Prefs.get_icon_size();
             const aspectRatio = iconTexture.width / iconTexture.height;
             if ((width / height) > aspectRatio)
                 width = height * aspectRatio;
@@ -544,8 +543,6 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             let icon = iconPaintableSnapshot.to_paintable(null);
             icon = this._addEmblemsToIconIfNeeded(icon);
             if (this._icon) {
-                this._icon.margin_top = 4;
-                this._icon.margin_bottom = 4;
                 this._icon.set_paintable(icon);
                 this._icon.show();
             } else {
