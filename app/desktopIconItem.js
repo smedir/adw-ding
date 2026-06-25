@@ -531,18 +531,22 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             }
 
             const iconTexture = Gdk.Texture.new_from_bytes(thumbnailData);
+            const icon_size = Prefs.get_icon_size();
             let width = Prefs.get_desired_width();
-            let height = Prefs.get_icon_size();
+            let height = icon_size;
             const aspectRatio = iconTexture.width / iconTexture.height;
             if ((width / height) > aspectRatio)
-                width = height * aspectRatio;
+                width = Math.floor(height * aspectRatio);
             else
-                height = width / aspectRatio;
+                height = Math.floor(width / aspectRatio);
             let iconPaintableSnapshot = Gtk.Snapshot.new();
-            iconTexture.snapshot(iconPaintableSnapshot, Math.floor(width), Math.floor(height));
+            iconTexture.snapshot(iconPaintableSnapshot, width, height);
             let icon = iconPaintableSnapshot.to_paintable(null);
             icon = this._addEmblemsToIconIfNeeded(icon);
             if (this._icon) {
+                const top_margin = (icon_size - height) / 2;
+                this._icon.margin_top = top_margin;
+                this._icon.margin_bottom = icon_size - top_margin - height;
                 this._icon.set_paintable(icon);
                 this._icon.show();
             } else {
