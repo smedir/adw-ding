@@ -313,6 +313,9 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
     _doButtonOnePressed(controller, n_press, x, y) {
         this._buttonPressInitialX = x;
         this._buttonPressInitialY = y;
+        if (!this._isSelected) {
+            this._desktopManager.selected(this, Enums.Selection.ALONE);
+        }
         // don't manage the click event in the grid.
         // We can't use EVENT_STOP or similar because that would break
         // the Drag'n'Drop controller.
