@@ -152,8 +152,11 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             can_focus: true,
             accessible_role: role,
         });
+        // Ensure that the size of the label is the smallest possible
         this._accessibleBox.append(new Gtk.Label({
-            vexpand: true,
+            vexpand: false,
+            use_markup: true,
+            label: '<span size="1"> </span>',
         }));
 
         if (this._desktopManager.darkText) {
