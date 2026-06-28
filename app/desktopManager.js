@@ -54,6 +54,7 @@ var DesktopManager = class {
         this.mainApp = mainApp;
         this.dbusManager = dbusManager;
         this._lastSelected = null;
+        this._fileList = [];
         this._desktopMenu = new DesktopMenu.DesktopMenu(this, mainApp, dbusManager);
         this.using_X11 = Gdk.Display.get_default().constructor.$gtype.name === 'GdkX11Display';
         if (asDesktop) {
