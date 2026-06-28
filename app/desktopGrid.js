@@ -227,7 +227,7 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         });
 
         this.connectSignal(dropTarget, 'drag-motion', (widget, drop, x, y) => {
-            this._desktopManager.onDragMotion(x, y);
+            this._desktopManager.onDragMotion(x + this._x, y + this._y);
             return Gdk.DragAction.MOVE;
         });
 
