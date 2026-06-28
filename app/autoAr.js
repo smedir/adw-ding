@@ -104,7 +104,6 @@ var AutoAr = class {
             }
             if (extension[0] != '.')
                 extension = `.${extension}`;
-            print(extension);
             this._extensions[extension] = {
                 extension,
                 format,
@@ -126,7 +125,6 @@ var AutoAr = class {
             }
             if (extension[0] != '.')
                 extension = `.${extension}`;
-            print(extension);
             this._extensions[extension] = {
                 extension,
                 format: null,

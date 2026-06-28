@@ -98,7 +98,6 @@ class ManageWindow {
         this._showInAllDesktops = false;
         this._fixed = false;
         const title = this._window.get_title();
-        console.log(`Parsing title for ${title}`);
         if (title != null) {
             if ((title.length > 0) && (title[title.length - 1] == ' ')) {
                 if ((title.length > 1) && (title[title.length - 2] == ' ')) {
