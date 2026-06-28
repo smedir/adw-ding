@@ -244,9 +244,6 @@ export class EmulateX11WindowType {
     }
 
     addWindow(window) {
-        if (window.get_meta_window) { // it is a MetaWindowActor
-            window = window.get_meta_window();
-        }
         window.customJS_ding = new ManageWindow(window, this._waylandClient, this);
         this._windowList.push(window);
         window.customJS_ding.unmanagedID = window.connect('unmanaged', window => {

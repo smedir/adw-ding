@@ -250,6 +250,10 @@ export default class DING extends Extension {
                 'windowMarginLeft': area.windowMarginLeft,
                 'windowMarginRight': area.windowMarginRight,
             };
+            /*console.log(`Monitor ${monitorIndex}`);
+            for (let a in monitorData) {
+                console.log(`    ${a}: ${monitorData[a]}`);
+            }*/
             let desktopListElement = new GLib.Variant('a{sd}', monitorData);
             desktopVariantList.push(desktopListElement);
             desktopList.push(monitorData);
@@ -415,18 +419,14 @@ class LaunchSubprocess {
                 this.process_running = false;
                 this._dataInputStream = null;
                 this.cancellable = null;
-                if (this._launch_timer != 0) {
-                    GLib.source_remove(this._launch_timer);
-                    this._launch_timer = 0;
-                    this._waiting_for_windows = 0;
-                }
+                this.cancel_timer();
             });
             this.process_running = true;
             if (Main.layoutManager.monitors.length != 0) {
                 // This ensures that, if the DING window isn't detected in three seconds
                 // after launch, the desktop will be killed and, thus, relaunched again.
                 this._waiting_for_windows = Main.layoutManager.monitors.length;
-                this._launch_timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+                this._launch_timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 6000, () => {
                     this._launch_timer = 0;
                     this.subprocess.force_exit();
                     return false;
@@ -484,8 +484,7 @@ class LaunchSubprocess {
                 console.log(`Received notification for window. ${this._waiting_for_windows - 1} notifications remaining.`);
                 this._waiting_for_windows--;
                 if (this._waiting_for_windows == 0) {
-                    GLib.source_remove(this._launch_timer);
-                    this._launch_timer = 0;
+                    this.cancel_timer();
                 }
             }
             return ownsWindow;

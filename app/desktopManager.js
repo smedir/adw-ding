@@ -347,73 +347,55 @@ var DesktopManager = class {
     updateGridWindows(newdesktoplist) {
         if ((newdesktoplist.length > 0) && ('primaryMonitor' in newdesktoplist[0])) {
             this._primaryIndex = newdesktoplist[0].primaryMonitor;
+            console.log(`Primary screen is ${this._primaryIndex}`);
         }
-        if (newdesktoplist.length != this._desktopList.length) {
-            this._fileList.forEach(x => x.removeFromGrid(false));
-            this._desktopList = newdesktoplist;
-            if (this._primaryIndex < this._desktopList.length) {
-                this._primaryScreen = this._desktopList[this._primaryIndex];
-            } else {
-                this._primaryScreen = null;
-            }
-            this._createGridWindows();
-            this._updateDesktop().catch(e => {
-                print(`Exception while updating Desktop after Show Emblems changed: ${e.message}\n${e.stack}`);
-            });
-            return;
-        }
-        let monitorschanged = [];
-        let gridschanged = [];
-        for (let index = 0; index < newdesktoplist.length; index++) {
-            let area = newdesktoplist[index];
-            let area2 = this._desktopList[index];
-            if ((area.x != area2.x) ||
-                (area.y != area2.y) ||
-                (area.width != area2.width) ||
-                (area.height != area2.height) ||
-                (area.scaleFactor !== area2.scaleFactor) ||
-                (area.monitorIndex != area2.monitorIndex)) {
-                monitorschanged.push(index);
-                gridschanged.push(index);
-                continue;
-            }
-            if ((area.marginTop != area2.marginTop) ||
-                (area.marginBottom != area2.marginBottom) ||
-                (area.marginLeft != area2.marginLeft) ||
-                (area.marginRight != area2.marginRight)) {
-                if (!gridschanged.includes(index)) {
+        if (newdesktoplist.length == this._desktopList.length) {
+            let gridschanged = [];
+            for (let index = 0; index < newdesktoplist.length; index++) {
+                let area = newdesktoplist[index];
+                let area2 = this._desktopList[index];
+                if ((area.x != area2.x) ||
+                    (area.y != area2.y) ||
+                    (area.width != area2.width) ||
+                    (area.height != area2.height) ||
+                    (area.scaleFactor !== area2.scaleFactor) ||
+                    (area.monitorIndex != area2.monitorIndex)) {
                     gridschanged.push(index);
+                    continue;
+                }
+                if ((area.marginTop != area2.marginTop) ||
+                    (area.marginBottom != area2.marginBottom) ||
+                    (area.marginLeft != area2.marginLeft) ||
+                    (area.marginRight != area2.marginRight)) {
+                    if (!gridschanged.includes(index)) {
+                        gridschanged.push(index);
+                    }
                 }
             }
-        }
-        if (gridschanged.length > 0) {
-            this._fileList.forEach(x => x.removeFromGrid(false));
-            for (let gridindex of gridschanged) {
-                let desktop = this._desktops[gridindex];
-                desktop.updateGridDescription(newdesktoplist[gridindex]);
-                if (monitorschanged.includes(gridindex)) {
-                    desktop.resizeWindow();
-                }
-                desktop.resizeGrid();
+            if (gridschanged.length == 0) {
+                return;
             }
-            this._desktopList = newdesktoplist;
-            this._updateDesktop().catch(e => {
-                print(`Exception while updating Desktop after Show Emblems changed: ${e.message}\n${e.stack}`);
-            });
         }
+        this._desktopList = newdesktoplist;
         if (this._primaryIndex < this._desktopList.length) {
             this._primaryScreen = this._desktopList[this._primaryIndex];
         } else {
             this._primaryScreen = null;
         }
+        this._createGridWindows();
+        this._updateDesktop().catch(e => {
+            console.log(`Exception while updating Desktop after Show Emblems changed: ${e.message}\n${e.stack}`);
+        });
     }
 
     _createGridWindows() {
+        this._removeAllFilesFromGrids();
         for (let desktop of this._desktops) {
             desktop.destroy();
         }
         this._desktops = [];
         for (let desktopIndex in this._desktopList) {
+            console.log(`Creating desktop index ${desktopIndex}`);
             let desktop = this._desktopList[desktopIndex];
             let desktopName;
             if (this._asDesktop) {

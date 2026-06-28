@@ -49,7 +49,6 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         this._desktopDescription = desktopDescription;
         this.updateWindowGeometry();
         this.updateUnscaledHeightWidthMargins();
-        this.createGrids();
 
         // we don't use Adw.ApplicationWindow because it has rounded corners, which is something that we don't want for the desktop
         this._window = new Gtk.ApplicationWindow({ application: desktopManager.mainApp, 'title': desktopName });
@@ -149,14 +148,6 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         this._windowHeight = Math.floor((this._desktopDescription.height - (this._desktopDescription.windowMarginTop + this._desktopDescription.windowMarginBottom)) / this._size_divisor);
     }
 
-    resizeWindow() {
-        this.updateWindowGeometry();
-        this._desktopName = `@!${this._x},${this._y};BDHF`;
-        this._window.set_title(this._desktopName);
-        this._window.set_size_request(this._windowWidth, this._windowHeight);
-        this._window.set_default_size(this._windowWidth, this._windowHeight);
-    }
-
     updateUnscaledHeightWidthMargins() {
         this._marginTop = this._desktopDescription.marginTop - this._desktopDescription.windowMarginTop;
         this._marginBottom = this._desktopDescription.marginBottom - this._desktopDescription.windowMarginBottom;
@@ -164,9 +155,7 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         this._marginRight = this._desktopDescription.marginRight - this._desktopDescription.windowMarginRight;
         this._width = this._desktopDescription.width - this._desktopDescription.marginLeft - this._desktopDescription.marginRight;
         this._height = this._desktopDescription.height - this._desktopDescription.marginTop - this._desktopDescription.marginBottom;
-    }
 
-    createGrids() {
         this._width = Math.floor(this._width / this._size_divisor);
         this._height = Math.floor(this._height / this._size_divisor);
         this._marginTop = Math.floor(this._marginTop / this._size_divisor);
@@ -214,7 +203,6 @@ var DesktopGrid = class extends SignalManager.SignalManager {
 
     resizeGrid() {
         this.updateUnscaledHeightWidthMargins();
-        this.createGrids();
         this.updateGridRectangle();
         this.setSizeContainer();
         this.setGridStatus();

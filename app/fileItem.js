@@ -533,7 +533,6 @@ var FileItem = class extends desktopIconItem.desktopIconItem {
         const dropTarget = new Gtk.DropTargetAsync();
         const validFormats = Gdk.ContentFormats.new(Enums.MIME_TYPES );
         dropTarget.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.ASK);
-        dropTarget.set_formats(validFormats);
 
         this.connectSignal(dropTarget, 'drag-enter', (widget, drop) => {
             drop.status(Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK,
@@ -568,7 +567,7 @@ var FileItem = class extends desktopIconItem.desktopIconItem {
         });
 
         this.connectSignal(dropTarget, 'accept', (widget, drop) => {
-            print(drop.get_formats().get_mime_types());
+            print(`Asking to drop formats: ${drop.get_formats().get_mime_types()}`);
             return drop.get_formats().match(validFormats);
         });
 
