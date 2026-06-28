@@ -134,6 +134,13 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             vexpand: false,
         });
 
+        /* Append two labels in the same box, and use a Gtk.BinLayout to paint one over the other.
+           One label will contain the icon name, and the other will contain just two blank lines.
+           This way, the icon container will have always the same size, no matter if the label has
+           one or two lines. I had to use this trick to ensure that the label text is always at the
+           top, and the highlight to have the same size for labels with one or two lines, at the same
+           time. */
+        const labelContainer = new Gtk.Box();
         this._label = new Gtk.Label({
             halign: Gtk.Align.CENTER,
             valign: Gtk.Align.START,
@@ -147,6 +154,18 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             justify: Gtk.Justification.CENTER,
             lines: 2,
         });
+        const twoLinesLabel = new Gtk.Label({
+            label: " \n ",
+            yalign: 0.0,
+            xalign: 0.5,
+            justify: Gtk.Justification.CENTER,
+            lines: 2,
+        });
+
+        labelContainer.append(twoLinesLabel);
+        labelContainer.append(this._label);
+        labelContainer.set_layout_manager(new Gtk.BinLayout());
+
         this._accessibleBox = new Gtk.Box({
             focusable: true,
             can_focus: true,
@@ -160,7 +179,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         }
 
         this.container.append(this._icon);
-        this.container.append(this._label);
+        this.container.append(labelContainer);
         this.container.append(this._accessibleBox);
 
         this._icon.add_css_class('icon-item');
