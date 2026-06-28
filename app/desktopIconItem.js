@@ -152,10 +152,6 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             can_focus: true,
             accessible_role: role,
         });
-        // Ensure that the size of the label is the smallest possible
-        this._accessibleBox.append(new Gtk.Label({
-            vexpand: true,
-        }));
 
         if (this._desktopManager.darkText) {
             this._label.add_css_class('file-label-dark');
@@ -231,7 +227,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         this.width = width;
         this.height = height;
         this._grid = grid;
-        this.container.set_size_request(width, height);
+        this.container.set_size_request(width, 0);
         this._label.margin_start = margin;
         this._label.margin_end = margin;
         this._label.margin_bottom = margin;
