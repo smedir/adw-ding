@@ -358,7 +358,7 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         X -= this._x;
         Y -= this._y;
         let [belong, x, y] = this._window.translate_coordinates(this._container, X, Y);
-        return [x, y];
+        return [Math.floor(x), Math.floor(y)];
     }
 
     coordinatesLocalToGlobal(x, y) {
