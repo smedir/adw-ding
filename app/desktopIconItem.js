@@ -206,15 +206,6 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         return (this._containerRectangle.intersect(rectangle)[0]);
     }
 
-    _calculateIconRectangle() {
-        this.iconwidth = this.container.width_request;
-        this.iconheight = this.container.height_request;
-        this._containerRectangle.x = this._x1;
-        this._containerRectangle.y = this._y1;
-        this._containerRectangle.width = this.iconwidth;
-        this._containerRectangle.height = this.iconheight;
-    }
-
     _calculateLabelRectangle() {
         this.labelwidth = this._label.get_allocated_width();
         this.labelheight = this._label.get_allocated_height();
@@ -231,7 +222,10 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         this._label.margin_start = margin;
         this._label.margin_end = margin;
         this._label.margin_bottom = margin;
-        this._calculateIconRectangle();
+        this._containerRectangle.x = this._x1;
+        this._containerRectangle.y = this._y1;
+        this._containerRectangle.width = this.width;
+        this._containerRectangle.height = this.height;
     }
 
     getCoordinates() {

@@ -262,7 +262,6 @@ var DesktopManager = class {
 
         DBusUtils.GtkVfsMetadata.connectSignalToProxy('AttributeChanged', this._metadataChanged.bind(this));
         this._allFileList = null;
-        this._fileList = [];
         this._forcedExit = false;
         this._updateDesktop().catch(e => {
             print(`Exception while Initiating Desktop: ${e.message}\n${e.stack}`);
