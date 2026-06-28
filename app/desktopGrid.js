@@ -227,7 +227,8 @@ var DesktopGrid = class extends SignalManager.SignalManager {
         });
 
         this.connectSignal(dropTarget, 'drag-motion', (widget, drop, x, y) => {
-            this._desktopManager.onDragMotion(x + this._x, y + this._y);
+            [x, y] = this.coordinatesLocalToGlobal(x, y);
+            this._desktopManager.onDragMotion(x, y);
             return Gdk.DragAction.MOVE;
         });
 
@@ -362,7 +363,7 @@ var DesktopGrid = class extends SignalManager.SignalManager {
 
     coordinatesLocalToGlobal(x, y) {
         let [belongs, X, Y] = this._container.translate_coordinates(this._window, x, y);
-        return [X + this._x, Y + this._y];
+        return [Math.floor(X + this._x), Math.floor(Y + this._y)];
     }
 
     _addFileItemTo(fileItem, column, row, coordinatesAction) {
