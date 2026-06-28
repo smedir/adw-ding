@@ -304,7 +304,8 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
     _doButtonOnePressed(controller, n_press, x, y) {
         this._buttonPressInitialX = x;
         this._buttonPressInitialY = y;
-        if (!this._isSelected) {
+        let state = DesktopIconsUtil.getControllerStatus(controller);
+        if (!this._isSelected && !state.shift && !state.control) {
             this._desktopManager.selected(this, Enums.Selection.ALONE);
         }
         // don't manage the click event in the grid.
