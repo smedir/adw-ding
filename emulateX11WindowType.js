@@ -48,6 +48,8 @@ class ManageWindow {
         this._window = window;
         this._signalIDs = [];
         this.windowUnmanaged = false;
+        // This signal is disconnected in `disable`, when `clearWindow()` is
+        // called for each window to remove everything added.
         this._signalIDs.push(window.connect('notify::title', () => {
             this._parseTitle();
         }));
