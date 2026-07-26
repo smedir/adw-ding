@@ -36,13 +36,13 @@ const FileItemIcon = class extends DesktopIconItem {
         this.isStackTop = false;
         this.stackUnique = false;
 
+        if (this._desktopManager._skipNextMonitorIconUpdate)
+            return;
+
         this.readSavedCoordinates();
         this.readDropCoordinates();
 
         this._createIconActor();
-
-        if (this._desktopManager._skipNextMonitorIconUpdate)
-            return;
 
         /* Set the metadata */
         this._updateMetadataFromFileInfo(fileInfo);
