@@ -38,10 +38,23 @@ const iconFactoryProbeCounts = globalThis.__dingIconFactoryProbeCounts ??= {
     SpecialFolderIcon: 0,
     VolumeIcon: 0,
     SymLinkIcon: 0,
+    StubIcon: 0,
 };
 
 const IconCreator = class {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
+        if (desktopManager._skipNextMonitorIconUpdate) {
+            iconFactoryProbeCounts.StubIcon++;
+            return {
+                file,
+                fileInfo,
+                fileTypeEnum,
+                gioMount,
+                onDestroy() {
+                },
+            };
+        }
+
         const isSymLink = fileInfo.get_attribute_boolean(
             Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK);
 

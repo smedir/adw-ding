@@ -325,6 +325,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
         while (true) {
             this._desktopFilesChanged = false;
+            this.desktopManager._skipNextMonitorIconUpdate =
+                DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST;
             try {
                 // eslint-disable-next-line no-await-in-loop
                 fileList = await this._doReadAsync();
@@ -335,6 +337,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 }
 
                 throw e;
+            } finally {
+                this.desktopManager._skipNextMonitorIconUpdate = false;
             }
 
             if (this._forcedExit)
