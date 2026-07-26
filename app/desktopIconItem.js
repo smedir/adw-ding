@@ -29,7 +29,7 @@ export {DesktopIconItem};
 const Signals = imports.signals;
 
 const PIXBUF_CONTENT_TYPES = new Set();
-const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'label-icon-widgets';
+const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'outer-container-only';
 
 GdkPixbuf.Pixbuf
 .get_formats()
@@ -142,6 +142,14 @@ const DesktopIconItem = class {
         this.container.show();
     }
 
+    _createMinimalOuterContainerOnly() {
+        this._createOuterContainerOnly();
+
+        this.iconRectangle = new Gdk.Rectangle();
+        this.iconLocalWindowRectangle = new Gdk.Rectangle();
+        this.labelRectangle = new Gdk.Rectangle();
+    }
+
     _createContainerWithLabelAndIconWidgetsOnly() {
         this._createOuterContainerOnly();
 
@@ -197,6 +205,12 @@ const DesktopIconItem = class {
     }
 
     _createIconActor() {
+        if (this._desktopManager._skipNextMonitorIconUpdate &&
+            DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'outer-container-only') {
+            this._createMinimalOuterContainerOnly();
+            return;
+        }
+
         if (this._desktopManager._skipNextMonitorIconUpdate &&
             DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'label-icon-widgets') {
             this._createContainerWithLabelAndIconWidgetsOnly();

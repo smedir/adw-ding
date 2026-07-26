@@ -41,6 +41,9 @@ const FileItemIcon = class extends DesktopIconItem {
 
         this._createIconActor();
 
+        if (this._desktopManager._skipNextMonitorIconUpdate)
+            return;
+
         /* Set the metadata */
         this._updateMetadataFromFileInfo(fileInfo);
 
