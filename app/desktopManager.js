@@ -479,6 +479,40 @@ const DesktopManager = class {
         this._displayList = [];
     }
 
+    _debugCollectIconRefs() {
+        const collectIds = iterable => {
+            const ids = [];
+            if (!iterable)
+                return ids;
+            for (const item of iterable) {
+                if (item?._debugIconId)
+                    ids.push(item._debugIconId);
+            }
+            return ids;
+        };
+
+        const gridFileItems = [];
+        const gridStatusItems = [];
+        for (const grid of this._desktops) {
+            if (grid?._fileItems instanceof Map)
+                gridFileItems.push(...collectIds(grid._fileItems.keys()));
+
+            if (grid?._gridStatus instanceof Map) {
+                for (const setOfItems of grid._gridStatus.values())
+                    gridStatusItems.push(...collectIds(setOfItems));
+            }
+        }
+
+        return {
+            displayList: collectIds(this._displayList),
+            compositeStackList: collectIds(this._compositeStackList),
+            activeFileItem: this.activeFileItem?._debugIconId ?? null,
+            selected: collectIds(this.getCurrentSelection()),
+            gridFileItems,
+            gridStatusItems,
+        };
+    }
+
     async _drawDesktop(fileList, opts = {initialRead: false}) {
         if (this.windowsPromiseResolve || !fileList)
             return;

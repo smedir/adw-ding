@@ -26,6 +26,12 @@ export {DesktopMonitor};
 const DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST = true;
 const getIconFactoryProbeCounts = () =>
     globalThis.__dingIconFactoryProbeCounts ?? {};
+const getDesktopIconLeakProbe = () =>
+    globalThis.__dingDesktopIconLeakProbe ?? {
+        created: 0,
+        destroyed: 0,
+        liveIds: new Set(),
+    };
 
 const DesktopMonitor = class extends DesktopFolderUtils {
     constructor(desktopManager) {
@@ -352,6 +358,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                     if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
                         this._logIconFactoryProbeCounts();
                         this._destroyDiscardedFileItems(fileList);
+                        this._logIconReferenceProbeCounts();
                         fileList = [];
                         this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
                         continue;
@@ -380,6 +387,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
             this._logIconFactoryProbeCounts();
             this._destroyDiscardedFileItems(fileList);
+            this._logIconReferenceProbeCounts();
             this._fileList = [];
             this._readingDesktopFiles = false;
             return;
@@ -404,6 +412,24 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             Object.entries(counts)
                 .map(([name, count]) => `${name}=${count}`)
                 .join(' ')
+        );
+    }
+
+    _logIconReferenceProbeCounts() {
+        const leakProbe = getDesktopIconLeakProbe();
+        const refs = this.desktopManager._debugCollectIconRefs();
+        console.log(
+            '[ding][refs] ' +
+            `icons=${leakProbe.created}/${leakProbe.destroyed}/${leakProbe.liveIds.size} ` +
+            `display=${refs.displayList.length} ` +
+            `stack=${refs.compositeStackList.length} ` +
+            `selected=${refs.selected.length} ` +
+            `active=${refs.activeFileItem ?? 0} ` +
+            `gridItems=${refs.gridFileItems.length} ` +
+            `gridStatus=${refs.gridStatusItems.length} ` +
+            `displayIds=${refs.displayList.slice(0, 12).join(',') || '-'} ` +
+            `gridIds=${refs.gridFileItems.slice(0, 12).join(',') || '-'} ` +
+            `liveIds=${Array.from(leakProbe.liveIds).slice(0, 12).join(',') || '-'}`
         );
     }
 

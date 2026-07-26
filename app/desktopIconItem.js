@@ -26,10 +26,17 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopIconItem};
 
-const Signals = imports.signals;
+// const Signals = imports.signals;
 
 const PIXBUF_CONTENT_TYPES = new Set();
-const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'outer-container-only';
+const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'label-icon-widgets';
+const DIAGNOSTIC_DISABLE_DESKTOP_ICON_SIGNALS = true;
+const desktopIconLeakProbe = globalThis.__dingDesktopIconLeakProbe ??= {
+    nextId: 1,
+    created: 0,
+    destroyed: 0,
+    liveIds: new Set(),
+};
 
 GdkPixbuf.Pixbuf
 .get_formats()
@@ -37,6 +44,9 @@ GdkPixbuf.Pixbuf
 
 const DesktopIconItem = class {
     constructor(desktopManager, fileTypeEnum) {
+        this._debugIconId = desktopIconLeakProbe.nextId++;
+        desktopIconLeakProbe.created++;
+        desktopIconLeakProbe.liveIds.add(this._debugIconId);
         this._desktopManager = desktopManager;
         this._dragManager = desktopManager.dragManager;
         this.DesktopIconsUtil = desktopManager.DesktopIconsUtil;
@@ -117,6 +127,10 @@ const DesktopIconItem = class {
     }
 
     onDestroy() {
+        if (!this._destroyed) {
+            desktopIconLeakProbe.destroyed++;
+            desktopIconLeakProbe.liveIds.delete(this._debugIconId);
+        }
         this._destroy();
         this._destroyed = true;
     }
@@ -204,6 +218,62 @@ const DesktopIconItem = class {
         this.container.show();
     }
 
+    _attachIconMotionController() {
+        this._iconContainerEventController = new Gtk.EventControllerMotion({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE,
+        });
+
+        this._icon.add_controller(this._iconContainerEventController);
+
+        this._iconContainerEventController.connect('enter', () => {
+            this._showToolTip();
+        });
+
+        this._iconContainerEventController.connect('leave', () => {
+            this._destroyToolTip();
+        });
+    }
+
+    _attachStateFlagControllers() {
+        if (this.Prefs.freePositionIcons) {
+            this._iconStateFlag =
+                this._iconContainer.connect('state-flags-changed', () => {
+                    if (this._checkHasHoveredPointer(this._iconContainer)) {
+                        this._onEnter();
+                        this._labelContainer.add_css_class('mimic-hovered');
+                    } else {
+                        this._onLeave();
+                        this._labelContainer.remove_css_class('mimic-hovered');
+                    }
+                });
+
+            this._iconContainer.set_name('file-item');
+        }
+
+        this._labelStateFlag =
+            this._labelContainer.connect('state-flags-changed', () => {
+                if (this._checkHasHoveredPointer(this._labelContainer)) {
+                    this._onEnter();
+
+                    if (this.Prefs.freePositionIcons)
+                        this._iconContainer.add_css_class('mimic-hovered');
+                } else {
+                    this._onLeave();
+
+                    if (this.Prefs.freePositionIcons)
+                        this._iconContainer.remove_css_class('mimic-hovered');
+                }
+            });
+    }
+
+    _attachDragPaintable() {
+        this.dragIcon = Gtk.WidgetPaintable.new(this.container);
+
+        this.dragIconSignal = this.dragIcon.connect('invalidate-size', () => {
+            this._doIconSizeAllocated();
+        });
+    }
+
     _createIconActor() {
         if (this._desktopManager._skipNextMonitorIconUpdate &&
             DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'outer-container-only') {
@@ -214,6 +284,33 @@ const DesktopIconItem = class {
         if (this._desktopManager._skipNextMonitorIconUpdate &&
             DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'label-icon-widgets') {
             this._createContainerWithLabelAndIconWidgetsOnly();
+            return;
+        }
+
+        if (this._desktopManager._skipNextMonitorIconUpdate &&
+            DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'icon-controllers-only') {
+            this._createContainerWithLabelAndIconWidgetsOnly();
+            this._attachIconMotionController();
+            this.container.show();
+            return;
+        }
+
+        if (this._desktopManager._skipNextMonitorIconUpdate &&
+            DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'state-flags-only') {
+            this._createContainerWithLabelAndIconWidgetsOnly();
+            this._attachIconMotionController();
+            this._attachStateFlagControllers();
+            this.container.show();
+            return;
+        }
+
+        if (this._desktopManager._skipNextMonitorIconUpdate &&
+            DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'drag-paintable-only') {
+            this._createContainerWithLabelAndIconWidgetsOnly();
+            this._attachIconMotionController();
+            this._attachStateFlagControllers();
+            this._attachDragPaintable();
+            this.container.show();
             return;
         }
 
@@ -266,19 +363,7 @@ const DesktopIconItem = class {
         this.iconLocalWindowRectangle = new Gdk.Rectangle();
         this.labelRectangle = new Gdk.Rectangle();
 
-        this._iconContainerEventController = new Gtk.EventControllerMotion({
-            propagation_phase: Gtk.PropagationPhase.CAPTURE,
-        });
-
-        this._icon.add_controller(this._iconContainerEventController);
-
-        this._iconContainerEventController.connect('enter', () => {
-            this._showToolTip();
-        });
-
-        this._iconContainerEventController.connect('leave', () => {
-            this._destroyToolTip();
-        });
+        this._attachIconMotionController();
 
         // This controls how the icons look - Rectangular or skinny trapezoid
 
@@ -292,40 +377,10 @@ const DesktopIconItem = class {
             this.container.append(this._iconContainer);
             this.container.append(this._labelContainer);
 
-            this._iconStateFlag =
-                this._iconContainer.connect('state-flags-changed', () => {
-                    if (this._checkHasHoveredPointer(this._iconContainer)) {
-                        this._onEnter();
-                        this._labelContainer.add_css_class('mimic-hovered');
-                    } else {
-                        this._onLeave();
-                        this._labelContainer.remove_css_class('mimic-hovered');
-                    }
-                });
-
-            this._iconContainer.set_name('file-item');
         }
 
-        this._labelStateFlag =
-            this._labelContainer.connect('state-flags-changed', () => {
-                if (this._checkHasHoveredPointer(this._labelContainer)) {
-                    this._onEnter();
-
-                    if (this.Prefs.freePositionIcons)
-                        this._iconContainer.add_css_class('mimic-hovered');
-                } else {
-                    this._onLeave();
-
-                    if (this.Prefs.freePositionIcons)
-                        this._iconContainer.remove_css_class('mimic-hovered');
-                }
-            });
-
-        this.dragIcon = Gtk.WidgetPaintable.new(this.container);
-
-        this.dragIconSignal = this.dragIcon.connect('invalidate-size', () => {
-            this._doIconSizeAllocated();
-        });
+        this._attachStateFlagControllers();
+        this._attachDragPaintable();
 
         this.container.show();
     }
@@ -1161,4 +1216,5 @@ const DesktopIconItem = class {
         this._monitorIndex = index;
     }
 };
-Signals.addSignalMethods(DesktopIconItem.prototype);
+if (!DIAGNOSTIC_DISABLE_DESKTOP_ICON_SIGNALS)
+    Signals.addSignalMethods(DesktopIconItem.prototype);

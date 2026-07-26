@@ -40,10 +40,12 @@ const iconFactoryProbeCounts = globalThis.__dingIconFactoryProbeCounts ??= {
     SymLinkIcon: 0,
     StubIcon: 0,
 };
+const DIAGNOSTIC_RETURN_STUB_ICONS = false;
 
 const IconCreator = class {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
-        if (desktopManager._skipNextMonitorIconUpdate) {
+        if (DIAGNOSTIC_RETURN_STUB_ICONS &&
+            desktopManager._skipNextMonitorIconUpdate) {
             iconFactoryProbeCounts.StubIcon++;
             return {
                 file,

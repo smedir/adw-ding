@@ -25,6 +25,8 @@ import {_} from '../dependencies/gettext.js';
 export {FileItemIcon};
 
 const Signals = imports.signals;
+const DIAGNOSTIC_SKIP_FILE_ITEM_CONSTRUCTOR_BODY = false;
+const DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE = 'actor-only';
 
 const FileItemIcon = class extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
@@ -36,8 +38,29 @@ const FileItemIcon = class extends DesktopIconItem {
         this.isStackTop = false;
         this.stackUnique = false;
 
-        if (this._desktopManager._skipNextMonitorIconUpdate)
-            return;
+        if (this._desktopManager._skipNextMonitorIconUpdate) {
+            if (DIAGNOSTIC_SKIP_FILE_ITEM_CONSTRUCTOR_BODY)
+                return;
+
+            if (DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE === 'coordinates-only') {
+                this.readSavedCoordinates();
+                this.readDropCoordinates();
+                return;
+            }
+
+            if (DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE === 'coordinates-and-metadata') {
+                this.readSavedCoordinates();
+                this.readDropCoordinates();
+                this._updateMetadataFromFileInfo(fileInfo);
+                return;
+            }
+
+            if (DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE === 'actor-only') {
+                this._updateMetadataFromFileInfo(fileInfo);
+                this._createIconActor();
+                return;
+            }
+        }
 
         this.readSavedCoordinates();
         this.readDropCoordinates();
@@ -860,4 +883,5 @@ const FileItemIcon = class extends DesktopIconItem {
             return false;
     }
 };
-Signals.addSignalMethods(FileItemIcon.prototype);
+if (false)
+    Signals.addSignalMethods(FileItemIcon.prototype);
