@@ -23,6 +23,8 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopMonitor};
 
+const DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST = true;
+
 const DesktopMonitor = class extends DesktopFolderUtils {
     constructor(desktopManager) {
         super();
@@ -341,6 +343,13 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                     break;
 
                 if (this._forceDraw) {
+                    if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
+                        this._destroyDiscardedFileItems(fileList);
+                        fileList = [];
+                        this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                        continue;
+                    }
+
                     this._fileList = fileList;
                     // eslint-disable-next-line no-await-in-loop
                     await this.desktopManager.refreshDesktop();
@@ -361,6 +370,13 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         }
 
         this._forceDraw = false;
+        if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
+            this._destroyDiscardedFileItems(fileList);
+            this._fileList = [];
+            this._readingDesktopFiles = false;
+            return;
+        }
+
         this._fileList = fileList;
         await this.desktopManager.refreshDesktop();
         this._readingDesktopFiles = false;
