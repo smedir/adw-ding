@@ -26,7 +26,7 @@ export {FileItemIcon};
 
 const Signals = imports.signals;
 const DIAGNOSTIC_SKIP_FILE_ITEM_CONSTRUCTOR_BODY = false;
-const DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE = 'actor-only';
+const DIAGNOSTIC_FILE_ITEM_CONSTRUCTOR_STAGE = 'full';
 
 const FileItemIcon = class extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
