@@ -29,6 +29,7 @@ export {DesktopIconItem};
 const Signals = imports.signals;
 
 const PIXBUF_CONTENT_TYPES = new Set();
+const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'label-icon-widgets';
 
 GdkPixbuf.Pixbuf
 .get_formats()
@@ -124,7 +125,84 @@ const DesktopIconItem = class {
      * Creators *
      ***********************/
 
+    _createOuterContainerOnly() {
+        this.container =
+            new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                halign: Gtk.Align.CENTER,
+                focusable: true,
+                can_focus: true,
+                accessible_role: Gtk.AccessibleRole.LABEL,
+            });
+        this.container.add_css_class('desktop-icon-container');
+
+        this._containerId =
+            this.container.connect('destroy', () => this.onDestroy());
+
+        this.container.show();
+    }
+
+    _createContainerWithLabelAndIconWidgetsOnly() {
+        this._createOuterContainerOnly();
+
+        this._icon = new Gtk.Picture({
+            can_shrink: false,
+            keep_aspect_ratio: true,
+            halign: Gtk.Align.CENTER,
+        });
+
+        this._iconContainer = new Gtk.Box({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            halign: Gtk.Align.CENTER,
+            hexpand: false,
+            baseline_position: Gtk.BaselinePosition.CENTER,
+        });
+
+        this._iconContainer.append(this._icon);
+
+        this._label = new Gtk.Label({
+            halign: Gtk.Align.CENTER,
+            natural_wrap_mode: Gtk.NaturalWrapMode.WORD,
+            ellipsize: Pango.EllipsizeMode.END,
+            wrap: true,
+            wrap_mode: Pango.WrapMode.WORD_CHAR,
+            yalign: 0.0,
+            xalign: 0.0,
+            justify: Gtk.Justification.CENTER,
+            lines: 2,
+        });
+
+        this._labelContainer = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            name: 'file-item',
+        });
+
+        this.iconRectangle = new Gdk.Rectangle();
+        this.iconLocalWindowRectangle = new Gdk.Rectangle();
+        this.labelRectangle = new Gdk.Rectangle();
+
+        if (!this.Prefs.freePositionIcons) {
+            this._labelContainer.append(this._iconContainer);
+            this._label.add_css_class('file-label-vertical');
+            this._labelContainer.append(this._label);
+            this.container.append(this._labelContainer);
+        } else {
+            this._labelContainer.append(this._label);
+            this.container.append(this._iconContainer);
+            this.container.append(this._labelContainer);
+            this._iconContainer.set_name('file-item');
+        }
+
+        this.container.show();
+    }
+
     _createIconActor() {
+        if (this._desktopManager._skipNextMonitorIconUpdate &&
+            DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE === 'label-icon-widgets') {
+            this._createContainerWithLabelAndIconWidgetsOnly();
+            return;
+        }
+
         this.container =
             new Gtk.Box({
                 orientation: Gtk.Orientation.VERTICAL,
