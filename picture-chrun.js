@@ -8,6 +8,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
 import Graphene from 'gi://Graphene';
 import Gsk from 'gi://Gsk';
+import Pango from 'gi://Pango';
 
 const BATCH_SIZE = Number.parseInt(GLib.getenv('BATCH_SIZE') ?? '500', 10);
 const SMALL_BATCH_SIZE = Number.parseInt(GLib.getenv('SMALL_BATCH_SIZE') ?? '54', 10);
@@ -115,6 +116,7 @@ class PictureChurnApplication extends Gtk.Application {
         this._theme = null;
         this._reportSourceId = 0;
         this._running = false;
+        this._fakeDesktopManager = null;
     }
 
     vfunc_activate() {
@@ -173,6 +175,36 @@ class PictureChurnApplication extends Gtk.Application {
         });
 
         this._theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
+        this._fakeDesktopManager = this._createFakeDesktopManager();
+    }
+
+    _createFakeDesktopManager() {
+        return {
+            dragManager: {
+                activeDragItems: [],
+                lastPointer: {x: 0, y: 0},
+            },
+            DesktopIconsUtil: {
+                marker: 'DesktopIconsUtil',
+            },
+            FileUtils: {
+                marker: 'FileUtils',
+            },
+            Prefs: {
+                freePositionIcons: false,
+            },
+            Enums: {
+                FileType: {
+                    NONE: 0,
+                },
+            },
+            ThumbnailLoader: {
+                marker: 'ThumbnailLoader',
+            },
+            activeFileItem: null,
+            trackedItems: new Set(),
+            lastHoverItem: null,
+        };
     }
 
     _lookupIconPaintable() {
@@ -317,7 +349,186 @@ class PictureChurnApplication extends Gtk.Application {
         }
     }
 
+    _createDingIconTree(index) {
+        const container = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            halign: Gtk.Align.CENTER,
+            focusable: true,
+            can_focus: true,
+            accessible_role: Gtk.AccessibleRole.LABEL,
+        });
+        container.add_css_class('desktop-icon-container');
+
+        const destroyHandlerId = container.connect('destroy', () => {
+        });
+
+        const icon = new Gtk.Picture({
+            can_shrink: false,
+            keep_aspect_ratio: true,
+            halign: Gtk.Align.CENTER,
+            width_request: ICON_SIZE,
+            height_request: ICON_SIZE,
+        });
+
+        const image = new Gtk.Image({
+            icon_name: ICON_NAME,
+            pixel_size: ICON_SIZE,
+        });
+        icon.set_paintable(image.get_paintable() ?? this._lookupIconPaintable());
+
+        const iconContainer = new Gtk.Box({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            halign: Gtk.Align.CENTER,
+            hexpand: false,
+            baseline_position: Gtk.BaselinePosition.CENTER,
+        });
+        iconContainer.append(icon);
+
+        const label = new Gtk.Label({
+            label: `Item ${index + 1}`,
+            halign: Gtk.Align.CENTER,
+            natural_wrap_mode: Gtk.NaturalWrapMode.WORD,
+            ellipsize: Pango.EllipsizeMode.END,
+            wrap: true,
+            wrap_mode: Pango.WrapMode.WORD_CHAR,
+            yalign: 0.0,
+            xalign: 0.0,
+            justify: Gtk.Justification.CENTER,
+            lines: 2,
+        });
+
+        const labelContainer = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            name: 'file-item',
+        });
+
+        label.add_css_class('file-label-vertical');
+        labelContainer.append(iconContainer);
+        labelContainer.append(label);
+        container.append(labelContainer);
+
+        const motionController = new Gtk.EventControllerMotion({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE,
+        });
+        icon.add_controller(motionController);
+
+        const motionEnterId = motionController.connect('enter', () => {
+        });
+        const motionLeaveId = motionController.connect('leave', () => {
+        });
+
+        const labelStateId = labelContainer.connect('state-flags-changed', () => {
+        });
+
+        const dragPaintable = Gtk.WidgetPaintable.new(container);
+        const dragPaintableInvalidateId = dragPaintable.connect('invalidate-size', () => {
+        });
+
+        this._container.append(container);
+
+        return {
+            row: container,
+            container,
+            destroyHandlerId,
+            picture: icon,
+            image,
+            iconContainer,
+            label,
+            labelContainer,
+            motionController,
+            motionEnterId,
+            motionLeaveId,
+            labelStateId,
+            dragPaintable,
+            dragPaintableInvalidateId,
+            dragSnapshot: null,
+        };
+    }
+
+    _createDingLikeObject(index, tree) {
+        const file = Gio.File.new_for_path(`/tmp/picture-chrun-item-${index}`);
+        const fileInfo = new Gio.FileInfo();
+        fileInfo.set_attribute_string(Gio.FILE_ATTRIBUTE_STANDARD_NAME, `Item ${index + 1}`);
+        fileInfo.set_attribute_string(Gio.FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME, `Item ${index + 1}`);
+        fileInfo.set_attribute_string(Gio.FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE, 'text/plain');
+
+        const item = {
+            _desktopManager: this._fakeDesktopManager,
+            _dragManager: this._fakeDesktopManager.dragManager,
+            DesktopIconsUtil: this._fakeDesktopManager.DesktopIconsUtil,
+            FileUtils: this._fakeDesktopManager.FileUtils,
+            Prefs: this._fakeDesktopManager.Prefs,
+            Enums: this._fakeDesktopManager.Enums,
+            ThumbnailLoader: this._fakeDesktopManager.ThumbnailLoader,
+            _fileTypeEnum: 0,
+            _queryFileInfoCancellable: new Gio.Cancellable(),
+            _grid: null,
+            _column: null,
+            _row: null,
+            _lastClickTime: 0,
+            _lastClickButton: 0,
+            _clickCount: 0,
+            _isSelected: false,
+            _isSpecial: false,
+            _keyboardSelected: false,
+            _savedCoordinates: null,
+            _dropCoordinates: null,
+            _normalCoordinates: null,
+            _monitorIndex: null,
+            _destroyed: false,
+            thumbnail: null,
+            thumbnailFile: null,
+            DBusUtils: {
+                marker: 'DBusUtils',
+            },
+            _fileInfo: fileInfo,
+            _gioMount: null,
+            _file: file,
+            isStackTop: false,
+            stackUnique: false,
+            container: tree.container,
+            _icon: tree.picture,
+            _iconContainer: tree.iconContainer,
+            _label: tree.label,
+            _labelContainer: tree.labelContainer,
+            iconRectangle: new Gdk.Rectangle(),
+            iconLocalWindowRectangle: new Gdk.Rectangle(),
+            labelRectangle: new Gdk.Rectangle(),
+            _showToolTip() {
+                this._desktopManager.lastHoverItem = this;
+            },
+            _destroyToolTip() {
+                if (this._desktopManager.lastHoverItem === this)
+                    this._desktopManager.lastHoverItem = null;
+            },
+            onDestroy() {
+                this._destroyed = true;
+                this._desktopManager.trackedItems.delete(this);
+                if (this._desktopManager.activeFileItem === this)
+                    this._desktopManager.activeFileItem = null;
+            },
+        };
+
+        this._fakeDesktopManager.trackedItems.add(item);
+        this._fakeDesktopManager.activeFileItem = item;
+
+        return item;
+    }
+
     _createRow(index) {
+        if (MODE === 'ding-icon-tree') {
+            this._rows.push(this._createDingIconTree(index));
+            return;
+        }
+
+        if (MODE === 'ding-icon-object') {
+            const tree = this._createDingIconTree(index);
+            const item = this._createDingLikeObject(index, tree);
+            tree.item = item;
+            this._rows.push(tree);
+            return;
+        }
+
         const row = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             spacing: 8,
@@ -393,6 +604,19 @@ class PictureChurnApplication extends Gtk.Application {
 
     _destroyBatch() {
         for (const item of this._rows) {
+            if (item.motionController) {
+                if (item.motionEnterId)
+                    item.motionController.disconnect(item.motionEnterId);
+                if (item.motionLeaveId)
+                    item.motionController.disconnect(item.motionLeaveId);
+            }
+
+            if (item.labelContainer && item.labelStateId)
+                item.labelContainer.disconnect(item.labelStateId);
+
+            if (item.dragPaintable && item.dragPaintableInvalidateId)
+                item.dragPaintable.disconnect(item.dragPaintableInvalidateId);
+
             if (item.picture)
                 item.picture.set_paintable(null);
 
@@ -403,6 +627,24 @@ class PictureChurnApplication extends Gtk.Application {
                 item.dragPaintable.set_widget(null);
             item.dragPaintable = null;
             item.dragSnapshot = null;
+
+            if (item.item) {
+                item.item.onDestroy();
+                if (item.item._queryFileInfoCancellable)
+                    item.item._queryFileInfoCancellable.cancel();
+                item.item._queryFileInfoCancellable = null;
+                item.item._fileInfo = null;
+                item.item._file = null;
+                item.item.container = null;
+                item.item._icon = null;
+                item.item._iconContainer = null;
+                item.item._label = null;
+                item.item._labelContainer = null;
+                item.item = null;
+            }
+
+            if (item.container && item.destroyHandlerId)
+                item.container.disconnect(item.destroyHandlerId);
 
             if (item.row.get_parent() === this._container)
                 this._container.remove(item.row);
