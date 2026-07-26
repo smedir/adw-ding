@@ -29,7 +29,7 @@ export {DesktopIconItem};
 // const Signals = imports.signals;
 
 const PIXBUF_CONTENT_TYPES = new Set();
-const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'label-icon-widgets';
+const DIAGNOSTIC_REFRESH_CONSTRUCTION_STAGE = 'icon-controllers-only';
 const DIAGNOSTIC_DISABLE_DESKTOP_ICON_SIGNALS = true;
 const desktopIconLeakProbe = globalThis.__dingDesktopIconLeakProbe ??= {
     nextId: 1,
