@@ -31,6 +31,15 @@ import {
 
 export {IconCreator};
 
+const iconFactoryProbeCounts = globalThis.__dingIconFactoryProbeCounts ??= {
+    FileItemIcon: 0,
+    DesktopFileIcon: 0,
+    AppImageFileIcon: 0,
+    SpecialFolderIcon: 0,
+    VolumeIcon: 0,
+    SymLinkIcon: 0,
+};
+
 const IconCreator = class {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         const isSymLink = fileInfo.get_attribute_boolean(
@@ -60,6 +69,8 @@ const IconCreator = class {
             BaseType = VolumeIcon;
 
         if (!isSymLink) {
+            iconFactoryProbeCounts[BaseType.name] =
+                (iconFactoryProbeCounts[BaseType.name] ?? 0) + 1;
             return new BaseType(
                 desktopManager,
                 file,
@@ -68,6 +79,7 @@ const IconCreator = class {
                 gioMount
             );
         } else {
+            iconFactoryProbeCounts.SymLinkIcon++;
             return new SymLinkIcon(
                 BaseType,
                 desktopManager,

@@ -24,6 +24,8 @@ import {_} from '../dependencies/gettext.js';
 export {DesktopMonitor};
 
 const DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST = true;
+const getIconFactoryProbeCounts = () =>
+    globalThis.__dingIconFactoryProbeCounts ?? {};
 
 const DesktopMonitor = class extends DesktopFolderUtils {
     constructor(desktopManager) {
@@ -344,6 +346,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
                 if (this._forceDraw) {
                     if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
+                        this._logIconFactoryProbeCounts();
                         this._destroyDiscardedFileItems(fileList);
                         fileList = [];
                         this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
@@ -371,6 +374,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
         this._forceDraw = false;
         if (DIAGNOSTIC_READ_AND_DESTROY_FILE_LIST) {
+            this._logIconFactoryProbeCounts();
             this._destroyDiscardedFileItems(fileList);
             this._fileList = [];
             this._readingDesktopFiles = false;
@@ -387,6 +391,16 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             fileItem.onDestroy();
 
         fileList.length = 0;
+    }
+
+    _logIconFactoryProbeCounts() {
+        const counts = getIconFactoryProbeCounts();
+        console.log(
+            '[ding][factory] ' +
+            Object.entries(counts)
+                .map(([name, count]) => `${name}=${count}`)
+                .join(' ')
+        );
     }
 
     async _doReadAsync() {
