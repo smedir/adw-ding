@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-07-14 13:25+0000\n"
-"Last-Translator: Anonymous <noreply@weblate.org>\n"
+"PO-Revision-Date: 2026-07-21 12:01+0000\n"
+"Last-Translator: Rizqi Putra <krizki990@gmail.com>\n"
 "Language-Team: Indonesian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/id/>\n"
 "Language: id\n"
@@ -106,7 +106,7 @@ msgstr "Sudut kanan bawah"
 
 #: app/adwPreferencesWindow.js:242
 msgid "Add new icons to Secondary Monitors first, if available"
-msgstr "Tambahkan ikon baru ke Monitor Second pertama, jika tersedia"
+msgstr "Tambahkan ikon baru ke Monitor Sekunder terlebih dahulu, jika tersedia"
 
 #: app/adwPreferencesWindow.js:244
 msgid "Show the personal folder on the desktop"
@@ -990,14 +990,14 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
 msgid "Show new icons on non primary monitor if connected"
-msgstr "Tampilkan ikon baru pada monitor bukan primer bila tersambung"
+msgstr "Tampilkan ikon baru pada monitor non primer jika terhubung"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
 msgstr ""
-"Bila monitor kedua tersambung, ikon baru ditempatkan pada monitor non primer"
+"Jika monitor kedua terhubung, ikon baru ditempatkan pada monitor non primer"
 
 #, fuzzy
 #~ msgid "No Extraction Folder"
