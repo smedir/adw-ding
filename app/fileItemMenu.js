@@ -331,6 +331,14 @@ const FileItemMenu = class {
                             ? _("Don't Allow Launching")
                             : _('Allow Launching'),
                         'app.allowdisallowlaunching');
+
+                    if (fileItem.trustedAppImageFile &&
+                        !this._DesktopIconsUtil.supportsUnprivilegedUserNs) {
+                        allowLaunchingMenu.append(
+                            _('Launch without Sandbox'),
+                            'app.launchwithoutsandbox'
+                        );
+                    }
                 }
             }
         }
@@ -627,6 +635,18 @@ const FileItemActions = class {
                 .catch(e => console.error(e));
         });
         this._mainApp.add_action(allowdisallowlaunching);
+
+        const launchwithoutsandbox = Gio.SimpleAction.new(
+            'launchwithoutsandbox', null);
+        launchwithoutsandbox.connect('activate', () => {
+            if (!this.activeFileItem)
+                return;
+
+            this.activeFileItem
+                .onLaunchWithoutSandboxClicked()
+                .catch(e => console.error(e));
+        });
+        this._mainApp.add_action(launchwithoutsandbox);
 
         const eject = Gio.SimpleAction.new('eject', null);
         eject.connect('activate', () => {

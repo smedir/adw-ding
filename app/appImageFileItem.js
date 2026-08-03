@@ -58,7 +58,14 @@ const AppImageFileIcon = class extends FileItemIcon {
         await super._doOpenContext(context, fileList);
     }
 
-    async _launchAppImageFile(context, _fileList) {
+    async onLaunchWithoutSandboxClicked() {
+        if (this._destroying)
+            return;
+
+        await this._launchAppImageFile(null, null, true);
+    }
+
+    async _launchAppImageFile(context, _fileList, forceNoSandbox = false) {
         if (this._writableByOthers || !this._attributeCanExecute) {
             const title = _('Invalid Permissions on AppImage File');
             const a =  _('This AppImage File has incorrect Permissions.');
@@ -94,10 +101,16 @@ const AppImageFileIcon = class extends FileItemIcon {
             return;
         }
 
+        if (forceNoSandbox)
+            this._useSandboxing = false;
+
         if (this._launchWithHelper(context))
             return;
 
         if (await this._launchAppImageDirect())
+            return;
+
+        if (forceNoSandbox)
             return;
 
         if (this.DesktopIconsUtil.supportsUnprivilegedUserNs)
