@@ -203,9 +203,9 @@ const AppImageFileIcon = class extends FileItemIcon {
 
         dialog.set_body_use_markup(true);
         dialog.set_heading_use_markup(true);
-        dialog.set_heading(_('AppImage may not launch'));
+        dialog.set_heading(_('AppImage Launch Failed'));
         dialog.set_body(
-            _('This AppImage may need to be launched with lesser protections on this system.\n\nLaunch with <b>--no-sandbox</b>?')
+            _('\nUser namespaces appear to be unavailable on this system.\n\nThis AppImage may need to be launched with lesser protections.\n\nLaunch with <b>--no-sandbox</b>?')
         );
 
         dialog.add_response('cancel', _('Cancel'));
