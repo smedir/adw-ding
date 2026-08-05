@@ -103,8 +103,10 @@ const AppImageFileIcon = class extends FileItemIcon {
         if (await this._launchAppImageDirect())
             return;
 
-        if (forceNoSandbox)
+        if (forceNoSandbox) {
+            this._notifyLaunchFailed();
             return;
+        }
 
         const launchWithLesserProtections =
             await this._warnLaunchWithLesserProtections();
@@ -113,7 +115,10 @@ const AppImageFileIcon = class extends FileItemIcon {
             return;
 
         this._useSandboxing = false;
-        await this._launchAppImageDirect(true);
+        if (await this._launchAppImageDirect(true))
+            return;
+
+        this._notifyLaunchFailed();
     }
 
     _launchWithHelper(context) {
@@ -219,6 +224,13 @@ const AppImageFileIcon = class extends FileItemIcon {
                 resolve(response === 'launch');
             });
         });
+    }
+
+    _notifyLaunchFailed() {
+        this._desktopManager.dbusManager.doNotify(
+            _('AppImage Launch Failed'),
+            _('This AppImage could not be launched.')
+        );
     }
 
     _addEmblemsToIconIfNeeded(iconPaintable, position = 0) {
