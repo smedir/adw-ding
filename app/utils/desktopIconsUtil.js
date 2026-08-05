@@ -27,45 +27,6 @@ const DesktopIconsUtil = class {
         this.Enums = Data.Enums;
         this.FileUtils = Utils.FileUtils;
         this.Prefs = Utils.Preferences;
-        this._supportsUnprivilegedUserNsCache = undefined;
-    }
-
-    _detectUnprivilegedUserNsSupport() {
-        const decoder = new TextDecoder('utf-8');
-        const userNsChecks = [
-            '/proc/sys/kernel/unprivileged_userns_clone',
-            '/proc/sys/user/max_user_namespaces',
-        ];
-
-        for (const path of userNsChecks) {
-            try {
-                const [success, contents] = GLib.file_get_contents(path);
-                if (!success)
-                    continue;
-
-                const value = decoder.decode(contents).trim();
-                if (!value)
-                    continue;
-
-                if (value === '0')
-                    return false;
-
-                return true;
-            } catch (e) {
-                continue;
-            }
-        }
-
-        return true;
-    }
-
-    get supportsUnprivilegedUserNs() {
-        if (this._supportsUnprivilegedUserNsCache === undefined) {
-            this._supportsUnprivilegedUserNsCache =
-                this._detectUnprivilegedUserNsSupport();
-        }
-
-        return this._supportsUnprivilegedUserNsCache;
     }
 
 

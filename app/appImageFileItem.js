@@ -58,13 +58,6 @@ const AppImageFileIcon = class extends FileItemIcon {
         await super._doOpenContext(context, fileList);
     }
 
-    async onLaunchWithoutSandboxClicked() {
-        if (this._destroying)
-            return;
-
-        await this._launchAppImageFile(null, null, true);
-    }
-
     async _launchAppImageFile(context, _fileList, forceNoSandbox = false) {
         if (this._writableByOthers || !this._attributeCanExecute) {
             const title = _('Invalid Permissions on AppImage File');
@@ -111,9 +104,6 @@ const AppImageFileIcon = class extends FileItemIcon {
             return;
 
         if (forceNoSandbox)
-            return;
-
-        if (this.DesktopIconsUtil.supportsUnprivilegedUserNs)
             return;
 
         const launchWithLesserProtections =
@@ -205,7 +195,7 @@ const AppImageFileIcon = class extends FileItemIcon {
         dialog.set_heading_use_markup(true);
         dialog.set_heading(_('AppImage Launch Failed'));
         dialog.set_body(
-            _('\nUser namespaces appear to be unavailable on this system.\n\nThis AppImage may need to be launched with lesser protections.\n\nLaunch with <b>--no-sandbox</b>?')
+            _('This AppImage may need to be launched without sandboxing on this system.\n\nLaunch with <b>--no-sandbox</b>?')
         );
 
         dialog.add_response('cancel', _('Cancel'));
