@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-07-14 13:26+0000\n"
+"PO-Revision-Date: 2026-08-17 12:00+0000\n"
 "Last-Translator: Makoto Sakaguchi <ycco34vx@gmail.com>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/ja/>\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.8.dev0\n"
+"X-Generator: Weblate 2026.9.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
 #, fuzzy
@@ -277,11 +277,10 @@ msgid "Error changing default application"
 msgstr "デフォルトのアプリケーションの変更中にエラーが発生しました"
 
 #: app/appChooser.js:107
-#, fuzzy
 msgid "Error while setting {foo} as default application for {mimetype}"
 msgstr ""
-"{foo} を {mimetype} のデフォルト アプリケーションとして設定中にエラーが発生し"
-"ました"
+"{mimetype} の既定のアプリケーションとして {foo} を設定中にエラーが発生しまし"
+"た"
 
 #: app/askRenamePopup.js:49
 msgid "Folder name"
