@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-08-17 12:01+0000\n"
+"PO-Revision-Date: 2026-09-05 12:51+0000\n"
 "Last-Translator: Quentin PAGÈS <quentinantonin@free.fr>\n"
 "Language-Team: Occitan <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/oc/>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.9.dev0\n"
+"X-Generator: Weblate 2026.9.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
 msgid "Desktop"
@@ -229,7 +229,7 @@ msgstr "Traduire"
 
 #: app/appChooser.js:54
 msgid "Choose an application to open <b>{foo}</b>"
-msgstr ""
+msgstr "Causissètz una aplicacion per dobrir  <b>{foo}</b>"
 
 #: app/appChooser.js:62
 msgid "Open Items"
@@ -334,7 +334,7 @@ msgstr "Error pendent l’extraccion"
 
 #: app/autoAr.js:483
 msgid "Compressing files into '${outputFile}'"
-msgstr ""
+msgstr "Compression dels fichièrs dins « ${outputFile} »"
 
 #: app/autoAr.js:496
 msgid "Compression completed"
@@ -350,7 +350,7 @@ msgstr "Compression anullada"
 
 #: app/autoAr.js:502
 msgid "The output file '${outputFile}' already exists."
-msgstr ""
+msgstr "Lo fichièr de sortida « ${outputFile} » existís ja."
 
 #: app/autoAr.js:509
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
@@ -358,7 +358,7 @@ msgstr ""
 
 #: app/autoAr.js:512
 msgid "Error during compression"
-msgstr ""
+msgstr "Error pendent la compression"
 
 #: app/autoAr.js:547
 msgid "Create archive"
