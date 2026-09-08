@@ -764,6 +764,7 @@ const WidgetManager = class {
     clearSelectedInstance() {
         const oldInst = this._instances.get(this._selectedInstanceId);
         this._updateActorSelectedClass(oldInst, false);
+        this._setGtkHostChromeVisible(oldInst, false);
 
         this._selectedInstanceId = null;
         this._selectionChromeSuppressed = false;
@@ -779,6 +780,7 @@ const WidgetManager = class {
             const oldInst = this._instances.get(this._selectedInstanceId);
             if (oldInst?.actor) {
                 this._updateActorSelectedClass(oldInst, false);
+                this._setGtkHostChromeVisible(oldInst, false);
                 this._webWidgetContext?.closePreferencesIfAny();
             }
         }
@@ -826,6 +828,7 @@ const WidgetManager = class {
         if (this._selectedInstanceId) {
             const inst = this._instances.get(this._selectedInstanceId);
             this._updateActorSelectedClass(inst, false);
+            this._setGtkHostChromeVisible(inst, false);
         }
     }
 
@@ -2451,6 +2454,7 @@ const WidgetManager = class {
         if (this._selectedInstanceId !== instanceId)
             return;
 
+        this._setGtkHostChromeVisible(this._instances.get(instanceId), false);
         this._detachChrome();
     }
 
@@ -2497,11 +2501,13 @@ const WidgetManager = class {
             ? surface.widgetContainer
             : surface.topWidgetContainer;
         if (parent !== expectedParent) {
+            this._setGtkHostChromeVisible(inst, false);
             this._hideAllChromeButtons();
             return;
         }
 
         const widgetContainer = expectedParent;
+        this._setGtkHostChromeVisible(inst, true);
         const frame = this.getInstanceFrame(inst.instanceId);
         if (!frame)
             return;
@@ -2524,6 +2530,7 @@ const WidgetManager = class {
         const buttonCount = visibleButtons.length;
 
         if (buttonCount <= 0) {
+            this._setGtkHostChromeVisible(inst, false);
             this._hideAllChromeButtons();
             return;
         }
@@ -3013,6 +3020,29 @@ const WidgetManager = class {
             direction,
             locale,
         };
+    }
+
+    _setGtkHostChromeVisible(inst, hostChromeVisible) {
+        if (!inst?.actor)
+            return;
+
+        const surface = this._surfaces.get(inst.monitorIndex);
+        const parent = inst.actor.get_parent?.();
+        if (!surface || (parent !== surface.widgetContainer &&
+            parent !== surface.topWidgetContainer))
+            return;
+
+        const nextVisible = !!hostChromeVisible;
+        if (!!inst.hostChromeVisible === nextVisible)
+            return;
+
+        inst.hostChromeVisible = nextVisible;
+        if (inst.kind === 'html' && inst.host) {
+            this._webWidgetContext.updateHtmlWidgetHostChromeVisible(
+                inst,
+                nextVisible
+            );
+        }
     }
 
     updatePinnedHostChromeVisible(instanceId, hostChromeVisible) {
