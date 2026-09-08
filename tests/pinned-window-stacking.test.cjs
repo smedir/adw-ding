@@ -104,15 +104,12 @@ function fixture() {
     return {makeWindow, restack, types, listeners, order: () => stack.map(w => w.name)};
 }
 
-test('pinned title selects the desktop policy, editing retains the top policy', () => {
+test('pinned title uses the dock policy, editing retains the top policy', () => {
     const WidgetWindow = loadClass('app/widgetWindow.js', 'WidgetWindow');
     const host = Object.create(WidgetWindow.prototype);
     host._instanceId = 'widget-id';
-    host._widgetManager = {keepPinnedWidgetsBelowApps: false};
+    host._widgetManager = {};
     assert.equal(host.buildPinnedTitle({x: 3, y: 4}), '@!3,4;KH;I=widget-id');
-    assert.equal(host.buildPinnedTitle({x: 3, y: 4}, true), '@!3,4;TH;I=widget-id');
-    host._widgetManager.keepPinnedWidgetsBelowApps = true;
-    assert.equal(host.buildPinnedTitle({x: 3, y: 4}), '@!3,4;BDH;I=widget-id');
     assert.equal(host.buildPinnedTitle({x: 3, y: 4}, true), '@!3,4;TH;I=widget-id');
 });
 
