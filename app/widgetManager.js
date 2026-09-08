@@ -2397,6 +2397,13 @@ const WidgetManager = class {
         } else {
             if (parent?.remove)
                 parent.remove(inst.actor);
+
+            if (inst.actor.get_parent?.())
+                inst.actor.unparent?.();
+
+            if (inst.actor.get_parent?.())
+                return;
+
             widgetContainer.put(inst.actor, x, y);
         }
     }
@@ -2693,8 +2700,11 @@ const WidgetManager = class {
     _syncChromeButtonParents(widgetContainer) {
         for (const {button} of this._getChromeEntries()) {
             const parent = button.get_parent();
-            if (parent && parent !== widgetContainer)
+            if (parent && parent !== widgetContainer) {
                 parent.remove(button);
+                if (button.get_parent?.())
+                    button.unparent?.();
+            }
         }
     }
 
