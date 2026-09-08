@@ -1586,6 +1586,7 @@ const DesktopManager = class {
         });
         this.desktopActions.lastAnchorSelected = null;
         this.fileItemMenu.activeFileItem = null;
+        this.widgetManager?.clearSelectedInstance();
     }
 
     selectionCanBeRepositioned() {
