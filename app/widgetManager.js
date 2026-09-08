@@ -86,7 +86,7 @@ const WidgetManager = class {
         this._iconTheme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
         this._iconTheme.add_resource_path(`${appPath}/icons`);
 
-        // monitorIndex -> { grid, widgetContainer }
+        // monitorIndex -> { grid, widgetContainer, topWidgetContainer }
         this._surfaces = new Map();
 
         // instanceId -> {
@@ -128,6 +128,9 @@ const WidgetManager = class {
     }
 
     refreshPinnedWindowStacking() {
+        for (const surface of this._surfaces.values())
+            this._attachPinnedInstancesToCorrectLayer(surface.monitorIndex);
+
         this._pinnedWindowManager.refreshAll();
     }
 
@@ -854,8 +857,10 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
         const widgetContainer = surface?.widgetContainer ?? null;
+        const topWidgetContainer = surface?.topWidgetContainer ?? null;
         const parent = inst.actor.get_parent?.() ?? null;
-        if (widgetContainer && parent !== widgetContainer) {
+        if (widgetContainer && parent !== widgetContainer &&
+            parent !== topWidgetContainer) {
             ctx.remove_class('ding-widget-selected');
             return;
         }
@@ -1342,29 +1347,33 @@ const WidgetManager = class {
         const zIndexByInstanceId = new Map();
 
         for (const surface of this._surfaces.values()) {
-            const widgetContainer = surface.widgetContainer;
-            if (!widgetContainer ||
-                typeof widgetContainer.get_first_child !== 'function')
-                continue;
+            for (const widgetContainer of [
+                surface.widgetContainer,
+                surface.topWidgetContainer,
+            ]) {
+                if (!widgetContainer ||
+                    typeof widgetContainer.get_first_child !== 'function')
+                    continue;
 
-            let child = widgetContainer.get_first_child();
-            let i = 0;
+                let child = widgetContainer.get_first_child();
+                let i = 0;
 
-            while (child) {
-                const instanceId = child.widgetInstanceId;
-                if (instanceId) {
-                    const inst = this._instances.get(instanceId);
-                    if (inst && !inst._isAddButton && !inst._isGridToggleButton) {
-                        if (!zIndexByInstanceId.has(instanceId))
+                while (child) {
+                    const instanceId = child.widgetInstanceId;
+                    if (instanceId) {
+                        const inst = this._instances.get(instanceId);
+                        if (inst && !inst._isAddButton &&
+                            !inst._isGridToggleButton &&
+                            !zIndexByInstanceId.has(instanceId))
                             zIndexByInstanceId.set(instanceId, i);
                     }
+
+                    if (!child.get_next_sibling)
+                        break;
+
+                    child = child.get_next_sibling();
+                    i++;
                 }
-
-                if (!child.get_next_sibling)
-                    break;
-
-                child = child.get_next_sibling();
-                i++;
             }
         }
 
@@ -1750,6 +1759,7 @@ const WidgetManager = class {
                 continue;
 
             const widgetContainer = grid.widgetContainer;
+            const topWidgetContainer = grid.topWidgetContainer;
             if (!widgetContainer) {
                 console.error(
                     `WidgetManager: grid for monitorIndex ${monitorIndex
@@ -1758,9 +1768,18 @@ const WidgetManager = class {
                 continue;
             }
 
+            if (!topWidgetContainer) {
+                console.error(
+                    `WidgetManager: grid for monitorIndex ${monitorIndex
+                    } is missing topWidgetContainer`
+                );
+                continue;
+            }
+
             const surface = {
                 grid,
                 widgetContainer,
+                topWidgetContainer,
                 monitorIndex,
                 addButton: null,
                 gridToggleButton: null,
@@ -2164,8 +2183,10 @@ const WidgetManager = class {
 
             const surface = this._surfaces.get(inst.monitorIndex);
             const widgetContainer = surface?.widgetContainer ?? null;
+            const topWidgetContainer = surface?.topWidgetContainer ?? null;
             const parent = inst.actor.get_parent() ?? null;
-            if (!parent || parent === widgetContainer)
+            if (!parent || parent === widgetContainer ||
+                parent === topWidgetContainer)
                 continue;
 
             try {
@@ -2348,7 +2369,7 @@ const WidgetManager = class {
         if (!frame)
             return;
 
-        const {widgetContainer} = surface;
+        const widgetContainer = this._getInstanceContainer(inst);
         const {x, y} = frame;
         const parent = inst.actor.get_parent();
         const isMove = parent === widgetContainer;
@@ -2364,10 +2385,26 @@ const WidgetManager = class {
             }
         }
 
-        if (isMove)
+        if (isMove) {
             widgetContainer.move(inst.actor, x, y);
-        else if (!parent)
+        } else {
+            if (parent?.remove)
+                parent.remove(inst.actor);
             widgetContainer.put(inst.actor, x, y);
+        }
+    }
+
+    _getInstanceContainer(inst) {
+        const surface = this._surfaces.get(inst?.monitorIndex);
+        if (!surface)
+            return null;
+
+        const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
+        if (inst?.pinned && this.keepPinnedWidgetsBelowApps &&
+            !widgetLayerOnTop)
+            return surface.topWidgetContainer;
+
+        return surface.widgetContainer;
     }
 
     _shouldAttachToDockLayer(inst) {
@@ -2379,7 +2416,7 @@ const WidgetManager = class {
             return false;
 
         const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
-        const result = !widgetLayerOnTop;
+        const result = !widgetLayerOnTop && !this.keepPinnedWidgetsBelowApps;
         return result;
     }
 
@@ -2451,12 +2488,16 @@ const WidgetManager = class {
             return;
 
         const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
-        if (!widgetLayerOnTop) {
+        const parent = inst.actor?.get_parent?.();
+        const expectedParent = widgetLayerOnTop
+            ? surface.widgetContainer
+            : surface.topWidgetContainer;
+        if (parent !== expectedParent) {
             this._hideAllChromeButtons();
             return;
         }
 
-        const {widgetContainer} = surface;
+        const widgetContainer = expectedParent;
         const frame = this.getInstanceFrame(inst.instanceId);
         if (!frame)
             return;
@@ -2501,9 +2542,9 @@ const WidgetManager = class {
 
         for (const [index, chromeButton] of visibleButtons.entries()) {
             const buttonX = buttonsX + index * (size + gap);
-            const parent = chromeButton.button.get_parent();
+            const buttonParent = chromeButton.button.get_parent();
 
-            if (!parent)
+            if (!buttonParent)
                 widgetContainer.put(chromeButton.button, buttonX, yPos);
             else
                 widgetContainer.move(chromeButton.button, buttonX, yPos);
@@ -2682,7 +2723,8 @@ const WidgetManager = class {
 
         for (const {button} of this._getChromeEntries()) {
             const parent = button.get_parent?.();
-            if (!parent || parent !== surface.widgetContainer)
+            if (!parent || (parent !== surface.widgetContainer &&
+                parent !== surface.topWidgetContainer))
                 continue;
 
             try {
@@ -2738,7 +2780,8 @@ const WidgetManager = class {
             return;
 
         const parent = inst.actor.get_parent?.();
-        if (!parent || parent !== surface.widgetContainer)
+        if (!parent || (parent !== surface.widgetContainer &&
+            parent !== surface.topWidgetContainer))
             return;
 
         try {
@@ -2803,9 +2846,11 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
         const widgetContainer = surface?.widgetContainer ?? null;
+        const topWidgetContainer = surface?.topWidgetContainer ?? null;
         const parent = inst.actor?.get_parent?.() ?? null;
 
-        if (inst.pinned && parent && parent !== widgetContainer)
+        if (inst.pinned && parent && parent !== widgetContainer &&
+            parent !== topWidgetContainer)
             return true;
 
         const widgetLayerOnTop = !!surface?.grid?.isWidgetContainerOnTop?.();
@@ -2872,7 +2917,9 @@ const WidgetManager = class {
 
             const surface = this._surfaces.get(inst.monitorIndex);
             const widgetContainer = surface?.widgetContainer ?? null;
-            return inst.actor.get_parent?.() !== widgetContainer;
+            const topWidgetContainer = surface?.topWidgetContainer ?? null;
+            const parent = inst.actor.get_parent?.();
+            return parent !== widgetContainer && parent !== topWidgetContainer;
         });
 
         const shouldSuppress = layerRaised || floatingWidgetEditing;
