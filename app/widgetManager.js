@@ -1174,8 +1174,12 @@ const WidgetManager = class {
         const parent = inst.actor?.get_parent?.();
         const inContainer = !!surface?.widgetContainer &&
             parent === surface.widgetContainer;
+        const inTopContainer = inst.pinned &&
+            this.keepPinnedWidgetsBelowApps &&
+            parent === surface?.topWidgetContainer;
 
-        if (!widgetLayerOnTop || !isSelected || !inContainer)
+        if (!isSelected || (!widgetLayerOnTop && !inTopContainer) ||
+            (!inContainer && !inTopContainer))
             return;
 
         this._setWidgetEditMode(inst, true);
@@ -2837,6 +2841,7 @@ const WidgetManager = class {
 
         inst.widgetEditMode = nextEditing;
         this._updateWidgetsWidgetEditModeState();
+
         this._syncTextEntryAccelState();
     }
 
@@ -2848,6 +2853,12 @@ const WidgetManager = class {
         const widgetContainer = surface?.widgetContainer ?? null;
         const topWidgetContainer = surface?.topWidgetContainer ?? null;
         const parent = inst.actor?.get_parent?.() ?? null;
+
+        // Local edit mode is valid while a pinned widget remains selected in
+        // the lowered top layer. It must survive normal content clicks.
+        if (inst.pinned && this.keepPinnedWidgetsBelowApps &&
+            parent === topWidgetContainer)
+            return this._selectedInstanceId === inst.instanceId;
 
         if (inst.pinned && parent && parent !== widgetContainer &&
             parent !== topWidgetContainer)
