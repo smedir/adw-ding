@@ -520,6 +520,10 @@ const WidgetManager = class {
             inst.pinnedGlobalY = globalY;
         }
 
+        if (inst.pinned &&
+            this._pinnedWindowManager.hasInstance(inst.instanceId))
+            return;
+
         this._positionInstanceActor(inst);
     }
 
