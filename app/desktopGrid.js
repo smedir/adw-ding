@@ -1991,12 +1991,15 @@ const TopWidgetContainer = GObject.registerClass(
                     child,
                     new Graphene.Point({x, y})
                 );
-                if (found && child.contains(point.x, point.y))
+                if (found && child.contains(point.x, point.y)) {
+                    this.topLayerWidgetHit(child);
                     return true;
+                }
 
                 child = child.get_next_sibling();
             }
 
+            this.topLayerWidgetHit(null);
             return false;
         }
     }
@@ -2008,6 +2011,8 @@ const WidgetGrid = class extends ControlGrid {
         super(params);
         this._selectedWidget = null;   // instanceId
         this._draggedWidget = null;    // instanceId
+        this._topLayerDeselectSource = 0;
+        this._widgetContainerControllers = [];
         // Pending only until the pointer moves far enough to count as a drag.
         this._pendingChromeDrag = null;
         // Small pointer jitter should not steal clicks from draggable chrome.
@@ -2018,6 +2023,28 @@ const WidgetGrid = class extends ControlGrid {
         this._widgetContainer = new Gtk.Fixed();
         this._rootFixed.put(this._widgetContainer, 0, 0);
         this._topWidgetContainer = new TopWidgetContainer();
+        this._topWidgetContainer.topLayerWidgetHit =
+            this._topLayerWidgetHit.bind(this);
+        const topWidgetMotion = new Gtk.EventControllerMotion({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE,
+        });
+        this._topWidgetContainer.add_controller(topWidgetMotion);
+        const motionId = topWidgetMotion.connect('motion',
+            (_controller, x, y) => {
+                const widget = this._findWidgetAt(
+                    x,
+                    y,
+                    this._topWidgetContainer
+                );
+                this._topLayerWidgetHit(widget);
+            });
+        const leaveId = topWidgetMotion.connect('leave', () =>
+            this._topLayerWidgetHit(null));
+        this._widgetContainerControllers.push({
+            container: this._topWidgetContainer,
+            controller: topWidgetMotion,
+            signalIds: [motionId, leaveId],
+        });
         this._rootFixed.put(this._topWidgetContainer, 0, 0);
         this.resizeGrid();
         this._widgetContainer.set_name('widget-container');
@@ -2047,15 +2074,46 @@ const WidgetGrid = class extends ControlGrid {
         drag.set_exclusive(true);
         click.group(drag);
 
-        drag.connect('drag-begin', (gesture, x, y) =>
+        const dragBeginId = drag.connect('drag-begin', (gesture, x, y) =>
             this._onWidgetMoveDragBegin(gesture, x, y, container));
-        drag.connect('drag-update', this._onWidgetMoveDragUpdate.bind(this));
-        drag.connect('drag-end', this._onWidgetMoveDragEnd.bind(this));
-        click.connect('pressed', (gesture, nPress, x, y) =>
-            this._onClick(gesture, nPress, x, y, container));
-        click.connect('released', this._onClickRelease.bind(this));
-        contextClick.connect('pressed', (gesture, nPress, x, y) =>
-            this._onWidgetContextMenu(gesture, nPress, x, y, container));
+        const dragUpdateId = drag.connect(
+            'drag-update',
+            this._onWidgetMoveDragUpdate.bind(this)
+        );
+        const dragEndId = drag.connect(
+            'drag-end',
+            this._onWidgetMoveDragEnd.bind(this)
+        );
+        const clickPressedId = click.connect(
+            'pressed',
+            (gesture, nPress, x, y) =>
+                this._onClick(gesture, nPress, x, y, container));
+        const clickReleasedId = click.connect(
+            'released',
+            this._onClickRelease.bind(this)
+        );
+        const contextPressedId = contextClick.connect(
+            'pressed',
+            (gesture, nPress, x, y) =>
+                this._onWidgetContextMenu(gesture, nPress, x, y, container));
+
+        this._widgetContainerControllers.push(
+            {
+                container,
+                controller: drag,
+                signalIds: [dragBeginId, dragUpdateId, dragEndId],
+            },
+            {
+                container,
+                controller: click,
+                signalIds: [clickPressedId, clickReleasedId],
+            },
+            {
+                container,
+                controller: contextClick,
+                signalIds: [contextPressedId],
+            }
+        );
     }
 
     get widgetContainer() {
@@ -2064,6 +2122,53 @@ const WidgetGrid = class extends ControlGrid {
 
     get topWidgetContainer() {
         return this._topWidgetContainer;
+    }
+
+    _topLayerWidgetHit(widget) {
+        if (widget && this._isWidgetChromeActor(widget)) {
+            if (this._topLayerDeselectSource) {
+                GLib.source_remove(this._topLayerDeselectSource);
+                this._topLayerDeselectSource = 0;
+            }
+            return;
+        }
+
+        if (!widget) {
+            if (this._topLayerDeselectSource)
+                return;
+
+            this._topLayerDeselectSource = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                500,
+                () => {
+                    this._topLayerDeselectSource = 0;
+                    this._selectedWidget = null;
+                    this._desktopManager.widgetManager
+                        .clearSelectedInstance();
+                    return GLib.SOURCE_REMOVE;
+                }
+            );
+            return;
+        }
+
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+
+        const instanceId = widget.widgetInstanceId;
+
+        const widgetManager = this._desktopManager.widgetManager;
+        const selectedInstanceId = widgetManager.getSelectedInstanceId();
+
+        if (instanceId === selectedInstanceId)
+            return;
+
+        this._selectedWidget = instanceId;
+        if (instanceId)
+            widgetManager.selectInstance(instanceId);
+        else
+            widgetManager.clearSelectedInstance();
     }
 
     isWidgetContainerOnTop() {
@@ -2600,6 +2705,23 @@ const WidgetGrid = class extends ControlGrid {
                 snapshot.append_color(gridColor, rect);
             }
         }
+    }
+
+    _cleanupWidgetContainerControllers() {
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+
+        for (const {container, controller, signalIds} of
+            this._widgetContainerControllers) {
+            for (const signalId of signalIds)
+                controller.disconnect(signalId);
+
+            container.remove_controller(controller);
+        }
+
+        this._widgetContainerControllers = [];
     }
 };
 
