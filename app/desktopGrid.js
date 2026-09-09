@@ -2012,6 +2012,8 @@ const WidgetGrid = class extends ControlGrid {
         this._selectedWidget = null;   // instanceId
         this._draggedWidget = null;    // instanceId
         this._topLayerDeselectSource = 0;
+        this._topLayerSelectSource = 0;
+        this._topLayerPendingInstanceId = null;
         this._widgetContainerControllers = [];
         // Pending only until the pointer moves far enough to count as a drag.
         this._pendingChromeDrag = null;
@@ -2130,10 +2132,20 @@ const WidgetGrid = class extends ControlGrid {
                 GLib.source_remove(this._topLayerDeselectSource);
                 this._topLayerDeselectSource = 0;
             }
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
             return;
         }
 
         if (!widget) {
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
             if (this._topLayerDeselectSource)
                 return;
 
@@ -2161,14 +2173,33 @@ const WidgetGrid = class extends ControlGrid {
         const widgetManager = this._desktopManager.widgetManager;
         const selectedInstanceId = widgetManager.getSelectedInstanceId();
 
-        if (instanceId === selectedInstanceId)
+        if (!instanceId || instanceId === selectedInstanceId) {
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
+            return;
+        }
+
+        if (this._topLayerPendingInstanceId === instanceId)
             return;
 
-        this._selectedWidget = instanceId;
-        if (instanceId)
-            widgetManager.selectInstance(instanceId);
-        else
-            widgetManager.clearSelectedInstance();
+        if (this._topLayerSelectSource)
+            GLib.source_remove(this._topLayerSelectSource);
+
+        this._topLayerPendingInstanceId = instanceId;
+        this._topLayerSelectSource = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            500,
+            () => {
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+                this._selectedWidget = instanceId;
+                widgetManager.selectInstance(instanceId);
+                return GLib.SOURCE_REMOVE;
+            }
+        );
     }
 
     isWidgetContainerOnTop() {
@@ -2559,6 +2590,15 @@ const WidgetGrid = class extends ControlGrid {
     }
 
     _onClick(gesture, nPress, x, y, container) {
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+        if (this._topLayerSelectSource) {
+            GLib.source_remove(this._topLayerSelectSource);
+            this._topLayerSelectSource = 0;
+            this._topLayerPendingInstanceId = null;
+        }
         this.restoreWidgetLayerFocus();
         const widget = this._findWidgetAt(x, y, container);
         let instanceId = widget?.widgetInstanceId;
@@ -2712,6 +2752,11 @@ const WidgetGrid = class extends ControlGrid {
             GLib.source_remove(this._topLayerDeselectSource);
             this._topLayerDeselectSource = 0;
         }
+        if (this._topLayerSelectSource) {
+            GLib.source_remove(this._topLayerSelectSource);
+            this._topLayerSelectSource = 0;
+        }
+        this._topLayerPendingInstanceId = null;
 
         for (const {container, controller, signalIds} of
             this._widgetContainerControllers) {
