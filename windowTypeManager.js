@@ -17,6 +17,7 @@
  */
 /* global global */
 /* exported WindowTypeManager */
+import {trace} from './utils/startupTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
@@ -949,6 +950,7 @@ var WindowTypeManager = class {
         if (this._windowList.has(window))
             return;
 
+        trace('shell.window.managed', {title: window.get_title(), pid: window.get_pid(), frame: window.get_frame_rect()});
         window.customJS_ding =
             new ManageWindow(
                 window,

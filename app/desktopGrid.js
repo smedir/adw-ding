@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {trace, traceId, widgetState} from '../utils/startupTrace.js';
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
@@ -46,6 +47,7 @@ const DisplayGrid = class {
             hidden = false,
             desktopIndex = 0,
         } = params;
+        trace('grid.constructor.begin', {grid: traceId(this), desktopIndex, desktopDescription, hidden});
         this._destroying = false;
         this._desktopManager = desktopManager;
         this._mainapp = desktopManager.mainApp;
@@ -76,6 +78,11 @@ const DisplayGrid = class {
                 }
             );
 
+        for (const signal of ['realize', 'map', 'unmap', 'unrealize']) {
+            this._window.connect(signal, () => {
+                trace(`grid.window.${signal}`, {grid: traceId(this), state: widgetState(this._window)});
+            });
+        }
         this._window.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_('Desktop Icons')]
@@ -168,9 +175,11 @@ const DisplayGrid = class {
         this._setGridStatus();
 
         this._updateGridRectangle();
+        trace('grid.constructor.complete', {grid: traceId(this), window: widgetState(this._window)});
     }
 
     ensureMapped() {
+        trace('grid.present', {grid: traceId(this), hidden: this._hidden});
         // show/present only here after the window is fully set up to
         // and to avoit commiting content too early so that the shell
         // errors on commiting first frame before acknowleding ack from wayland
@@ -417,6 +426,7 @@ const DisplayGrid = class {
     }
 
     destroy() {
+        trace('grid.destroy', {grid: traceId(this)});
         this._destroying = true;
         this._window.destroy();
         this._desktopManager.layoutManager
@@ -989,6 +999,14 @@ class GridOverlay extends Gtk.Widget {
     vfunc_snapshot(snapshot) {
         const width = this.get_allocated_width();
         const height = this.get_allocated_height();
+
+        if (!this._startupSnapshotLogged) {
+            this._startupSnapshotLogged = true;
+
+            trace('grid.overlay.firstSnapshot', {
+                grid: traceId(this._grid), width, height,
+            });
+        }
 
         if (width <= 0 || height <= 0)
             return;

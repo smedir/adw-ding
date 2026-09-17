@@ -92,6 +92,8 @@ function fixture(startingUp = false) {
                 return this.promise;
             }
         },
+        trace() {},
+        traceId: () => 1,
         GnomeShellVersion: 51, appID: 'test', appPath: '/test',
         Enums: {DESKTOP_MARGIN_COALESCE_MS: 450},
         Main: {layoutManager},

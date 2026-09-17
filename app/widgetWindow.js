@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import {trace, traceId, widgetState} from '../utils/startupTrace.js';
 import {Gdk, Graphene, Gtk} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
@@ -70,7 +71,13 @@ const WidgetWindow = class {
         this._controlsBox = null;
         this._overlayButtons = new Map();
 
+        trace('widget.window.create', {widget: traceId(this)});
         this._createWindow();
+        for (const signal of ['map', 'unmap']) {
+            this._window.connect(signal, () => {
+                trace(`widget.window.${signal}`, {widget: traceId(this), state: widgetState(this._window)});
+            });
+        }
     }
 
     // -----------------------------------------------------------------

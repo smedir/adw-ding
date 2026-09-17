@@ -18,6 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 /* exported init, enable, disable */
+import {trace} from './utils/startupTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
@@ -127,6 +128,7 @@ const DingManager = class {
      * Enables the extension
      */
     enable() {
+        trace('shell.enable', {version: this.version, revision: this.metadata.version, shell: GnomeShellVersion, startingUp: Main.layoutManager._startingUp});
         if (typeof Meta.is_wayland_compositor === 'function' &&
             !Meta.is_wayland_compositor()
         ) {
@@ -176,6 +178,7 @@ const DingManager = class {
      * The true code that configures everything and launches the desktop program
      */
     async _activateDelayedLaunch() {
+        trace('shell.delayedLaunch.activate');
         if (this.killingProcess) {
             this.startupProcessKillWaitId =
                 GLib.idle_add(
@@ -373,10 +376,12 @@ const DingManager = class {
             Gio.BusNameOwnerFlags.NONE,
             this._onBusAcquired.bind(this),
             (connection, name) => {
+                trace('shell.dbus.nameAcquired', {name});
                 console.log(`${name} DBus Name Acquired`);
                 this.dbusConnectionName = name;
             },
             (connection, name) => {
+                trace('shell.dbus.nameLost', {name});
                 console.log(`${name} DBus and Name Lost`);
                 this.dbusConnectionName = null;
             }
@@ -462,13 +467,17 @@ const DingManager = class {
      */
     _updateDesktopGeometry(marginSignal = null) {
         this._cancelDesktopMarginUpdate();
+        trace('shell.geometry.update', {remoteActions: Boolean(this.remoteDingActions), monitors: Main.layoutManager.monitors});
 
         if (!this.remoteDingActions || !Main.layoutManager.monitors.length)
             return;
 
         if (!marginSignal) {
+            const geometry = this._getDesktopGeometry();
+            trace('shell.geometry.sent', {geometry: geometry.print(true)});
             this.remoteDingActions.activate_action(
-                'updateGridWindows', this._getDesktopGeometry()
+                'updateGridWindows',
+                geometry
             );
             return;
         }
@@ -653,7 +662,7 @@ const DingManager = class {
     _doRelaunch(reloadTime, client) {
         if (!client || this.waylandClient !== client)
             return;
-
+        trace('shell.relaunch', {delay_ms: reloadTime});
         this.waylandClient = null;
         this.windowTypeManager.set_wayland_client(null);
         if (this.launchDesktop)
@@ -678,6 +687,7 @@ const DingManager = class {
      * and STDERR and redirects them to the journal, to help debug it.
      */
     async _launchDesktop() {
+        trace('shell.launch', {version: this.version, revision: this.metadata.version});
         console.log('Launching Adw-DING process');
         let argv = [];
         argv.push(GLib.build_filenamev([this.path, 'app', 'adw-ding.js']));
@@ -821,6 +831,7 @@ var LaunchSubprocess = class {
     async spawnv(argv) {
         try {
             this.subprocess = this.makeWaylandClientSubprocess(argv);
+            trace('shell.spawned', {child_pid: this.subprocess.get_identifier(), argv});
             try {
                 const pid = Number(this.subprocess?.get_identifier());
 
@@ -861,6 +872,7 @@ var LaunchSubprocess = class {
         try {
             this.process_running = true;
             await this.subprocess.wait_async(cancellable);
+            trace('shell.child.exited', {exited: this.subprocess.get_if_exited(), status: this.subprocess.get_if_exited() ? this.subprocess.get_exit_status() : null, signal: this.subprocess.get_if_signaled() ? this.subprocess.get_term_sig() : null});
         } finally {
             cancellable.cancel();
             this.process_running = false;

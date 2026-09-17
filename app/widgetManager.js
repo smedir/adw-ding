@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import {trace, traceAsync} from '../utils/startupTrace.js';
 import {Adw, Gio, GLib, Gtk, Gdk} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {WidgetRegistry} from '../dependencies/localFiles.js';
@@ -180,10 +181,12 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, layoutRequest) {
+        trace('widgets.start.begin', {grids: desktops.length});
         await this.loadState(
             this._preferences.widgetState, layoutRequest.widgetPlacements
         );
         await this.applyLayoutChange(desktops, layoutRequest);
+        trace('widgets.start.complete');
     }
 
     /**

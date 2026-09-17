@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import {trace, beginTrace, traceAsync} from '../utils/startupTrace.js';
 import {IconCreator} from '../dependencies/localFiles.js';
 import {DesktopFolderUtils} from '../dependencies/localFiles.js';
 
@@ -26,6 +27,7 @@ export {DesktopMonitor};
 const DesktopMonitor = class extends DesktopFolderUtils {
     constructor(desktopManager) {
         super();
+        trace('files.monitor.constructor.begin');
         this.desktopManager = desktopManager;
         this.desktopManager.layoutManager.setNamespace(this._desktopDir.get_uri());
         this.mainApp = desktopManager.mainApp;
@@ -48,6 +50,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._monitorDesktopDirChanges();
         this._monitorDesktopChanges();
         this._monitorVolumes();
+        trace('files.monitor.registered');
         this.DBusUtils = this.desktopManager.DBusUtils;
 
         this.DBusUtils.GtkVfsMetadata.connectSignalToProxy(
@@ -197,6 +200,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         const monitorID = this._monitorDesktopDir.connect(
             'changed',
             (obj, file, otherFile, eventType) => {
+                trace('files.monitor.event', {eventType});
                 this._updateFileListIfChanged(file, otherFile, eventType)
                 .catch(e => console.error(e));
             }
@@ -284,6 +288,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     async _updateFileList() {
+        trace('files.refresh.request', {reading: this._readingDesktopFiles, forceDraw: this._forceDraw});
         if (this._readingDesktopFiles) {
             // Keep changes that arrive during a read or redraw pending.
             this._desktopFilesChanged = true;
@@ -363,6 +368,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     async _doReadAsync() {
+        const finishRead = beginTrace('files.enumeration', {cancelsPrior: Boolean(this._desktopEnumerateCancellable)});
         if (this._desktopEnumerateCancellable)
             this._desktopEnumerateCancellable.cancel();
 
@@ -384,12 +390,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                             }
 
                             const newFolderInfo =
-                                await newFolder.query_info_async(
+                                await traceAsync('files.folder.queryInfo', () => newFolder.query_info_async(
                                     this.Enums.DEFAULT_ATTRIBUTES,
                                     Gio.FileQueryInfoFlags.NONE,
                                     GLib.PRIORITY_DEFAULT,
                                     cancellable
-                                );
+                                ), {fileTypeEnum});
 
                             fileList.push(
                                 new IconCreator(
@@ -417,6 +423,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
             const getLocalFilesInfos =
                 async () => {
+                    trace('files.local.begin');
                     const childrenInfo =
                         await this.FileUtils.enumerateDirOrEmpty(
                             this._desktopDir,
@@ -425,6 +432,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                             this.Enums.DEFAULT_ATTRIBUTES
                         );
 
+                    trace('files.local.enumerated', {count: childrenInfo?.length ?? null});
                     childrenInfo?.forEach(info => {
                         const fileItem =
                             new IconCreator(
@@ -479,12 +487,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                             }
 
                             const newFolderInfo =
-                                await newFolder.query_info_async(
+                                await traceAsync('files.folder.queryInfo', () => newFolder.query_info_async(
                                     this.Enums.DEFAULT_ATTRIBUTES,
                                     Gio.FileQueryInfoFlags.NONE,
                                     GLib.PRIORITY_DEFAULT,
                                     cancellable
-                                );
+                                ), {fileTypeEnum});
 
                             fileList.push(
                                 new IconCreator(
@@ -519,12 +527,14 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
             if ((this._desktopFilesChanged && !this._forceDraw) ||
                 cancellable.is_cancelled()) {
+                trace('files.enumeration.discarded', {count: fileList.length, cancelled: cancellable.is_cancelled(), changed: this._desktopFilesChanged});
                 this._destroyDiscardedFileItems(fileList);
                 return null;
             }
 
             return fileList;
         } catch (e) {
+            trace('files.enumeration.error', {error: String(e), stack: e.stack});
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(e,
                     'Failed to read contents of' +
@@ -535,6 +545,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             this._destroyDiscardedFileItems(fileList);
             return null;
         } finally {
+            finishRead('settled', {count: fileList.length, cancelled: cancellable.is_cancelled()});
             if (cancellable === this._desktopEnumerateCancellable)
                 this._desktopEnumerateCancellable = null;
         }

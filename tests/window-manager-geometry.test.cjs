@@ -31,6 +31,7 @@ function fixture() {
     const source = fs.readFileSync(path.join(__dirname, '..', 'app/windowManager.js'), 'utf8');
     const Manager = vm.runInNewContext(`${source.slice(source.indexOf('const WindowManager = class'))}\nWindowManager`, {
         GLib: {Variant},
+        trace() {},
     });
     const manager = Object.create(Manager.prototype);
     // Existing queue tests use symbolic geometry A/B. Structured transport

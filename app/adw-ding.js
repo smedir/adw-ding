@@ -18,7 +18,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gio, GLib, Adw, GObject, Gdk} from '../dependencies/gi.js';
+import {trace, watchStartup} from '../utils/startupTrace.js';
+import {Gio, GLib, Adw, GObject, Gtk, Gdk} from '../dependencies/gi.js';
 import * as Gettext from 'gettext';
 import {
     Preferences,
@@ -86,6 +87,11 @@ const adWDingApp = GObject.registerClass(
         }
 
         _onStartup() {
+            trace('app.startup.begin');
+            this._stopStartupTrace = watchStartup(() => ({
+                managerCreated: Boolean(this.desktopManager),
+                ...this.desktopManager?.startupDebugState() ?? {},
+            }));
             this.codePath =
                 GLib.path_get_dirname(System.programPath);
 
@@ -107,6 +113,7 @@ const adWDingApp = GObject.registerClass(
             resource._register();
 
             this._initializeOptions();
+            trace('app.startup.complete', {codePath: this.codePath, gtk: [Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version()].join('.'), displayType: Gdk.Display.get_default()?.constructor.name});
 
             if (!this.systemInstall) {
                 console.log('Local install detected, updating icon cache...');
@@ -116,6 +123,8 @@ const adWDingApp = GObject.registerClass(
         }
 
         _onShutdown() {
+            trace('app.shutdown');
+            this._stopStartupTrace?.();
             if (this.systemInstall)
                 return;
 
@@ -131,6 +140,7 @@ const adWDingApp = GObject.registerClass(
 
         // eslint-disable-next-line consistent-return
         _onCommandLine(app, commandLine) {
+            trace('app.commandLine', {remote: commandLine.get_is_remote()});
             let argv = [];
             argv = commandLine.get_arguments();
             try {
@@ -153,6 +163,7 @@ const adWDingApp = GObject.registerClass(
                         ])
                     ).catch(e => logError(e));
                 } else {
+                    trace('app.options', {version: this.programversion, shell: this.gnomeversion, desktops: this.newdesktops, asDesktop: this.asDesktop});
                     this._finishStartUp(app);
                     app.activate();
                 }
@@ -174,6 +185,7 @@ const adWDingApp = GObject.registerClass(
         }
 
         _finishStartUp(app) {
+            trace('app.dependencies.begin');
             this.Data = {
                 'codePath': this.codePath,
                 'extensionPath': this.extensionDir,
@@ -186,19 +198,24 @@ const adWDingApp = GObject.registerClass(
             app.getDialogParentWindow = () => app.get_active_window();
             this.Utils = {FileUtils};
 
+            trace('app.dependencies.component', {component: 'DBusUtils'});
             this.Utils.DBusUtils =
                 new DBusUtils.DBusUtils(app);
 
+            trace('app.dependencies.component', {component: 'ThumbnailLoader'});
             this.Utils.ThumbnailLoader =
                 new Thumbnails.ThumbnailLoader(this.Utils.FileUtils);
 
+            trace('app.dependencies.component', {component: 'Preferences'});
             this.Utils.Preferences =
                 new Preferences.Preferences(this.Data, AdwPreferencesWindow);
 
+            trace('app.dependencies.component', {component: 'DesktopIconsUtil'});
             this.Utils.DesktopIconsUtil =
                 new DesktopIconsUtil.DesktopIconsUtil(this.Data, this.Utils);
 
             this._addDebugActions(app);
+            trace('app.dependencies.complete');
         }
 
         _addDebugActions(app) {
@@ -218,6 +235,7 @@ const adWDingApp = GObject.registerClass(
         }
 
         _onActivate() {
+            trace('app.activate', {managerCreated: Boolean(this.desktopManager)});
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
                 this.desktopManager = new DesktopManager.DesktopManager(
@@ -634,6 +652,7 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
+trace('app.entry', {build: '100.29-startup-debug', gjs: System.version});
 const asDesktop = ARGV.includes('-E');
 const app = new adWDingApp(asDesktop);
 

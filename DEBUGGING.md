@@ -1,4 +1,10 @@
+## Startup diagnostics branch
 
+`debug/startup-branch` provides always-on startup logging in GNOME Shell and
+the DING subprocess. It is a separate diagnostics branch intended to be
+rebased onto the latest `main` as needed. Logs are recorded in the systemd
+journal. See [STARTUP-DEBUG.md](STARTUP-DEBUG.md#capture-a-reproduction) for
+startup capture instructions and commands to export the journal records.
 
 ## Internal architecture
 

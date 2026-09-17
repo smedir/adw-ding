@@ -1,5 +1,6 @@
 # Gtk4/libadwaita DING Desktop Icons New Generation
 
+The `debug/startup-branch` branch contains always-on startup diagnostics and is intended to be rebased onto the latest `main`. See the [startup capture instructions and journal export commands](STARTUP-DEBUG.md#capture-a-reproduction).
 
 <p style="text-align: center;">
     <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/" style="margin-left: 20px">

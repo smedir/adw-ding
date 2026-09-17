@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {trace, traceAsync, beginTrace, traceId, widgetState} from '../utils/startupTrace.js';
 import {
     AppChooser,
     AskRenamePopup,
@@ -44,6 +45,7 @@ export {DesktopManager};
 
 const DesktopManager = class {
     constructor(Data, Utils, desktopList, codePath, asDesktop, primaryIndex) {
+        trace('manager.constructor.begin', {desktopList, primaryIndex, asDesktop});
         // Inherit
         this.mainApp = Data.mainApp;
         this.codePath = codePath;
@@ -73,9 +75,11 @@ const DesktopManager = class {
         this.ThumbnailLoader = Utils.ThumbnailLoader;
 
         // init methods
+        trace('manager.component', {component: 'dragManager'});
         this.dropOperations =
             new DesktopDropOperations.DesktopDropOperations(this);
         this.dragManager = new DragManager.DragManager(this);
+        trace('manager.component', {component: 'windowManager'});
         this.clipboardManager = new ClipboardManager(this);
         this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
         this.windowManager = new WindowManager.WindowManager(this,
@@ -83,6 +87,7 @@ const DesktopManager = class {
             asDesktop,
             primaryIndex
         );
+        trace('manager.component', {component: 'desktopMonitor'});
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
 
         try {
@@ -91,13 +96,21 @@ const DesktopManager = class {
             console.error(error, 'Failed to initialize layout profile');
         }
 
+        trace('manager.component', {component: 'autoAr'});
         this.autoAr = new AutoAr.AutoAr(this);
+        trace('manager.component', {component: 'fileItemMenu'});
         this.fileItemMenu = new FileItemMenu.FileItemMenu(this);
+        trace('manager.component', {component: 'fileItemActions'});
         this.fileItemActions = new FileItemMenu.FileItemActions(this);
+        trace('manager.component', {component: 'desktopActions'});
         this.desktopActions = new DesktopMenu.DesktopActions(this);
+        trace('manager.component', {component: 'desktopMenuManager'});
         this.desktopMenuManager = new DesktopMenu.DesktopBackgroundMenu(this);
+        trace('manager.component', {component: 'preferences.init'});
         this.Prefs.init(this);
+        trace('manager.component', {component: 'shortcutManager'});
         this.shortcutManager = new ShortcutManager(this);
+        trace('manager.component', {component: 'widgetManager'});
         this.widgetManager = new WidgetManager.WidgetManager(this);
         this.mainApp.getDialogParentWindow =
             this.getDialogParentWindow.bind(this);
@@ -129,7 +142,27 @@ const DesktopManager = class {
                 }
             );
         }
-        this._syncStartupDesktop().catch(e => logError(e));
+        trace('manager.constructor.complete');
+        traceAsync('manager.startup', () => this._syncStartupDesktop()).catch(e => logError(e));
+    }
+
+    startupDebugState() {
+        return {
+            waitingForWindows: Boolean(this.windowsPromiseResolve),
+            files: this._displayList.length,
+            readingFiles: this.desktopMonitor._readingDesktopFiles,
+            pendingItems: this._displayList.filter(item => item.iconPlacedPromiseResolve).map(item => ({
+                item: traceId(item), grid: item._grid ? traceId(item._grid) : null,
+                icon: widgetState(item._icon), container: widgetState(item.container),
+            })),
+            grids: this._desktops.map(grid => ({
+                id: traceId(grid), monitor: grid.monitorIndex,
+                window: widgetState(grid._window),
+                container: widgetState(grid._container),
+                overlay: widgetState(grid._overlay),
+                items: grid._fileItems?.size,
+            })),
+        };
     }
 
     getDialogParentWindow(window = null) {
@@ -152,7 +185,11 @@ const DesktopManager = class {
         //
         // Callers must pass a function with the correct `this` binding already
         // applied; `then()` invokes it directly.
-        const nextUpdate = this._desktopUpdateQueue.then(updateFn);
+        const queued = beginTrace('desktop.queue', {operation: updateFn.name});
+        const nextUpdate = this._desktopUpdateQueue.then(() => {
+            queued();
+            return traceAsync('desktop.mutation', updateFn, {operation: updateFn.name});
+        });
 
         // Keep the queue chain alive even if one update fails; callers still
         // get the rejection from `nextUpdate`.
@@ -197,7 +234,7 @@ const DesktopManager = class {
         // First create and make sure windows are created
         const windowscreated = new Promise(resolve => {
             this.windowsPromiseResolve = resolve;
-            this.windowManager.createGridWindows().catch(e => logError(e));
+            traceAsync('startup.createGridWindows', () => this.windowManager.createGridWindows()).catch(e => logError(e));
             // If this desktop List is null, ask for a new one
             this.windowManager.requestGeometryUpdate();
         });
@@ -205,7 +242,7 @@ const DesktopManager = class {
         // Monitor is attached, windows are created with proper geometry
         // Profile is loaded, now we can proceed.
         await Promise.all([
-            windowscreated.catch(e => logError(e)),
+            traceAsync('startup.windows.wait', () => windowscreated).catch(e => logError(e)),
             this.layoutManager.waitForProfiles(),
         ]);
 
@@ -214,7 +251,7 @@ const DesktopManager = class {
         // Verify if Gnome Files is available and executable, otherwise warn
         // Confirm Gnome Files is registered with xdg-utils
         // to handle inode/directory
-        this._performSanityChecks().catch(e => logError(e));
+        traceAsync('startup.sanityChecks', () => this._performSanityChecks()).catch(e => logError(e));
 
         // Initial placement recalculates runtime positions before reconciling
         // new files into the remembered layout.
@@ -222,10 +259,12 @@ const DesktopManager = class {
 
         // prior fileList, even if triggered through desktopdir changes
         // will not be displayed as windows were not there.
-        const fileList = await this.desktopMonitor.getFileList();
+        const fileList = await traceAsync('startup.files', () => this.desktopMonitor.getFileList());
+        trace('startup.files.result', {count: fileList?.length ?? null});
 
         // This is no longer needed, if true it blocks and all updates.
         this.windowsPromiseResolve = null;
+        trace('startup.windows.gateCleared');
 
         const layoutRequest = {
             operationFlags: {initialRead},
@@ -242,6 +281,7 @@ const DesktopManager = class {
 
         // force a queue draw of all windows now that we have drawn the desktop,
         // and poke mutter to map the meta window.
+        trace('startup.queueDraw');
         this.windowManager.queue_draw();
     }
 
@@ -369,6 +409,7 @@ const DesktopManager = class {
     terminateProgram() {
         this.layoutManager.stopLayoutManager();
         this._stopWidgetDisplay();
+        trace('manager.terminate');
         this.windowManager.stopDragHandling();
         this.clipboardManager.destroy();
         this.dragManager.destroy();
@@ -433,6 +474,7 @@ const DesktopManager = class {
     _startWidgetDisplay(layoutRequest = {
         operationFlags: {redisplay: true},
     }) {
+        trace('widgets.start.request');
         return this.widgetManager
         .startWidgetDisplay(this._desktops, layoutRequest);
     }
@@ -949,6 +991,7 @@ const DesktopManager = class {
     }
 
     async _drawDesktop(fileList, layoutRequest) {
+        trace('desktop.draw.begin', {count: fileList?.length ?? null});
         if (this.windowsPromiseResolve || !fileList)
             return;
 
@@ -989,22 +1032,25 @@ const DesktopManager = class {
             );
         }
 
+        trace('desktop.placement.begin', {count: displayList.length});
         this._placeAllFilesOnGrids(layoutRequest);
+        trace('desktop.placement.complete');
 
         // Stacking replaces collapsed files with markers in the display list.
         // Collapsed files never get the snapshot that resolves iconPlaced.
         const drawComplete = this._displayList.map(async fileItem => {
             // Start icon loading early so late loads settle before first paint.
-            await fileItem.updateIcon();
+            await traceAsync('icon.load', () => fileItem.updateIcon(), {item: traceId(fileItem)});
             if (selectedFiles) {
                 if (selectedFiles.includes(fileItem.uri))
                     fileItem.setSelected();
             }
             // Wait for either snapshot placement or the not-shown fallback.
-            await fileItem.iconPlaced;
+            await traceAsync('icon.placement.wait', () => fileItem.iconPlaced, {item: traceId(fileItem)});
         });
 
-        await Promise.all([...drawComplete]);
+        await traceAsync('desktop.icons.wait', () => Promise.all([...drawComplete]));
+        trace('desktop.draw.complete', {count: displayList.length});
 
         //* Desktop draw/paint is now complete *//
         //* Reposition open Menus, renameFileItem pop up's **//

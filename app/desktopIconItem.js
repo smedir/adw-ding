@@ -19,6 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {trace, traceId, widgetState} from '../utils/startupTrace.js';
 import {GObject, Gtk, Gdk, Gio, Graphene, Gsk, GLib, Pango, GdkPixbuf}
     from '../dependencies/gi.js';
 
@@ -47,6 +48,7 @@ GdkPixbuf.Pixbuf
 
 const DesktopIconItem = class {
     constructor(desktopManager, fileTypeEnum) {
+        trace('icon.created', {item: traceId(this), fileTypeEnum});
         this._desktopManager = desktopManager;
         this._dragManager = desktopManager.dragManager;
         this._dropOperations = desktopManager.dropOperations;
@@ -160,7 +162,7 @@ const DesktopIconItem = class {
     }
 
     onDestroy() {
-        this._resolveIconPlaced();
+        this._resolveIconPlaced('destroyed');
         this._destroy();
     }
 
@@ -305,6 +307,10 @@ const DesktopIconItem = class {
     }
 
     _doIconSizeAllocated() {
+        if (!this._startupSnapshotLogged) {
+            this._startupSnapshotLogged = true;
+            trace('icon.firstSnapshot', {item: traceId(this), destroying: this._destroying, hasGrid: Boolean(this._grid)});
+        }
         if (this._destroying || !this._grid)
             return;
         this._calculateIconRectangle();
@@ -312,11 +318,12 @@ const DesktopIconItem = class {
         this._resolveIconPlaced();
     }
 
-    _resolveIconPlaced() {
-        // Gtk snapshot is run, icon is painted for the first time.
+    _resolveIconPlaced(reason = 'snapshot') {
+        // Record whether a snapshot or a non-rendering fallback resolved placement.
         if (!this.iconPlacedPromiseResolve)
             return;
 
+        trace('icon.placement.resolved', {item: traceId(this), reason, grid: this._grid ? traceId(this._grid) : null, icon: widgetState(this._icon)});
         this.iconPlacedPromiseResolve(true);
         this.iconPlacedPromiseResolve = null;
     }
@@ -324,7 +331,7 @@ const DesktopIconItem = class {
     iconCannotBeShown() {
         // Resolve the placement promise even when the icon never gets a snapshot.
         // Resolve is done by desktopManager when it determines icon cannot be shown.
-        this._resolveIconPlaced();
+        this._resolveIconPlaced('cannot-be-shown');
     }
 
     _calculateIconRectangle() {

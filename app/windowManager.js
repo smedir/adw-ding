@@ -14,6 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {trace, traceAsync, traceId} from '../utils/startupTrace.js';
 import {
     DesktopGrid
 } from '../dependencies/localFiles.js';
@@ -96,6 +97,7 @@ const WindowManager = class {
     }
 
     requestGeometryUpdate() {
+        trace('geometry.request');
         const variant = new GLib.Variant('(sb)', ['updategeometry', true]);
         const busObjectPath = this.mainApp.get_dbus_object_path();
         const busName = this.mainApp.get_application_id();
@@ -112,6 +114,7 @@ const WindowManager = class {
     }
 
     async updateGridWindows(updateData) {
+        trace('geometry.received', {updateData, updateRunning: Boolean(this._gridWindowsUpdatePromise)});
         // Keep only the latest pending request while a grid update is already
         // running. That lets us serialize the actual work and skip bursty
         // intermediate geometry changes that would be replaced anyway.
@@ -526,6 +529,7 @@ const WindowManager = class {
     }
 
     async createGridWindows() {
+        trace('windows.create.begin', {desktops: this._desktopList, hidden: this._hidden});
         // Allow startup with no desktops from constructor
         // even if no desktops are defined when started by the extension
         // desktops can be defined later from updateGridWindows(), dbus
@@ -533,8 +537,10 @@ const WindowManager = class {
         if (!this._desktopList.length ||
             this._desktopList.some(d => {
                 return typeof d !== 'object' || d == null;
-            }))
+            })) {
+            trace('windows.create.skipped', {reason: 'missing-or-invalid-geometry'});
             return;
+        }
 
         this._desktops.forEach(desktop => desktop.destroy());
         this._desktops = [];
@@ -558,10 +564,10 @@ const WindowManager = class {
         });
 
         const displayPromises =
-            this._desktops.map(desktop => desktop.ensureMapped());
+            this._desktops.map(desktop => traceAsync('grid.map.wait', () => desktop.ensureMapped(), {grid: traceId(desktop)}));
 
         const allocatedPromises =
-            this._desktops.map(d => d.ensureAllocationComplete());
+            this._desktops.map(d => traceAsync('grid.allocation.wait', () => d.ensureAllocationComplete(), {grid: traceId(d)}));
 
         let safegaurd = 0;
         try {
@@ -569,7 +575,8 @@ const WindowManager = class {
                 safegaurd = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000,
                     () => {
                         safegaurd = 0;
-                        // No useless log noise if windows fail to map
+                        trace('windows.readiness.timeout', {timeout_ms: 2000});
+                        // Preserve the existing timeout fallback; diagnostics are passive.
                         // eslint-disable-next-line prefer-promise-reject-errors
                         reject();
                         return GLib.SOURCE_REMOVE;
@@ -583,7 +590,9 @@ const WindowManager = class {
             ]);
 
             await Promise.race([mapPromises, timeoutPromise]);
+            trace('windows.readiness.complete');
         } catch (e) {
+            trace('windows.readiness.fallback', {error: String(e)});
             // logError(e);
             // if the windows fail to map, we should still proceed
             // and poke the desktop windows later.
@@ -593,6 +602,7 @@ const WindowManager = class {
                 GLib.source_remove(safegaurd);
         }
 
+        trace('windows.create.complete', {resolvesStartup: Boolean(this._desktopManager.windowsPromiseResolve)});
         if (this._desktopManager.windowsPromiseResolve)
             this._desktopManager.windowsPromiseResolve(true);
     }
