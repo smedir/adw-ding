@@ -95,11 +95,78 @@ export const DndTargetInfo = {
     URI_LIST: 'text/uri-list',
     TEXT_PLAIN: 'text/plain',
     TEXT_PLAIN_UTF8: 'text/plain;charset=utf-8',
+    TEXT_PLAIN_UTF8_SPACED: 'text/plain; charset=utf-8',
+    MOZ_URL: 'text/x-moz-url',
+    MOZ_URL_DATA: 'text/x-moz-url-data',
+    MOZ_URL_DESC: 'text/x-moz-url-desc',
+    NETSCAPE_URL: '_NETSCAPE_URL',
+    HTML: 'text/html',
+    HTML_UTF8: 'text/html;charset=utf-8',
+    OCTET_STREAM: 'application/octet-stream',
     GDKFILELIST: 'GdkFileList',
     GCHARARRAY: 'gchararray',
     GFILE: 'GFile',
-    MIME_TYPES: ['x-special/ding-icon-list', 'x-special/gnome-icon-list', 'text/uri-list', 'text/plain', 'text/plain;charset=utf-8'],
 };
+
+export const DndDropKind = {
+    INTERNAL: 'internal',
+    FILES: 'files',
+    URI_LIST: 'uri-list',
+    BROWSER_URL: 'browser-url',
+    HTML: 'html',
+    TEXT: 'text',
+    IMAGE: 'image',
+    FILE_CONTENT: 'file-content',
+    FILE_TRANSFER: 'file-transfer',
+    OTHER: 'other',
+};
+
+DndDropKind.CREATES_DESKTOP_CONTENT = new Set([
+    DndDropKind.BROWSER_URL,
+    DndDropKind.HTML,
+    DndDropKind.TEXT,
+    DndDropKind.IMAGE,
+    DndDropKind.FILE_CONTENT,
+]);
+
+// Ordered by read preference: try lossless PNG before other raster formats.
+DndTargetInfo.IMAGE_FORMATS = [
+    'image/png', 'image/jpeg', 'image/jpg', 'image/gif',
+    'image/webp', 'image/tiff', 'image/bmp',
+];
+
+// Ordered by read preference: try the first advertised format, then fall back
+// to later entries if it does not provide usable URL/title data.
+DndTargetInfo.URL_FORMATS = [
+    DndTargetInfo.MOZ_URL,
+    DndTargetInfo.MOZ_URL_DATA,
+    DndTargetInfo.NETSCAPE_URL,
+];
+
+// Ordered by read preference: try UTF-8 variants before plain text.
+DndTargetInfo.TEXT_FORMATS = [
+    DndTargetInfo.TEXT_PLAIN_UTF8,
+    DndTargetInfo.TEXT_PLAIN_UTF8_SPACED,
+    DndTargetInfo.TEXT_PLAIN,
+];
+
+// Acceptance group, with richer formats first. URL_FORMATS and TEXT_FORMATS
+// above control read order; descriptions and HTML can enrich a selected URL.
+DndTargetInfo.BROWSER_FORMATS = [
+    ...DndTargetInfo.URL_FORMATS,
+    DndTargetInfo.MOZ_URL_DESC,
+    DndTargetInfo.HTML,
+    DndTargetInfo.HTML_UTF8,
+    ...DndTargetInfo.TEXT_FORMATS,
+];
+
+DndTargetInfo.MIME_TYPES = [
+    DndTargetInfo.DING_ICON_LIST,
+    DndTargetInfo.GNOME_ICON_LIST,
+    DndTargetInfo.URI_LIST,
+    DndTargetInfo.TEXT_PLAIN,
+    DndTargetInfo.TEXT_PLAIN_UTF8,
+];
 
 // Since Gnome Shell 48 the enumeration of the cursor is different,
 // the name has changed, althugh the value is the same;

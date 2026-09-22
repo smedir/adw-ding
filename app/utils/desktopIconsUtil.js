@@ -18,6 +18,7 @@
  */
 import {Gio, GLib, DesktopAppInfo} from '../../dependencies/gi.js';
 import {_} from '../../dependencies/gettext.js';
+import {WebUtils} from '../../dependencies/localFiles.js';
 
 export {DesktopIconsUtil};
 
@@ -367,32 +368,7 @@ const DesktopIconsUtil = class {
      * @param {object} opts Oject with boolean option keys
      */
     getFileExtensionOffset(filename, opts = {'isDirectory': false}) {
-        let offset = filename.length;
-        let extension = '';
-
-        if (!opts.isDirectory) {
-            const doubleExtensions =
-                ['.gz', '.bz2', '.sit', '.Z', '.bz', '.xz'];
-
-            for (const item of doubleExtensions) {
-                if (filename.endsWith(item)) {
-                    offset -= item.length;
-                    extension = filename.substring(offset);
-                    filename = filename.substring(0, offset);
-                    break;
-                }
-            }
-
-            let lastDot = filename.lastIndexOf('.');
-
-            if (lastDot > 0) {
-                offset = lastDot;
-                extension = filename.substring(offset) + extension;
-                filename = filename.substring(0, offset);
-            }
-        }
-
-        return {offset, 'basename': filename, extension};
+        return this.FileUtils.getFileExtensionOffset(filename, opts);
     }
 
 
@@ -777,18 +753,7 @@ const DesktopIconsUtil = class {
 
         await this.replaceFileContentsAsync(file, text, cancellable);
 
-        if (dropCoordinates !== null) {
-            const info = new Gio.FileInfo();
-            info.set_attribute_string('metadata::nautilus-drop-position',
-                `${dropCoordinates.join(',')}`);
-
-            await file.set_attributes_async(
-                info,
-                Gio.FileQueryInfoFlags.NONE,
-                GLib.PRIORITY_LOW,
-                cancellable
-            );
-        }
+        await this.FileUtils.setDropPosition(file, dropCoordinates, cancellable, GLib.PRIORITY_LOW);
     }
 
     /**
@@ -1028,5 +993,94 @@ const DesktopIconsUtil = class {
         }
 
         await this.replaceFileContentsAsync(file, text, cancellable);
+    }
+
+    /**
+     * Choose a link name, then apply shared filename sanitization.
+     *
+     * @param {string} title page title
+     * @param {?string} url fallback URL
+     * @returns {string} safe basename
+     */
+    linkBasename(title, url) {
+        const fallback = url ? GLib.Uri.parse(url, GLib.UriFlags.NONE).get_host() || 'Link' : 'File';
+        return this.FileUtils.sanitizeFilename(title, fallback);
+    }
+
+    /**
+     * Persist a normalized image once per digest, outside temporary/cache folders.
+     *
+     * @param {?GLib.Bytes} bytes normalized PNG
+     * @returns {Promise<?string>} persistent icon URI
+     */
+    async saveLinkIcon(bytes) {
+        if (!bytes)
+            return null;
+        try {
+            const directory = Gio.File.new_for_path(GLib.build_filenamev([
+                GLib.get_user_data_dir(), 'adw-ding', 'link-icons',
+            ]));
+            try {
+                await this.FileUtils.recursivelyMakeDir(directory);
+            } catch (e) {
+                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                    throw e;
+            }
+            const digest = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, bytes);
+            const file = directory.get_child(`${digest}.png`);
+            try {
+                await this.FileUtils.writeExclusive(file, bytes);
+            } catch (e) {
+                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                    throw e;
+                const [existing, etag] = await file.load_bytes_async(null);
+                if (GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, existing) !== digest) {
+                    await file.replace_contents_bytes_async(
+                        bytes, etag, false, Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                }
+            }
+            return file.get_uri();
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    /**
+     * Save supplied file contents without overwriting or trusting executable data.
+     *
+     * @param {Gio.File} directory desktop directory
+     * @param {object} data suggested name and owned bytes
+     * @param {?number[]} coordinates drop position
+     * @returns {Promise<Gio.File>} created file
+     */
+    async createContentFile(directory, data, coordinates) {
+        const name = this.linkBasename(data.name, null);
+        const file = await this.FileUtils.createUniqueFile(directory, name, data.bytes);
+        await this.FileUtils.setDropPosition(file, coordinates)
+            .catch(() => {});
+        return file;
+    }
+
+    /**
+     * Create a uniquely named HTML link; optional metadata failures are nonfatal.
+     *
+     * @param {Gio.File} directory target desktop directory
+     * @param {object} link validated URL and title
+     * @param {?number[]} coordinates drop position
+     * @param {?string} iconURI persistent icon URI
+     * @returns {Promise<Gio.File>} created file
+     */
+    async createLinkFile(directory, link, coordinates, iconURI) {
+        const basename = this.linkBasename(link.title, link.url);
+        const bytes = new GLib.Bytes(new TextEncoder().encode(WebUtils.linkHTML(link.url, link.title)));
+        const file = await this.FileUtils.createUniqueFile(directory, `${basename}.html`, bytes);
+        await this.FileUtils.setDropPosition(file, coordinates)
+            .catch(() => {});
+        if (iconURI) {
+            try {
+                await this.FileUtils.setStringAttribute(file, 'metadata::custom-icon', iconURI);
+            } catch (_e) {}
+        }
+        return file;
     }
 };

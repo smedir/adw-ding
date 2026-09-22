@@ -1,3 +1,4 @@
+/* eslint-disable no-await-in-loop -- Consume drop representations sequentially before finish. */
 /* DING: Desktop Icons New Generation for GNOME Shell
  *
  * Adw/Gtk4 Port Copyright (C) 2025 Sundeep Mediratta (smedius@gmail.com)
@@ -15,11 +16,82 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gtk, Gdk, Gio, GLib} from '../dependencies/gi.js';
+import {Gtk, Gdk, Gio, GLib, GdkPixbuf} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
+import {WebUtils} from '../dependencies/localFiles.js';
 
 
 export {DragManager};
+
+/**
+ * Keep one drop offer for the Gdk.Drop shared by a drag operation's signals.
+ */
+const DropSession = class {
+    constructor(manager, onURIListResolved = () => {}) {
+        this._manager = manager;
+        this._onURIListResolved = onURIListResolved;
+        this._handleURIListResolved = this._handleURIListResolved.bind(this);
+        this._currentDropOffer = null;
+        this._destroyed = false;
+    }
+
+    getDropOffer(drop) {
+        if (this._currentDropOffer?.drop === drop)
+            return this._currentDropOffer;
+
+        if (this._currentDropOffer) {
+            this._currentDropOffer.cancellable.cancel();
+            this._currentDropOffer.hovering = false;
+        }
+
+        const dropOffer = this._manager.createDropOffer(drop);
+        this._currentDropOffer = dropOffer;
+        this._manager.resolveURIListOffer(
+            dropOffer,
+            this._handleURIListResolved
+        );
+        return dropOffer;
+    }
+
+    leave(drop) {
+        if (this._currentDropOffer?.drop !== drop)
+            return;
+
+        this._currentDropOffer.hovering = false;
+        if (!this._currentDropOffer.processingDrop)
+            this.finish(drop);
+    }
+
+    finish(drop) {
+        if (this._currentDropOffer?.drop !== drop)
+            return;
+
+        this._currentDropOffer.hovering = false;
+        this._currentDropOffer.cancellable.cancel();
+        this._currentDropOffer = null;
+    }
+
+    destroy() {
+        if (this._destroyed)
+            return;
+
+        if (this._currentDropOffer) {
+            this._currentDropOffer.hovering = false;
+            this._currentDropOffer.cancellable.cancel();
+        }
+        this._currentDropOffer = null;
+        this._onURIListResolved = null;
+        this._manager = null;
+        this._destroyed = true;
+    }
+
+    _handleURIListResolved(dropOffer) {
+        if (this._destroyed || this._currentDropOffer !== dropOffer)
+            return;
+
+        this._onURIListResolved?.(dropOffer);
+    }
+};
 
 const DragManager = class {
     constructor(desktopManager) {
@@ -148,32 +220,39 @@ const DragManager = class {
     }
 
     async _writeURLlinktoDesktop(link, dropCoordinates) {
-        let filename = link.split('?')[0];
-        filename = filename.split('//')[1];
-        filename = filename.split('/')[0];
-        const now = Date().valueOf().split(' ').join('').replace(/:/g, '-');
-        filename = `${filename}-${now}`;
+        const filename = GLib.Uri.parse(link, GLib.UriFlags.NONE).get_host();
         await this._writeHTMLTypeLink(filename, link, dropCoordinates);
     }
 
 
-    async _writeHTMLTypeLink(filename, link, dropCoordinates) {
-        filename += '.html';
-        let body = [
-            '<html>',
-            '    <head>',
-            `        <meta http-equiv="refresh" content="0; url=${link}" />`,
-            '    </head>',
-            '    <body>',
-            '    </body>',
-            '</html>',
-        ];
-        body = body.join('\n');
-        await this._DesktopIconsUtil.writeTextFileToPath(
-            body,
+    _writeHTMLTypeLink(filename, link, dropCoordinates, iconURI = null) {
+        return this._DesktopIconsUtil.createLinkFile(
             this._desktopDir,
-            filename,
-            dropCoordinates
+            {url: link, title: filename},
+            dropCoordinates,
+            iconURI
+        );
+    }
+
+    async onBrowserDrop(data, coordinates) {
+        const iconURI = await this._DesktopIconsUtil.saveLinkIcon(data.icon);
+        for (const link of data.links) {
+            // Serialize creation so duplicate titles receive predictable suffixes.
+            // eslint-disable-next-line no-await-in-loop
+            await this._writeHTMLTypeLink(
+                link.title,
+                link.url,
+                coordinates,
+                iconURI
+            );
+        }
+    }
+
+    onFileContentDrop(data, coordinates) {
+        return this._DesktopIconsUtil.createContentFile(
+            this._desktopDir,
+            data,
+            coordinates
         );
     }
 
@@ -191,15 +270,6 @@ const DragManager = class {
     _stopGnomeShellDrag() {
         this.gnomeShellDrag?.destroy();
         this.gnomeShellDrag = null;
-    }
-
-    _localDrag() {
-        let localDrag = false;
-        this._desktops.forEach(d => {
-            if (d.localDrag)
-                localDrag = true;
-        });
-        return localDrag;
     }
 
     _positiveOffsetGridAim(xGlobalDestination, yGlobalDestination) {
@@ -331,6 +401,8 @@ const DragManager = class {
             fileList = GLib.Uri.list_extract_uris(dropData);
         } else if (acceptFormat === this._Enums.DndTargetInfo.DING_ICON_LIST) {
             fileList = dropData.get_files().map(f => f.get_uri());
+        } else if (acceptFormat === this._Enums.DndTargetInfo.URI_LIST) {
+            fileList = GLib.Uri.list_extract_uris(dropData);
         } else {
             fileList = dropData.split('\n').map(f => {
                 if (GLib.Uri.peek_scheme(f))
@@ -642,7 +714,7 @@ const DragManager = class {
     }
 
     onTextDrop(dropData, [xGlobalDestination, yGlobalDestination]) {
-        this._detectURLorText(
+        return this._detectURLorText(
             dropData,
             [xGlobalDestination, yGlobalDestination]
         );
@@ -968,6 +1040,646 @@ const DragManager = class {
         }));
     }
 
+    createDropSession(onURIListResolved) {
+        return new DropSession(this, onURIListResolved);
+    }
+
+    get supportedDropActions() {
+        return Gdk.DragAction.MOVE |
+            Gdk.DragAction.COPY |
+            Gdk.DragAction.LINK |
+            Gdk.DragAction.ASK;
+    }
+
+    get acceptedDropFormats() {
+        if (this._acceptedDropFormats)
+            return this._acceptedDropFormats;
+
+        const formats = new Gdk.ContentFormatsBuilder();
+        const targets = this._Enums.DndTargetInfo;
+
+        for (const mime of new Set([
+            ...targets.MIME_TYPES,
+            ...targets.BROWSER_FORMATS,
+        ]))
+            formats.add_mime_type(mime);
+
+        formats.add_gtype(Gdk.FileList.$gtype);
+        formats.add_gtype(Gio.File.$gtype);
+        this._acceptedDropFormats = formats.to_formats();
+        return this._acceptedDropFormats;
+    }
+
+    /**
+     * @typedef {object} LogicalDropData
+     * @property {('files'|'browser-url'|'html'|'text'|'file-content'|'other')} kind
+     * @property {string[]} [uris] filesystem URIs when kind is `files`
+     * @property {Array<{url: string, title: string}>} [links] normalized web links
+     * @property {?string} [html] optional source HTML accompanying web links
+     * @property {string} [sourceFormat] MIME representation supplying a web link
+     * @property {string} [text] plain text when kind is `text`
+     * @property {string} [name] suggested filename when kind is `file-content`
+     * @property {GLib.Bytes} [bytes] file bytes when kind is `file-content`
+     * @property {string} [reason] explanation when kind is `other`
+     */
+
+    /**
+     * Create the mutable state retained for one Gdk.Drop operation.
+     *
+     * `kind` is one of: `internal`, `files`, `uri-list`, `browser-url`,
+     * `html`, `text`, `image`, `file-content`, or `other`. It never contains
+     * `file-transfer`, which is a payload kind produced after the drop.
+     *
+     * `resolvedURIListData`, when present, has the normalized shape documented
+     * by `readDropData()`. `uriListResolution` is the promise resolving to that
+     * same object, or null after a failed resolution.
+     * `target.fileAction` is `0`, `Gdk.DragAction.MOVE`, or
+     * `Gdk.DragAction.COPY`.
+     *
+     * @param {Gdk.Drop} drop native operation shared by the GTK drop signals
+     * @returns {{
+     *   drop: Gdk.Drop,
+     *   kind: ('internal'|'files'|'uri-list'|'browser-url'|'html'|'text'|
+     *     'image'|'file-content'|'other'),
+     *   hovering: boolean,
+     *   target: {
+     *     area: ('desktop'|'item'),
+     *     fileAction: number,
+     *     fileItem?: ?object,
+     *     localCoordinates?: [number, number],
+     *     globalCoordinates?: [number, number]
+     *   },
+     *   resolvedURIListData: ?LogicalDropData,
+     *   uriListResolution: ?Promise<?LogicalDropData>,
+     *   processingDrop: boolean,
+     *   cancellable: Gio.Cancellable
+     * }} mutable logical drop offer
+     */
+    createDropOffer(drop) {
+        const formats = drop.get_formats();
+        let kind = this.offerKind(formats.get_mime_types());
+        const kinds = this._Enums.DndDropKind;
+        const hasTypedFiles = formats.contain_gtype(Gdk.FileList.$gtype) ||
+            formats.contain_gtype(Gio.File.$gtype);
+
+        if (![kinds.INTERNAL, kinds.BROWSER_URL, kinds.URI_LIST].includes(kind) &&
+            hasTypedFiles)
+            kind = kinds.FILES;
+
+        return {
+            drop,
+            kind,
+            hovering: false,
+            target: {area: 'desktop', fileAction: Gdk.DragAction.MOVE},
+            resolvedURIListData: null,
+            // Resolves to normalized `data`, or null on failure. Retaining the
+            // promise prevents repeated URI-list reads.
+            uriListResolution: null,
+            processingDrop: false,
+            cancellable: new Gio.Cancellable(),
+        };
+    }
+
+    /**
+     * Resolve an ambiguous URI list without delaying GTK's synchronous signal.
+     * The promise result is cached in `dropOffer.resolvedURIListData`, and its
+     * kind replaces the provisional URI_LIST kind before the callback runs.
+     *
+     * @param {object} dropOffer mutable logical drop offer
+     * @param {Function} onURIListResolved notified after resolution
+     * @returns {object} the same drop offer, while resolution continues
+     */
+    resolveURIListOffer(dropOffer, onURIListResolved = () => {}) {
+        if (dropOffer.kind !== this._Enums.DndDropKind.URI_LIST ||
+            dropOffer.uriListResolution)
+            return dropOffer;
+
+        dropOffer.uriListResolution = this.readDropData(
+            dropOffer.drop,
+            dropOffer.cancellable
+        )
+            .then(data => {
+                dropOffer.resolvedURIListData = data;
+                dropOffer.kind = data.kind;
+                onURIListResolved(dropOffer);
+                return data;
+            })
+            .catch(() => {
+                dropOffer.kind = this._Enums.DndDropKind.OTHER;
+                onURIListResolved(dropOffer);
+                return null;
+            });
+        return dropOffer;
+    }
+
+    isContentCreationOffer(dropOffer) {
+        return this._Enums.DndDropKind.CREATES_DESKTOP_CONTENT.has(
+            dropOffer.kind
+        );
+    }
+
+    acceptsDropOffer(dropOffer) {
+        return dropOffer.drop.get_formats().match(this.acceptedDropFormats) ||
+            this.isContentCreationOffer(dropOffer);
+    }
+
+    preferredActionFor(dropOffer, target = dropOffer.target) {
+        if (this.isContentCreationOffer(dropOffer)) {
+            if (target.area !== 'desktop')
+                return 0;
+            return dropOffer.drop.get_actions() & Gdk.DragAction.COPY;
+        }
+
+        const kinds = this._Enums.DndDropKind;
+        if (dropOffer.kind === kinds.URI_LIST || dropOffer.kind === kinds.OTHER)
+            return 0;
+
+        return target.fileAction || 0;
+    }
+
+    canDropOfferOn(dropOffer, target) {
+        if (!this.preferredActionFor(dropOffer, target))
+            return false;
+
+        if (this.isContentCreationOffer(dropOffer)) {
+            return target.area === 'desktop' &&
+                (dropOffer.drop.get_actions() & Gdk.DragAction.COPY) !== 0;
+        }
+
+        return target.area === 'desktop' || target.fileItem?.dropCapable;
+    }
+
+    selectedActionFor(dropOffer) {
+        let action = dropOffer.drop.get_actions();
+
+        if (!Gdk.DragAction.is_unique(action) &&
+            action > (Gdk.DragAction.COPY | Gdk.DragAction.MOVE))
+            action = Gdk.DragAction.ASK;
+
+        return action;
+    }
+
+    /**
+     * Classify an offer provisionally; URI-list contents still need resolution.
+     *
+     * @param {string[]} mimes advertised representations
+     * @returns {string} provisional kind
+     */
+    offerKind(mimes) {
+        const kinds = this._Enums.DndDropKind;
+        if (mimes.includes('x-special/ding-icon-list'))
+            return kinds.INTERNAL;
+        if (mimes.includes('x-special/gnome-icon-list'))
+            return kinds.FILES;
+        if (this._Enums.DndTargetInfo.URL_FORMATS.some(mime => mimes.includes(mime)))
+            return kinds.BROWSER_URL;
+        if (mimes.includes('text/uri-list'))
+            return kinds.URI_LIST;
+        if (mimes.some(mime => WebUtils.contentName(mime)))
+            return kinds.FILE_CONTENT;
+        if (WebUtils.htmlFormats(mimes).length)
+            return kinds.HTML;
+        if (this._Enums.DndTargetInfo.IMAGE_FORMATS.some(mime => mimes.includes(mime)))
+            return kinds.IMAGE;
+        if (this._Enums.DndTargetInfo.TEXT_FORMATS.some(mime => mimes.includes(mime)))
+            return kinds.TEXT;
+        return kinds.OTHER;
+    }
+
+    /**
+     * Distinguish file operations from link creation using URI-list contents.
+     *
+     * @param {string} text decoded URI list
+     * @returns {?object} logical drop data, rejecting mixed operations
+     */
+    parseURIList(text) {
+        const kinds = this._Enums.DndDropKind;
+        const uris = text.split(/\r\n|\n|\r/).map(line => line.trim())
+            .filter(line => line && !line.startsWith('#'));
+        if (!uris.length)
+            return null;
+        try {
+            if (uris.some(uri => !GLib.Uri.is_valid(uri, GLib.UriFlags.NONE)))
+                return null;
+        } catch (_e) {
+            return null;
+        }
+        const urls = uris.filter(uri => WebUtils.webURL(uri));
+        if (urls.length === uris.length)
+            return {kind: kinds.BROWSER_URL, links: urls.map(url => ({url, title: ''}))};
+        if (urls.length)
+            return {kind: kinds.OTHER, reason: 'Mixed web URLs and file URIs'};
+        const fileSchemes = Gio.Vfs.get_default().get_supported_uri_schemes();
+        if (uris.some(uri => !fileSchemes.includes(GLib.Uri.peek_scheme(uri).toLowerCase())))
+            return {kind: kinds.OTHER, reason: 'URI scheme has no file backend'};
+        return {kind: kinds.FILES, uris};
+    }
+
+    /**
+     * Fully consume and close one representation before starting another.
+     * All reads must precede Gdk.Drop.finish(); Wayland and Xdnd allow repeated reads.
+     *
+     * @param {Gdk.Drop} drop active offer
+     * @param {string} mime exact representation to request
+     * @param {number} limit maximum representation size in bytes
+     * @param {?Gio.Cancellable} cancellable shared offer cancellation
+     * @returns {Promise<Uint8Array>} complete representation
+     */
+    async readMime(drop, mime, limit = 1024 * 1024, cancellable = null) {
+        cancellable ??= new Gio.Cancellable();
+        let timedOut = false;
+        const timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+            timedOut = true;
+            cancellable.cancel();
+            return GLib.SOURCE_REMOVE;
+        });
+        let stream;
+        try {
+            const result = await drop.read_async([mime], GLib.PRIORITY_DEFAULT, cancellable);
+            [stream] = result;
+            const chunks = [];
+            let length = 0;
+            while (true) {
+                const bytes = await stream.read_bytes_async(65536, GLib.PRIORITY_DEFAULT, cancellable);
+                const chunk = bytes.get_data();
+                if (!chunk.length)
+                    break;
+                length += chunk.length;
+                if (length > limit)
+                    throw new Error(`Drop representation exceeds ${limit} bytes`);
+                chunks.push(chunk);
+            }
+            const bytes = new Uint8Array(length);
+            let offset = 0;
+            for (const chunk of chunks) {
+                bytes.set(chunk, offset);
+                offset += chunk.length;
+            }
+            return bytes;
+        } finally {
+            if (!timedOut)
+                GLib.source_remove(timeout);
+            if (stream)
+                await stream.close_async(GLib.PRIORITY_DEFAULT, null);
+        }
+    }
+
+    /**
+     * Extract useful representations without conflating URLs and filesystem URIs.
+     *
+     * @param {Gdk.Drop} drop active offer
+     * @param {?Gio.Cancellable} cancellable shared offer cancellation
+     * @returns {Promise<LogicalDropData>} normalized data, with fields selected
+     * by `kind`
+     */
+    async readDropData(drop, cancellable = null) {
+        const mimes = drop.get_formats().get_mime_types();
+        const kind = this.offerKind(mimes);
+        const kinds = this._Enums.DndDropKind;
+        if (kind === kinds.FILE_CONTENT || kind === kinds.IMAGE)
+            return this.readDropFile(drop, cancellable);
+        const cache = new Map();
+        const read = async mime => {
+            if (!mimes.includes(mime))
+                return '';
+            if (cache.has(mime))
+                return cache.get(mime);
+            let text = '';
+            try {
+                const decoded = WebUtils.decodeText(
+                    await this.readMime(
+                        drop,
+                        mime,
+                        1024 * 1024,
+                        cancellable
+                    )
+                );
+                text = decoded.text;
+            } catch (_e) {}
+            cache.set(mime, text);
+            return text;
+        };
+        const uriList = async () => {
+            try {
+                return this.parseURIList(await read('text/uri-list'));
+            } catch (_e) {
+                return null;
+            }
+        };
+        let link = null;
+        let sourceFormat = null;
+        let html = null;
+        let links = null;
+        // URI-only offers need content classification before choosing MOVE or COPY.
+        if (kind === kinds.URI_LIST) {
+            const data = await uriList();
+            if (data?.kind === kinds.FILES || data?.kind === kinds.OTHER)
+                return data;
+            if (data) {
+                links = data.links;
+                link = links[0];
+                sourceFormat = 'text/uri-list';
+            }
+        }
+        for (const mime of this._Enums.DndTargetInfo.URL_FORMATS) {
+            if (link?.title || links?.length > 1)
+                break;
+            const text = await read(mime);
+            let candidate = WebUtils.parseURLTitle(text);
+            if (mime === 'text/x-moz-url-data')
+                candidate = WebUtils.webURL(text) ? {url: WebUtils.webURL(text), title: ''} : null;
+            if (candidate && (!link || candidate.url === link.url)) {
+                link = candidate;
+                sourceFormat = mime;
+            }
+        }
+        if (link && !link.title && (!links || links.length === 1)) {
+            const description = await read('text/x-moz-url-desc');
+            const describedURL = WebUtils.webURL(await read('text/x-moz-url-data'));
+            if (describedURL === link.url)
+                link.title = description.trim();
+        }
+        if ((!link || !link.title) && (!links || links.length === 1)) {
+            for (const mime of WebUtils.htmlFormats(mimes)) {
+                html = await read(mime);
+                const candidate = WebUtils.parseHTMLLink(html);
+                if (candidate && (!link || candidate.url === link.url)) {
+                    link = candidate;
+                    sourceFormat ??= mime;
+                    break;
+                }
+            }
+        }
+        if (!link) {
+            const data = await uriList();
+            if (data?.kind === kinds.FILES || data?.kind === kinds.OTHER)
+                return data;
+            if (data) {
+                links = data.links;
+                link = links[0];
+                sourceFormat = 'text/uri-list';
+            }
+        }
+        let text = '';
+        if (!link) {
+            for (const mime of this._Enums.DndTargetInfo.TEXT_FORMATS) {
+                text = await read(mime);
+                if (!text)
+                    continue;
+                const url = WebUtils.webURL(text);
+                if (url) {
+                    link = {url, title: ''};
+                    sourceFormat = mime;
+                }
+                break;
+            }
+        }
+        if (link) {
+            const data = {
+                kind: kinds.BROWSER_URL, links: links?.length > 1 ? links : [link],
+                html, sourceFormat,
+            };
+            return data;
+        }
+        if (!text && mimes.some(mime => this._Enums.DndTargetInfo.IMAGE_FORMATS.includes(mime)))
+            return this.readDropFile(drop, cancellable);
+        return text ? {kind: kinds.TEXT, text} : {
+            kind: html ? kinds.HTML : kinds.OTHER,
+            reason: 'No unambiguous web link or usable plain text',
+        };
+    }
+
+    /**
+     * Read an offer into either a file transfer or logical desktop content.
+     * The discriminated `kind` lets callers route the result without knowing
+     * which GDK representation supplied it.
+     *
+     * @param {object} dropOffer prepared logical drop offer
+     * @returns {Promise<object>} a file-transfer or logical content payload
+     */
+    async readDropPayload(dropOffer) {
+        const {drop} = dropOffer;
+        const formats = drop.get_formats();
+        const mimes = formats.get_mime_types();
+        const targets = this._Enums.DndTargetInfo;
+        const kinds = this._Enums.DndDropKind;
+
+        if (dropOffer.kind === kinds.INTERNAL) {
+            const dropData = await drop.read_value_async(
+                Gdk.FileList.$gtype,
+                GLib.PRIORITY_DEFAULT,
+                dropOffer.cancellable
+            );
+            return {
+                kind: kinds.FILE_TRANSFER,
+                dropData,
+                acceptFormat: targets.DING_ICON_LIST,
+            };
+        }
+
+        if (mimes.includes(targets.GNOME_ICON_LIST)) {
+            const bytes = await this.readMime(
+                drop,
+                targets.GNOME_ICON_LIST,
+                1024 * 1024,
+                dropOffer.cancellable
+            );
+            return {
+                kind: kinds.FILE_TRANSFER,
+                dropData: WebUtils.decodeText(bytes).text,
+                acceptFormat: targets.GNOME_ICON_LIST,
+            };
+        }
+
+        if (dropOffer.kind === kinds.FILES &&
+            !dropOffer.resolvedURIListData) {
+            const type = formats.contain_gtype(Gdk.FileList.$gtype)
+                ? Gdk.FileList.$gtype
+                : Gio.File.$gtype;
+            const value = await drop.read_value_async(
+                type,
+                GLib.PRIORITY_DEFAULT,
+                dropOffer.cancellable
+            );
+            const files = type === Gdk.FileList.$gtype
+                ? value.get_files()
+                : [value];
+            return {
+                kind: kinds.FILE_TRANSFER,
+                dropData: files.map(file => file.get_uri()).join('\r\n'),
+                acceptFormat: targets.URI_LIST,
+            };
+        }
+
+        const data = dropOffer.resolvedURIListData ??
+            await this.readDropData(drop, dropOffer.cancellable);
+
+        if (data.kind === kinds.FILES) {
+            return {
+                kind: kinds.FILE_TRANSFER,
+                dropData: data.uris.join('\r\n'),
+                acceptFormat: targets.URI_LIST,
+            };
+        }
+
+        return data;
+    }
+
+    /**
+     * Create desktop content for a logical browser/text/image payload.
+     *
+     * @param {object} dropOffer prepared logical drop offer
+     * @param {object} payload result from readDropPayload()
+     * @param {number[]} coordinates global desktop coordinates
+     * @returns {Promise<object>} whether content was handled and its final action
+     */
+    async createDesktopContentFromDrop(dropOffer, payload, coordinates) {
+        const {drop} = dropOffer;
+        const kinds = this._Enums.DndDropKind;
+
+        if (payload.kind === kinds.FILE_CONTENT) {
+            await this.onFileContentDrop(payload, coordinates);
+            return {handled: true, action: Gdk.DragAction.COPY};
+        }
+
+        if (payload.kind === kinds.BROWSER_URL) {
+            payload.icon = null;
+            try {
+                payload.icon = await this.readDropIcon(
+                    drop,
+                    dropOffer.cancellable
+                );
+            } catch (_e) {
+                // An optional icon must never prevent creation of the link.
+            }
+            await this.onBrowserDrop(payload, coordinates);
+            return {handled: true, action: Gdk.DragAction.COPY};
+        }
+
+        if (payload.kind === kinds.TEXT) {
+            await this.onTextDrop(payload.text, coordinates);
+            return {handled: true, action: Gdk.DragAction.COPY};
+        }
+
+        return {
+            handled: this.isContentCreationOffer(dropOffer),
+            action: 0,
+        };
+    }
+
+    /**
+     * Read supplied file bytes or a standalone raster image, without network access.
+     * Image validation is bounded separately from the smaller optional link icons.
+     *
+     * @param {Gdk.Drop} drop active offer
+     * @param {?Gio.Cancellable} cancellable shared offer cancellation
+     * @returns {Promise<object>} file data ready for exclusive creation
+     */
+    async readDropFile(drop, cancellable = null) {
+        const mimes = drop.get_formats().get_mime_types();
+        const named = mimes.filter(mime => WebUtils.contentName(mime));
+        const images = this._Enums.DndTargetInfo.IMAGE_FORMATS.filter(mime => mimes.includes(mime));
+        for (const mime of [...named, ...images]) {
+            try {
+                const bytes = await this.readMime(
+                    drop,
+                    mime,
+                    32 * 1024 * 1024,
+                    cancellable
+                );
+                const name = WebUtils.contentName(mime);
+                if (name)
+                    return {kind: this._Enums.DndDropKind.FILE_CONTENT, name, bytes: new GLib.Bytes(bytes)};
+                const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(mime === 'image/jpg' ? 'image/jpeg' : mime);
+                let suitable = false;
+                loader.connect('size-prepared', (_loader, width, height) => {
+                    suitable = width > 0 && height > 0 && width <= 16384 && height <= 16384 &&
+                        width * height <= 16 * 1024 * 1024;
+                    if (!suitable)
+                        loader.set_size(1, 1);
+                });
+                try {
+                    loader.write(bytes);
+                } finally {
+                    loader.close();
+                }
+                const extensions = {png: 'png', jpeg: 'jpg', gif: 'gif', webp: 'webp', tiff: 'tiff', bmp: 'bmp'};
+                const extension = extensions[loader.get_format().get_name()];
+                if (!suitable || !extension)
+                    throw new Error('Unsupported or oversized raster image');
+                // Preserve original encoding and animation; derive the suffix from decoded data.
+                return {
+                    kind: this._Enums.DndDropKind.FILE_CONTENT,
+                    name: `Image.${extension}`,
+                    bytes: new GLib.Bytes(bytes),
+                };
+            } catch (_e) {}
+        }
+        throw new Error('No usable file-content or image representation');
+    }
+
+    /**
+     * Read a supplied icon-sized image; its identity as a favicon is not assumed.
+     * Explicit MIME reads bound encoded size; PixbufLoader bounds decoded dimensions.
+     *
+     * @param {Gdk.Drop} drop active offer, before finish
+     * @param {?Gio.Cancellable} cancellable shared offer cancellation
+     * @returns {Promise<?GLib.Bytes>} normalized PNG or no usable image
+     */
+    async readDropIcon(drop, cancellable = null) {
+        const mimes = drop.get_formats().get_mime_types();
+        const offered = this._Enums.DndTargetInfo.IMAGE_FORMATS.filter(m => mimes.includes(m));
+        for (const mime of offered) {
+            try {
+                const bytes = await this.readMime(
+                    drop,
+                    mime,
+                    4 * 1024 * 1024,
+                    cancellable
+                );
+                const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(mime === 'image/jpg' ? 'image/jpeg' : mime);
+                let suitable = false;
+                loader.connect('size-prepared', (_loader, w, h) => {
+                    suitable = w >= 8 && h >= 8 && w <= 512 && h <= 512 && w / h >= 0.5 && w / h <= 2;
+                    if (!suitable)
+                        loader.set_size(1, 1);
+                });
+                try {
+                    loader.write(bytes);
+                } finally {
+                    loader.close();
+                }
+                if (!suitable)
+                    return null;
+                return Gdk.Texture.new_for_pixbuf(loader.get_pixbuf()).save_to_png_bytes();
+            } catch (_e) {}
+        }
+        return null;
+    }
+
+    /**
+     * Finish an accepted drop exactly once after all reading and creation settles.
+     *
+     * @param {Gdk.Drop} drop accepted drop
+     * @param {Function} work asynchronous operation returning a drag action
+     * @param {Function} cleanup hover/selection cleanup
+     * @returns {Promise<void>} completion
+     */
+    async completeDrop(drop, work, cleanup) {
+        let action = 0;
+        try {
+            action = await work() || 0;
+        } catch (e) {
+            console.error(e);
+        } finally {
+            try {
+                drop.finish(action);
+            } finally {
+                cleanup();
+            }
+        }
+    }
+
     // Getters and Setters
 
     get pendingDropFiles() {
@@ -1007,6 +1719,6 @@ const DragManager = class {
     }
 
     get localDrag() {
-        return this._localDrag();
+        return this._desktops.some(grid => grid.dragIsOverGrid);
     }
 };

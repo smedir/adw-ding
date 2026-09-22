@@ -1,0 +1,311 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+import {Gio, GLib, Gdk, GdkPixbuf} from '../dependencies/gi.js';
+import {WebUtils, DragManager, DesktopIconsUtil, FileUtils, Enums} from '../dependencies/localFiles.js';
+
+const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
+const dragManager = new DragManager.DragManager({Enums});
+const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({Enums}, {FileUtils});
+const offerKind = dragManager.offerKind.bind(dragManager);
+const parseURIList = dragManager.parseURIList.bind(dragManager);
+const completeDrop = dragManager.completeDrop.bind(dragManager);
+const readDropData = dragManager.readDropData.bind(dragManager);
+const readDropIcon = dragManager.readDropIcon.bind(dragManager);
+const readMime = dragManager.readMime.bind(dragManager);
+const linkBasename = desktopUtils.linkBasename.bind(desktopUtils);
+const createLinkFile = desktopUtils.createLinkFile.bind(desktopUtils);
+const saveLinkIcon = desktopUtils.saveLinkIcon.bind(desktopUtils);
+
+const assert = (condition, message) => {
+    if (!condition)
+        throw new Error(message);
+};
+const equal = (actual, expected) => assert(JSON.stringify(actual) === JSON.stringify(expected),
+    `Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
+const encode = text => new TextEncoder().encode(text);
+// Standalone test entry point: register the same APIs as adw-ding.js.
+Gio._promisify(Gio.File.prototype, 'make_directory_async');
+Gio._promisify(Gio.File.prototype, 'set_attributes_async');
+Gio._promisify(Gio.File.prototype, 'create_async');
+Gio._promisify(Gio.File.prototype, 'delete_async');
+Gio._promisify(Gio.File.prototype, 'load_bytes_async');
+Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
+Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async');
+Gio._promisify(Gio.InputStream.prototype, 'close_async');
+Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async');
+Gio._promisify(Gio.OutputStream.prototype, 'close_async');
+Gio._promisify(Gdk.Drop.prototype, 'read_async');
+Gio._promisify(Gdk.Drop.prototype, 'read_value_async');
+const metadataResult = new Gio.FileInfo();
+metadataResult.set_attribute_string('metadata::custom-icon', 'file:///icon.png');
+metadataResult.set_attribute_status('metadata::custom-icon', Gio.FileAttributeStatus.SET);
+const metadataSource = {
+    set_attributes_async(_info, _flags, _priority, _cancel, callback) {
+        callback(this, null);
+    },
+    set_attributes_finish() {
+        return [true, metadataResult];
+    },
+};
+Gio._promisify(metadataSource, 'set_attributes_async');
+const [adaptedInfo] = await metadataSource.set_attributes_async(null, 0, 0, null);
+equal(adaptedInfo.get_attribute_status('metadata::custom-icon'), Gio.FileAttributeStatus.SET);
+const metadataCalls = [];
+const metadataFile = {
+    set_attributes_async(info, flags, priority, cancellable) {
+        metadataCalls.push({info, flags, priority, cancellable});
+        info.set_attribute_status('metadata::nautilus-drop-position', Gio.FileAttributeStatus.SET);
+        return Promise.resolve([info]);
+    },
+};
+const metadataCancel = new Gio.Cancellable();
+await FileUtils.setDropPosition(metadataFile, null);
+equal(metadataCalls.length, 0);
+await FileUtils.setDropPosition(metadataFile, [0, 25], metadataCancel, GLib.PRIORITY_LOW);
+equal(metadataCalls[0].info.get_attribute_string('metadata::nautilus-drop-position'), '0,25');
+equal(metadataCalls[0].priority, GLib.PRIORITY_LOW);
+assert(metadataCalls[0].cancellable === metadataCancel, 'Metadata preserves cancellation');
+metadataFile.set_attributes_async = info => Promise.resolve([info]);
+let metadataFailed = false;
+try {
+    await FileUtils.setDropPosition(metadataFile, [1, 2]);
+} catch (_e) {
+    metadataFailed = true;
+}
+assert(metadataFailed, 'Unset attribute status must not be reported as success');
+const fakeDrop = representations => ({
+    reads: [],
+    finishes: [],
+    get_formats() {
+        return {get_mime_types: () => Object.keys(representations)};
+    },
+    async read_async(mimes) {
+        this.reads.push(mimes[0]);
+        await new Promise(resolve => GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            resolve();
+            return GLib.SOURCE_REMOVE;
+        }));
+        const mime = mimes[0];
+        const value = representations[mime];
+        if (value instanceof Error)
+            throw value;
+        const bytes = typeof value === 'string' ? encode(value) : value;
+        return [Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(bytes)), mime];
+    },
+    finish(action) {
+        this.finishes.push(action);
+    },
+});
+
+const url = 'https://aur.archlinux.org/';
+const title = 'AUR (en) - Home';
+const payload = `${url}\n${title}`;
+const utf16 = new Uint8Array(payload.length * 2);
+for (let i = 0; i < payload.length; i++) {
+    utf16[2 * i] = payload.charCodeAt(i) & 255;
+    utf16[2 * i + 1] = payload.charCodeAt(i) >> 8;
+}
+equal(decodeText(utf16).text, payload);
+equal(decodeText(encode(payload)).text, payload);
+equal(parseURLTitle(payload), {url, title});
+equal(parseURLTitle(''), null);
+equal(parseURLTitle(url), {url, title: ''});
+equal(webURL('/relative/path'), null);
+equal(webURL(''), null);
+equal(parseURLTitle(`${payload}\nhttps://example.com/\nOther`), null);
+equal(webURL('javascript:alert(1)'), null);
+equal(webURL('file:///tmp/a'), null);
+equal(webURL('https://example.com/ some text'), null);
+equal(webURL('HTTPS://example.com/path?q=a&b=2'), 'HTTPS://example.com/path?q=a&b=2');
+equal(offerKind(['text/x-moz-url', 'text/uri-list']), 'browser-url');
+equal(offerKind(['x-special/ding-icon-list', 'text/x-moz-url']), 'internal');
+equal(offerKind(['x-special/gnome-icon-list', 'text/plain']), 'files');
+equal(parseURIList('# comment\r\nfile:///tmp/a%20b\r\nfile:///tmp/c\r\n'),
+    {kind: 'files', uris: ['file:///tmp/a%20b', 'file:///tmp/c']});
+equal(parseURIList(`${url}\nfile:///tmp/a`).kind, 'other');
+equal(parseURIList('javascript:alert(1)').kind, 'other');
+equal(parseURIList('data:text/plain,hello').kind, 'other');
+equal(parseURIList('this is not a URI'), null);
+equal(parseURIList(`${url}\r\nhttps://example.com/\r\n`).links.length, 2);
+equal(parseHTMLLink('<a title="Fallback" href="https://example.com/?a=1&amp;b=2"><b>A &amp; B</b></a>'),
+    {url: 'https://example.com/?a=1&b=2', title: 'A & B'});
+equal(parseHTMLLink('<script>"<a href="https://bad.test/">bad</a>"</script>'), null);
+equal(parseHTMLLink('<a href="javascript:alert(1)">No</a>'), null);
+equal(parseHTMLLink('<a href="/relative">No</a>'), null);
+equal(parseHTMLLink(`<a href="${url}">One</a><a href="${url}">Two</a>`), null);
+equal(parseHTMLLink(`<a href="${url}" title="x > y">&#x4e16;&#30028;</a>`).title, '\u4e16\u754c');
+equal(linkBasename(' ../a/b\\c:*?"<>|\u0000 ', url), 'a b c');
+equal(linkBasename('CON', url), '_CON');
+equal(linkBasename('...', url), 'aur.archlinux.org');
+equal(linkBasename('Cafe\u0301', url), 'Caf\u00e9');
+assert(encode(linkBasename('\u4e16'.repeat(500), url)).length <= 200, 'UTF-8 name limit');
+const html = linkHTML('https://example.com/?x="<&y=2', '<script>alert(1)</script>');
+assert(!html.includes('<script>'), 'HTML must escape title');
+assert(html.includes('&quot;&lt;&amp;y=2'), 'HTML must escape URL');
+
+const firefox = fakeDrop({'text/x-moz-url': utf16, 'text/uri-list': '', 'text/plain': ''});
+equal((await readDropData(firefox)).links, [{url, title}]);
+equal(firefox.reads, ['text/x-moz-url']);
+const chrome = fakeDrop({'text/x-moz-url': payload, 'text/html': `<a href="${url}">Other</a>`, 'text/plain': url});
+equal((await readDropData(chrome)).links, [{url, title}]);
+const fallback = fakeDrop({'text/x-moz-url': new Error('Unavailable'), 'text/uri-list': '', 'text/plain': url});
+equal((await readDropData(fallback)).links[0].url, url);
+const rich = fakeDrop({'text/x-moz-url-data': url, 'text/x-moz-url-desc': title, 'text/plain': url});
+equal((await readDropData(rich)).links, [{url, title}]);
+const htmlOnly = fakeDrop({'text/html': `<a href="${url}">${title}</a>`});
+equal((await readDropData(htmlOnly)).links, [{url, title}]);
+const htmlVariant = 'text/html; charset="UTF-8"';
+equal(offerKind([htmlVariant]), 'html');
+const variantDrop = fakeDrop({[htmlVariant]: `<a href="${url}">${title}</a>`});
+equal((await readDropData(variantDrop)).links, [{url, title}]);
+equal(variantDrop.reads, [htmlVariant]);
+equal(offerKind(['text/html;charset=iso-8859-1']), 'other');
+equal(WebUtils.contentName('application/octet-stream;name="a\\"b.txt"'), 'a"b.txt');
+equal(WebUtils.contentName('application/octet-stream;name="a;b.txt"'), 'a;b.txt');
+equal(WebUtils.contentName('application/octet-stream;name="a";name="b"'), null);
+equal(WebUtils.contentName('application/octet-stream'), null);
+equal(WebUtils.contentName('application/octet-stream;name="unterminated'), null);
+const fileMime = 'application/octet-stream;name="../../sample.bin"';
+const binary = new Uint8Array([0, 255, 1, 128]);
+const rawFile = await readDropData(fakeDrop({[fileMime]: binary, 'text/plain': url}));
+equal(rawFile.kind, 'file-content');
+equal(Array.from(rawFile.bytes.get_data()), Array.from(binary));
+const textOnly = fakeDrop({'text/plain; charset=utf-8': 'Selected paragraph\nsecond line'});
+equal((await readDropData(textOnly)).kind, 'text');
+const files = fakeDrop({'text/uri-list': '# Comment\r\nfile:///tmp/a\r\nfile:///tmp/b\r\n', 'text/plain': 'a\nb'});
+equal((await readDropData(files)).uris, ['file:///tmp/a', 'file:///tmp/b']);
+equal(files.reads, ['text/uri-list']);
+const uriOnly = fakeDrop({'text/uri-list': `${url}\r\n`});
+equal((await readDropData(uriOnly)).kind, 'browser-url');
+let oversized = false;
+try {
+    await readMime(fakeDrop({'text/plain': '12345'}), 'text/plain', 4);
+} catch (_e) {
+    oversized = true;
+}
+assert(oversized, 'Oversized representation must fail');
+
+const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 16, 16);
+pixbuf.fill(0x22aa55ff);
+const png = Gdk.Texture.new_for_pixbuf(pixbuf).save_to_png_bytes();
+const picture = await readDropData(fakeDrop({'image/png': png.get_data()}));
+equal(picture.name, 'Image.png');
+assert(picture.bytes.equal(png), 'Standalone image retains original bytes');
+const wide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 1024, 32);
+wide.fill(0x22aa55ff);
+const widePNG = Gdk.Texture.new_for_pixbuf(wide).save_to_png_bytes();
+assert((await readDropData(fakeDrop({'image/png': widePNG.get_data()}))).bytes.equal(widePNG),
+    'Standalone pictures are not constrained by icon dimensions');
+equal(await readDropIcon(fakeDrop({'image/png': widePNG.get_data()})), null);
+const pictureFallback = fakeDrop({[fileMime]: new Error('Unavailable'), 'image/png': png.get_data()});
+equal((await readDropData(pictureFallback)).name, 'Image.png');
+equal(pictureFallback.reads, [fileMime, 'image/png']);
+let invalidPicture = false;
+try {
+    await readDropData(fakeDrop({'image/png': encode('invalid')}));
+} catch (_e) {
+    invalidPicture = true;
+}
+assert(invalidPicture, 'Invalid picture cannot be created');
+const tooWide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 20000, 1);
+tooWide.fill(0x22aa55ff);
+let oversizedPicture = false;
+try {
+    await readDropData(fakeDrop({'image/png': Gdk.Texture.new_for_pixbuf(tooWide).save_to_png_bytes().get_data()}));
+} catch (_e) {
+    oversizedPicture = true;
+}
+assert(oversizedPicture, 'Oversized decoded dimensions must be rejected');
+const withIcon = fakeDrop({'text/x-moz-url': payload, 'image/png': png.get_data()});
+await readDropData(withIcon);
+const icon = await readDropIcon(withIcon);
+assert(icon?.get_size() > 0, 'Second representation should yield a usable icon');
+equal(withIcon.reads, ['text/x-moz-url', 'image/png']);
+equal(await readDropIcon(chrome), null);
+equal(await readDropIcon(fakeDrop({'image/png': encode('invalid image')})), null);
+
+const directory = Gio.File.new_for_path(ARGV[0]);
+const creationManager = new DragManager.DragManager({
+    Enums, DesktopIconsUtil: desktopUtils, _desktopDir: directory,
+});
+await creationManager.onBrowserDrop({links: [{url, title: 'Manager link'}], icon: null}, null);
+const [, managerLink] = directory.get_child('Manager link.html').load_contents(null);
+equal(new TextDecoder().decode(managerLink), linkHTML(url, 'Manager link'));
+await creationManager.onFileContentDrop({name: 'Manager file.bin', bytes: rawFile.bytes}, null);
+const [managerBytes] = directory.get_child('Manager file.bin').load_bytes(null);
+assert(managerBytes.equal(rawFile.bytes), 'DragManager delegates file creation to desktop utilities');
+const rawCreated = await desktopUtils.createContentFile(directory, rawFile, null);
+equal(rawCreated.get_parent().get_path(), directory.get_path());
+assert(!rawCreated.get_basename().startsWith('.'), 'Supplied names must be visible');
+const [rawBytes] = rawCreated.load_bytes(null);
+assert(rawBytes.equal(rawFile.bytes), 'Raw contents survive unchanged');
+const imageFiles = await Promise.all([
+    desktopUtils.createContentFile(directory, picture, [10, 20]),
+    desktopUtils.createContentFile(directory, picture, null),
+]);
+equal(imageFiles.map(file => file.get_basename()).sort(), ['Image 1.png', 'Image.png']);
+const nested = directory.get_child('nested/parents/files');
+const archives = await Promise.all(Array.from({length: 4}, () =>
+    FileUtils.createUniqueFile(nested, 'archive.tar.gz', rawFile.bytes)));
+equal(archives.map(file => file.get_basename()).sort(),
+    ['archive 1.tar.gz', 'archive 2.tar.gz', 'archive 3.tar.gz', 'archive.tar.gz']);
+for (const archive of archives) {
+    const [archiveBytes] = archive.load_bytes(null);
+    assert(archiveBytes.equal(rawFile.bytes), 'Concurrent archive writes must retain their complete contents');
+}
+const permissions = rawCreated.query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
+equal(permissions.get_attribute_uint32('unix::mode') & 0o111, 0);
+const iconURI = await saveLinkIcon(icon);
+equal(await saveLinkIcon(icon), iconURI);
+assert(iconURI.startsWith(directory.get_uri()), 'Persistent icon uses XDG_DATA_HOME');
+const [savedIcon] = Gio.File.new_for_uri(iconURI).load_bytes(null);
+assert(savedIcon.equal(icon), 'Saved PNG must match its original bytes');
+const pixels = new Uint8Array(300 * 160 * 4);
+let seed = 12345;
+for (let i = 0; i < pixels.length; i++) {
+    seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+    pixels[i] = seed >>> 24;
+}
+const largeIcon = Gdk.MemoryTexture.new(300, 160, Gdk.MemoryFormat.R8G8B8A8,
+    new GLib.Bytes(pixels), 300 * 4).save_to_png_bytes();
+const largeIconURI = await saveLinkIcon(largeIcon);
+const largeIconFile = Gio.File.new_for_uri(largeIconURI);
+const [savedLargeIcon] = largeIconFile.load_bytes(null);
+assert(savedLargeIcon.equal(largeIcon), 'Large PNG must survive asynchronous writing byte-for-byte');
+equal(Gdk.Texture.new_from_bytes(savedLargeIcon).get_width(), 300);
+largeIconFile.replace_contents(encode('corrupt cached PNG'), null, false,
+    Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+equal(await saveLinkIcon(largeIcon), largeIconURI);
+const [repairedIcon] = largeIconFile.load_bytes(null);
+assert(repairedIcon.equal(largeIcon), 'A repeated drop must repair a corrupt managed icon');
+const created = await Promise.all([
+    createLinkFile(directory, {url, title}, [10, 20], iconURI),
+    createLinkFile(directory, {url, title}, null, null),
+]);
+equal(created.map(file => file.get_basename()).sort(), [`${title} 1.html`, `${title}.html`]);
+const [, contents] = created[0].load_contents(null);
+equal(new TextDecoder().decode(contents), linkHTML(url, title));
+assert(Gio.File.new_for_uri(iconURI).query_exists(null), 'Icon remains after creation');
+const unsupported = directory.get_child('unsupported.html');
+const originalChild = directory.get_child.bind(directory);
+directory.get_child = name => {
+    const file = originalChild(name);
+    file.set_attributes_async = () => Promise.reject(new Error('Metadata unsupported'));
+    return file;
+};
+await createLinkFile(directory, {url, title: 'unsupported'}, [0, 0], iconURI);
+assert(unsupported.query_exists(null), 'Metadata failure must preserve link');
+
+const events = [];
+const completion = fakeDrop({});
+await completeDrop(completion, async () => {
+    await Promise.resolve();
+    equal(completion.finishes, []);
+    events.push('created');
+    return Gdk.DragAction.COPY;
+}, () => events.push('cleanup'));
+equal(completion.finishes, [Gdk.DragAction.COPY]);
+equal(events, ['created', 'cleanup']);
+const failed = fakeDrop({});
+await completeDrop(failed, () => Promise.reject(new Error('Expected test failure')), () => {});
+equal(failed.finishes, [0]);
+print('browser-drop checks passed');

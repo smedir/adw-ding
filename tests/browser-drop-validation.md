@@ -1,0 +1,129 @@
+# Browser drop validation
+
+## Ownership
+
+`DragManager` owns the drop session, accepted formats, offer classification,
+action negotiation, sequential MIME reads, image validation, content creation,
+and drop completion. `WebUtils` supplies MIME, URL, encoding, and HTML parsers.
+`DesktopIconsUtil` creates desktop links/content and persists supplied link icons,
+using `FileUtils` for sanitization, exclusive writes, collisions, and metadata.
+The grid retains readable controller wiring, destination hit-testing, and routing
+to either a file item or the desktop. All asynchronous GI methods are promisified
+at application startup.
+
+## API findings
+
+- [Wayland wl_data_offer.receive](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_data_offer)
+  explicitly permits repeated reads of different MIME types, before and after
+  the physical drop. No further requests are allowed after `finish`.
+- [GDK's X11 drop implementation](https://github.com/GNOME/gtk/blob/main/gdk/x11/gdkdrop-x11.c)
+  starts a new Xdnd selection stream for each read. It does not consume the entire
+  offer on the first read. Reads here are sequential and streams are closed before
+  the next read; all extraction precedes completion.
+- [Gtk.DropTargetAsync::drop](https://docs.gtk.org/gtk4/signal.DropTargetAsync.drop.html)
+  requires the callback to return true when taking responsibility for an
+  asynchronous operation, and to finish after receiving the data.
+- [Chromium's Wayland exchange provider](https://github.com/chromium/chromium/blob/main/ui/ozone/platform/wayland/host/wayland_exchange_data_provider.cc)
+  documents URL/newline/title and contains UTF-16 import and UTF-8 export paths.
+  MIME names alone do not establish encoding. The reader detects UTF-16 BOMs or
+  alternating zero bytes and otherwise strictly decodes UTF-8.
+
+## Behavior
+
+Internal DING and GNOME file offers keep file routing. URI-only offers are read
+during hover to distinguish web links from files before negotiating an action.
+While this inspection is pending, the cursor does not advertise a drop action.
+An all-web URI list creates one link per URL. Mixed file/web lists are rejected
+without starting partial file operations. Unsupported URI schemes are rejected.
+GFile/GdkFileList values without browser markers or a URI-list offer retain typed
+file reads, even when accompanied by plain text.
+
+Browser URL extraction prefers `text/x-moz-url`, URL-data with its matching
+description, and `_NETSCAPE_URL`. A single HTML anchor can supply a missing URL
+or title, followed by URI-list and the advertised plain-text variants. Titles
+from conflicting URLs are not merged. Once a complete URL/title is obtained,
+redundant text representations are not read. HTML is parsed conservatively:
+single absolute HTTP(S) anchors, nested link text, quoted/unquoted attributes,
+numeric entities and basic named entities. Ambiguous fragments and relative URLs
+fall back to plain text; HTML is never executed or fetched.
+
+The rich browser path validates HTTP/HTTPS. Existing ordinary-text handling
+retains its legacy URL schemes. Browser links negotiate COPY during hover, before
+the physical drop fixes Wayland's selected action. File COPY/MOVE/ASK handling
+and internal positioning remain on their original paths. Browser link creation
+targets empty desktop space; directory/icon destinations retain file operations.
+
+Optional link icons are read after identifying a browser link, using explicit
+raster MIME reads. A generic GdkTexture/GdkPixbuf read would delegate selection and
+decoding to GDK before the application can bound encoded bytes. The explicit
+path instead limits images to 4 MiB and uses PixbufLoader's size-prepared signal
+to avoid a full-size allocation for unsuitable dimensions. Images must be
+8-512 pixels per side with aspect ratio between 1:2 and 2:1. Standard image MIME
+types are preferred over Firefox's private native-image representation.
+GdkTexture serializes the accepted image to PNG. Text reads are limited to 1 MiB;
+each representation transfer has a three-second cancellable timeout.
+
+The supplied image is not proven to be a favicon. Images are stored as
+SHA-256-named PNGs in `$XDG_DATA_HOME/adw-ding/link-icons` (normally
+`~/.local/share/adw-ding/link-icons`). They survive restart and login and identical
+images reuse the same path. There is no automatic eviction or network fetching.
+Existing icon files are checked against their content digest; a repeated drop
+repairs a corrupt cached file using the newly received bytes. PNG and HTML writes
+use reference-counted GBytes throughout asynchronous I/O and handle partial writes.
+Private native-image-only offers currently keep the generic link icon.
+
+HTML links use title-based filenames, sanitized and limited by UTF-8 byte length,
+with host fallback and exclusive creation of `Name.html`, `Name 1.html`, etc.
+Redirect attributes and title/link text are escaped. `Gio.FileInfo` string
+attributes are applied with `set_attributes_async` and the returned per-attribute
+status is checked. Position/custom-icon metadata failure does not fail link
+creation. The existing icon reader already consumes `metadata::custom-icon`.
+
+HTML offers with a UTF-8 charset parameter are recognized regardless of parameter
+spacing, quoting, or charset case; reads use the exact advertised token. Other
+declared HTML encodings are not interpreted as UTF-8.
+
+Standalone PNG, JPEG, GIF, WebP, TIFF, and BMP offers create picture files using
+the installed raster decoders. Original bytes and animation are preserved.
+Encoded data is limited to 32 MiB, dimensions to 16384 per side and 16 megapixels
+total. The decoder is selected explicitly by MIME, not by sniffing arbitrary
+formats such as SVG. Named `application/octet-stream;name="..."` offers save the
+supplied bytes without decoding, downloading, executing, or trusting them.
+Names are sanitized, made visible, and UTF-8 length-limited; exclusive creation
+adds collision suffixes before the extension. These operations target empty
+desktop space, require COPY, and finish only after writing and position metadata
+have settled. Portal handling is unchanged.
+
+## Automated checks
+
+Run `npm test`. The GJS integration test requires GJS, GTK4, GdkPixbuf, and access
+to the system image decoder (on some systems this uses D-Bus). It exercises real
+Gio input streams, encoding and representation fallback, URI classification,
+HTML extraction/escaping, Unicode/long/reserved filenames, concurrent collisions,
+persistent icons, metadata failure, and completion ordering. A controller harness
+also checks sequential URL/image reads and nonfatal image failure. Saved PNG and
+HTML contents are compared byte-for-byte, and corrupt-cache repair and partial
+writes are covered. The controller harness
+covers browser COPY, URI inspection, file actions/destinations, internal moves,
+plain-text failure, and rejection of invalid targets. It does not simulate an
+actual compositor or browser.
+
+## Live checklist (pending)
+
+Reload the extension before exercising the live cases below.
+
+For Firefox and Chrome, check address-bar and ordinary page-link drags, sites with
+and without supplied icons, long and Unicode titles, repeated titles, and titles
+containing filename punctuation. Confirm the generated filename, target URL,
+COPY action, and actual icon appearance. Restart DING and log out/in to confirm
+custom-icon persistence.
+
+On Wayland and X11, check Nautilus single/multiple files, COPY/MOVE and ASK where
+supported, directory/drive destinations, internal icon repositioning, arranged
+mode, monitor-to-monitor moves, ordinary text, and cancelling/leaving a drag.
+These live cases have not been claimed as passing by the automated harness.
+
+Also check image-only drags from an image editor, Chromium named file-content
+drags, repeated filenames, animated GIFs, and UTF-8-parameterized HTML offers.
+Confirm picture files contain the supplied image (not a URL shortcut), existing
+files are not overwritten, and failed transfers finish with action zero.

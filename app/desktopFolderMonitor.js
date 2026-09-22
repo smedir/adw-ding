@@ -628,13 +628,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     getDesktopUniqueFileName(fileName) {
-        let fileParts = this.DesktopIconsUtil.getFileExtensionOffset(fileName);
         let i = 0;
         let newName = fileName;
 
         while (this.fileExistsOnDesktop(newName)) {
             i += 1;
-            newName = `${fileParts.basename} ${i}${fileParts.extension}`;
+            newName = this.FileUtils.collisionName(fileName, i);
         }
         return newName;
     }

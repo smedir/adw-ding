@@ -749,14 +749,19 @@ const FileItemIcon = class extends DesktopIconItem {
     }
 
     async _storeCoordinates(name, coords, cancellable = null) {
-        const info = new Gio.FileInfo();
-        info.set_attribute_string(
+        await this.FileUtils.setStringAttribute(
+            this._file,
             `metadata::${name}`,
-            `${coords ? coords.join(',') : ''}`
+            coords ? coords.join(',') : '',
+            cancellable,
+            GLib.PRIORITY_LOW
         );
 
-        const updateIcon = true;
-        await this._setFileAttributes(info, cancellable, !updateIcon);
+        if (cancellable && cancellable.is_cancelled()) {
+            throw new GLib.Error(Gio.IOErrorEnum,
+                Gio.IOErrorEnum.CANCELLED,
+                'Operation was cancelled');
+        }
     }
 
     writeSavedCoordinates(pos) {

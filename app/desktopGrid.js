@@ -1376,7 +1376,25 @@ const DrawGrid =  class extends DisplayGrid {
 const ControlGrid = class extends DrawGrid {
     constructor(params) {
         super(params);
+        this.dragIsOverGrid = false;
         this._addDragControllers();
+    }
+
+    destroy() {
+        this.dragIsOverGrid = false;
+        this._dropSession?.destroy();
+        this._dropSession = null;
+
+        if (this.gridDropController) {
+            this._container.remove_controller(this.gridDropController);
+            this.gridDropController = null;
+        }
+        if (this.gridDropControllerMotion) {
+            this._container.remove_controller(this.gridDropControllerMotion);
+            this.gridDropControllerMotion = null;
+        }
+
+        super.destroy();
     }
 
     _addDragControllers() {
@@ -1562,263 +1580,27 @@ const ControlGrid = class extends DrawGrid {
     _setDropDestination(widget) {
         this.gridDropController = new Gtk.DropTargetAsync();
         this.gridDropController.set_actions(
-            Gdk.DragAction.MOVE |
-            Gdk.DragAction.COPY |
-            Gdk.DragAction.ASK
-        );
-        const desktopAcceptFormats =
-            Gdk.ContentFormats.new(this.Enums.DndTargetInfo.MIME_TYPES);
-        const fileItemAcceptFormats =
-            Gdk.ContentFormats.new([
-                this.Enums.DndTargetInfo.GNOME_ICON_LIST,
-                this.Enums.DndTargetInfo.URI_LIST,
-            ]);
-        const desktopMoveIconsFormat =
-            Gdk.ContentFormats.new([this.Enums.DndTargetInfo.DING_ICON_LIST]);
-        const textDropFormat =
-            Gdk.ContentFormats.new([this.Enums.DndTargetInfo.TEXT_PLAIN]);
-        const oldNautilusDropFormat =
-            Gdk.ContentFormats.new([this.Enums.DndTargetInfo.GNOME_ICON_LIST]);
-        this.gridDropController.set_formats(desktopAcceptFormats);
-
-        let acceptFormat = null;
-        let dropData = null;
-
-        this.gridDropController.connect(
-            'accept',
-            (actor, drop) => {
-                if (drop.get_formats().match(desktopAcceptFormats))
-                    return true;
-                else
-                    return false;
-            }
+            this._dragManager.supportedDropActions
         );
 
-        this.gridDropController.connect(
-            'drag-enter',
-            (actor, drop) => {
-                this.localDrag = true;
-                drop.status(
-                    Gdk.DragAction.COPY |
-                        Gdk.DragAction.MOVE |
-                        Gdk.DragAction.LINK,
-                    Gdk.DragAction.MOVE
-                );
-
-                return Gdk.DragAction.MOVE;
-            }
+        this._dropSession = this._dragManager.createDropSession(
+            this._refreshResolvedURIList.bind(this)
         );
 
-        this.gridDropController.connect(
-            'drag-motion',
-            (actor, drop, x, y) => {
-                let desktopDropZone = false;
-                let fileItemDropZone = false;
-                const fileItem = this._fileAt(x, y);
-                const [X, Y] = this.coordinatesLocalToGlobal(x, y);
-                const dropRectangle =
-                    new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
-                const desktopMove =
-                    drop.get_formats().match(desktopMoveIconsFormat);
-                const filesMove =
-                    drop.get_formats().match(fileItemAcceptFormats);
+        // Parameterized MIME names cannot be enumerated ahead of time. The accept
+        // handler filters all offers, including exact source-supplied filename tokens.
+        this.gridDropController.set_formats(null);
 
-                if (fileItem) {
-                    if (!this.Prefs.freePositionIcons)
-                        fileItemDropZone = true;
-
-                    else if (dropRectangle
-                            .intersect(fileItem.iconRectangle)[0] ||
-                        dropRectangle
-                        .intersect(fileItem.labelRectangle)[0])
-                        fileItemDropZone = true;
-
-                    if (desktopMove && fileItem._hasToRouteDragToGrid())
-                        fileItemDropZone = false;
-                }
-
-                desktopDropZone = !fileItemDropZone;
-
-                this.receiveMotion(x, y, false);
-
-                if (fileItemDropZone && !fileItem.dropCapable)
-                    return false;
-
-                if (fileItemDropZone && fileItem.dropCapable) {
-                    if (!filesMove)
-                        return false;
-
-                    if (fileItem._fileExtra !==
-                        this.Enums.FileType.EXTERNAL_DRIVE)
-                        return Gdk.DragAction.MOVE;
-
-                    if (fileItem._fileExtra ===
-                        this.Enums.FileType.EXTERNAL_DRIVE)
-                        return Gdk.DragAction.COPY;
-                }
-
-                if (desktopDropZone) {
-                    if (desktopMove) {
-                        if (this.Prefs.keepArranged ||
-                            this.Prefs.keepStacked) {
-                            if (this.Prefs.sortSpecialFolders)
-                                return false;
-                            else if (this._desktopManager
-                                .getCurrentSelection()
-                                ?.filter(f => !f.isSpecial).length >= 1)
-                                return false;
-                        }
-                    }
-
-                    return Gdk.DragAction.MOVE;
-                }
-
-                return false;
-            });
-
-        this.gridDropController.connect('drag-leave', () => {
-            this.localDrag = false;
-            this._receiveLeave();
-        });
-
-        this.gridDropController.connect('drop', (actor, drop, x, y) => {
-            const event = {
-                'parentWindow': this._window,
-                'timestamp': Gdk.CURRENT_TIME,
-            };
-
-            let desktopDropZone = false;
-            let fileItemDropZone = false;
-            const fileItem = this._fileAt(x, y);
-            const [X, Y] = this.coordinatesLocalToGlobal(x, y);
-            const dropRectangle =
-                new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
-            const desktopMove =
-                drop.get_formats().match(desktopMoveIconsFormat);
-            const filesMove =
-                drop.get_formats().match(fileItemAcceptFormats);
-            const oldNautilusMove =
-                drop.get_formats().match(oldNautilusDropFormat);
-            let readFormat = Gdk.FileList.$gtype;
-
-            if (fileItem) {
-                if (!this.Prefs.freePositionIcons)
-                    fileItemDropZone = true;
-                else if (dropRectangle.intersect(fileItem.iconRectangle)[0] ||
-                    dropRectangle.intersect(fileItem.labelRectangle)[0])
-                    fileItemDropZone = true;
-                if (desktopMove && fileItem._hasToRouteDragToGrid())
-                    fileItemDropZone = false;
-            }
-
-            desktopDropZone = !fileItemDropZone;
-
-            const textDrop =
-                drop.get_formats().match(textDropFormat) &&
-                    !desktopMove &&
-                    !filesMove;
-
-            if (textDrop) {
-                acceptFormat = this.Enums.DndTargetInfo.TEXT_PLAIN;
-                readFormat = String.$gtype;
-            }
-
-            if (desktopMove)
-                acceptFormat = this.Enums.DndTargetInfo.DING_ICON_LIST;
-
-            if (filesMove && !desktopMove) {
-                if (oldNautilusMove) {
-                    acceptFormat = this.Enums.DndTargetInfo.GNOME_ICON_LIST;
-                    readFormat = String.$gtype;
-                } else {
-                    acceptFormat = this.Enums.DndTargetInfo.URI_LIST;
-                    readFormat = String.$gtype;
-                }
-            }
-
-            let gdkDropAction = drop.get_actions();
-
-            if (!Gdk.DragAction.is_unique(gdkDropAction)) {
-                if (gdkDropAction >
-                        (Gdk.DragAction.COPY | Gdk.DragAction.MOVE))
-                    gdkDropAction = Gdk.DragAction.ASK;
-            }
-
-            let gdkReturnAction = Gdk.DragAction.COPY;
-
-            if (desktopMove &&
-                desktopDropZone &&
-                (gdkDropAction === Gdk.DragAction.MOVE)
-            ) {
-                let [xOrigin, yOrigin] =
-                    this._dragManager.dragItem.getCoordinates()
-                    .slice(0, 3);
-
-                this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
-
-                this._receiveLeave();
-                drop.finish(gdkDropAction);
-
-                return true;
-            }
-
-            try {
-                drop.read_value_async(
-                    readFormat,
-                    GLib.PRIORITY_DEFAULT,
-                    null,
-                    async (dropactor, result) => {
-                        dropData = dropactor.read_value_finish(result);
-
-                        if (!dropData || !acceptFormat) {
-                            drop.finish(0);
-                            this._receiveLeave();
-                            return false;
-                        }
-
-                        if (dropData && textDrop) {
-                            gdkReturnAction = Gdk.DragAction.COPY;
-                            this._dragManager.onTextDrop(dropData, [X, Y]);
-                            drop.finish(gdkReturnAction);
-                            this._receiveLeave();
-                            return true;
-                        }
-
-                        gdkReturnAction =
-                            await this._completeDrop(
-                                X, Y,
-                                x, y,
-                                drop,
-                                dropData,
-                                gdkDropAction,
-                                fileItem,
-                                acceptFormat,
-                                fileItemDropZone,
-                                desktopDropZone,
-                                desktopMove,
-                                filesMove,
-                                textDrop,
-                                event
-                            ).catch(e => console.error(e));
-
-                        if (gdkReturnAction) {
-                            drop.finish(gdkReturnAction);
-                            this._receiveLeave();
-                            return true;
-                        } else {
-                            drop.finish(0);
-                            this._receiveLeave();
-                            return false;
-                        }
-                    }
-                );
-            } catch (e) {
-                console.error(e);
-                drop.finish(0);
-                this._receiveLeave();
-            }
-            return false;
-        });
+        this.gridDropController.connect('accept', (_actor, drop) =>
+            this._acceptDropOffer(drop));
+        this.gridDropController.connect('drag-enter', (_actor, drop) =>
+            this._beginDropHover(drop));
+        this.gridDropController.connect('drag-motion',
+            (_actor, drop, x, y) => this._updateDropHover(drop, x, y));
+        this.gridDropController.connect('drag-leave', (_actor, drop) =>
+            this._endDropHover(drop));
+        this.gridDropController.connect('drop',
+            (_actor, drop, x, y) => this._routeDroppedData(drop, x, y));
 
         widget.add_controller(this.gridDropController);
 
@@ -1830,20 +1612,11 @@ const ControlGrid = class extends DrawGrid {
                 if (!this.gridDropControllerMotion.is_pointer) {
                     const fileItem = this._fileAt(x, y);
                     const [X, Y] = this.coordinatesLocalToGlobal(x, y);
-                    const pointerRectangle =
-                        new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
 
                     if (fileItem && fileItem.dropCapable) {
                         this._dragManager.unHighLightDropTarget();
 
-                        if (!this.Prefs.freePositionIcons)
-                            fileItem.highLightDropTarget();
-
-                        else if (
-                            pointerRectangle
-                            .intersect(fileItem.iconRectangle)[0] ||
-                            pointerRectangle
-                            .intersect(fileItem.labelRectangle)[0])
+                        if (this._pointIsOverFileItem(fileItem, [X, Y]))
                             fileItem.highLightDropTarget();
                     }
 
@@ -1858,56 +1631,217 @@ const ControlGrid = class extends DrawGrid {
         widget.add_controller(this.gridDropControllerMotion);
     }
 
-    async _completeDrop(
-        X, Y,
-        x, y,
-        drop,
-        dropData,
-        gdkDropAction,
-        fileItem,
-        acceptFormat,
-        fileItemDropZone,
-        desktopDropZone,
-        desktopMove,
-        filesMove,
-        textDrop,
-        event
-    ) {
-        let returnAction = Gdk.DragAction.COPY;
-        const localDrop = !!drop.get_drag();
+    _acceptDropOffer(drop) {
+        const dropOffer = this._dropSession.getDropOffer(drop);
+        const accepted = this._dragManager.acceptsDropOffer(dropOffer);
+        if (!accepted)
+            this._dropSession.finish(drop);
+        return accepted;
+    }
 
-        if (fileItemDropZone && (desktopMove || filesMove)) {
-            returnAction =
-                await fileItem.receiveDrop(
-                    X, Y,
-                    x, y,
-                    dropData,
-                    acceptFormat,
-                    gdkDropAction,
-                    localDrop,
-                    event,
-                    this._dragManager.dragItem
-                ).catch(e => console.error(e));
+    _beginDropHover(drop) {
+        const dropOffer = this._dropSession.getDropOffer(drop);
+        dropOffer.hovering = true;
+        this.dragIsOverGrid = true;
 
-            return returnAction;
+        const action = this._dragManager.preferredActionFor(dropOffer);
+        this._advertiseDropAction(dropOffer, action);
+        return action;
+    }
+
+    _updateDropHover(drop, x, y) {
+        const dropOffer = this._dropSession.getDropOffer(drop);
+        dropOffer.target = this._findDropTarget(dropOffer, x, y);
+
+        this.receiveMotion(x, y, false);
+        const action = this._dragManager.preferredActionFor(dropOffer);
+        this._advertiseDropAction(dropOffer, action);
+        return action;
+    }
+
+    _refreshResolvedURIList(dropOffer) {
+        if (dropOffer.kind === this.Enums.DndDropKind.OTHER) {
+            this.gridDropController.reject_drop(dropOffer.drop);
+            this._dropSession.finish(dropOffer.drop);
+            return;
         }
 
-        if (desktopDropZone && (desktopMove || filesMove)) {
-            returnAction = await this._receiveDrop(
-                x, y,
-                dropData,
-                acceptFormat,
-                gdkDropAction,
-                localDrop,
-                event,
-                this._dragManager.dragItem
+        if (!dropOffer.hovering)
+            return;
+
+        const action = this._dragManager.preferredActionFor(dropOffer);
+        this._advertiseDropAction(dropOffer, action);
+    }
+
+    _advertiseDropAction(dropOffer, action) {
+        if (this._dragManager.isContentCreationOffer(dropOffer)) {
+            dropOffer.drop.status(Gdk.DragAction.COPY, action);
+            return;
+        }
+
+        if (dropOffer.kind === this.Enums.DndDropKind.URI_LIST ||
+            dropOffer.kind === this.Enums.DndDropKind.OTHER) {
+            dropOffer.drop.status(0, 0);
+            return;
+        }
+
+        dropOffer.drop.status(
+            this._dragManager.supportedDropActions,
+            action
+        );
+    }
+
+    _endDropHover(drop) {
+        this._dropSession.leave(drop);
+        this.dragIsOverGrid = false;
+        this._receiveLeave();
+    }
+
+    _findDropTarget(dropOffer, x, y) {
+        const fileItem = this._fileAt(x, y);
+        const globalCoordinates = this.coordinatesLocalToGlobal(x, y);
+        let area = this._pointIsOverFileItem(fileItem, globalCoordinates)
+            ? 'item'
+            : 'desktop';
+
+        if (area === 'item' &&
+            dropOffer.kind === this.Enums.DndDropKind.INTERNAL &&
+            fileItem._hasToRouteDragToGrid())
+            area = 'desktop';
+
+        let fileAction = Gdk.DragAction.MOVE;
+        if (area === 'item') {
+            if (!fileItem.dropCapable)
+                fileAction = 0;
+            else if (fileItem._fileExtra === this.Enums.FileType.EXTERNAL_DRIVE)
+                fileAction = Gdk.DragAction.COPY;
+        } else if (dropOffer.kind === this.Enums.DndDropKind.INTERNAL &&
+            !this._canMoveSelectionHere()) {
+            fileAction = 0;
+        }
+
+        return {
+            area,
+            fileItem: area === 'item' ? fileItem : null,
+            fileAction,
+            localCoordinates: [x, y],
+            globalCoordinates,
+        };
+    }
+
+    _pointIsOverFileItem(fileItem, [X, Y]) {
+        if (!fileItem)
+            return false;
+        if (!this.Prefs.freePositionIcons)
+            return true;
+
+        const point = new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
+        return point.intersect(fileItem.iconRectangle)[0] ||
+            point.intersect(fileItem.labelRectangle)[0];
+    }
+
+    _canMoveSelectionHere() {
+        if (!this.Prefs.keepArranged && !this.Prefs.keepStacked)
+            return true;
+        if (this.Prefs.sortSpecialFolders)
+            return false;
+        const movableSelection = this._desktopManager.getCurrentSelection()
+            ?.filter(file => !file.isSpecial) ?? [];
+        return movableSelection.length < 1;
+    }
+
+    _routeDroppedData(drop, x, y) {
+        const dropOffer = this._dropSession.getDropOffer(drop);
+        dropOffer.hovering = false;
+        dropOffer.target = this._findDropTarget(dropOffer, x, y);
+
+        if (!this._dragManager.canDropOfferOn(dropOffer, dropOffer.target)) {
+            this._dropSession.finish(drop);
+            return false;
+        }
+
+        const selectedAction = this._dragManager.selectedActionFor(dropOffer);
+        if (dropOffer.kind === this.Enums.DndDropKind.INTERNAL &&
+            dropOffer.target.area === 'desktop' &&
+            selectedAction === Gdk.DragAction.MOVE)
+            return this._moveDroppedDesktopIcons(dropOffer, selectedAction);
+
+        dropOffer.processingDrop = true;
+        this._dragManager.completeDrop(drop, async () => {
+            const payload = await this._dragManager.readDropPayload(dropOffer);
+            if (this._destroying)
+                return 0;
+
+            const contentResult =
+                await this._dragManager.createDesktopContentFromDrop(
+                    dropOffer,
+                    payload,
+                    dropOffer.target.globalCoordinates
+                );
+
+            if (contentResult.handled)
+                return contentResult.action;
+            if (payload.kind !== this.Enums.DndDropKind.FILE_TRANSFER)
+                return 0;
+
+            return this._routeFileTransfer(
+                dropOffer,
+                payload,
+                selectedAction
+            );
+        }, () => {
+            this._dropSession?.finish(drop);
+            if (!this._destroying)
+                this._receiveLeave();
+        });
+        return true;
+    }
+
+    _moveDroppedDesktopIcons(dropOffer, selectedAction) {
+        const [xOrigin, yOrigin] =
+            this._dragManager.dragItem.getCoordinates().slice(0, 3);
+        const [X, Y] = dropOffer.target.globalCoordinates;
+
+        this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
+        this._dropSession?.finish(dropOffer.drop);
+        this._receiveLeave();
+        dropOffer.drop.finish(selectedAction);
+        return true;
+    }
+
+    _routeFileTransfer(dropOffer, payload, selectedAction) {
+        const {drop} = dropOffer;
+        const {fileItem, localCoordinates, globalCoordinates} = dropOffer.target;
+        const [x, y] = localCoordinates;
+        const [X, Y] = globalCoordinates;
+        const event = {
+            parentWindow: this._window,
+            timestamp: Gdk.CURRENT_TIME,
+        };
+        const sharedArguments = [
+            payload.dropData,
+            payload.acceptFormat,
+            selectedAction,
+            !!drop.get_drag(),
+            event,
+            this._dragManager.dragItem,
+        ];
+
+        if (fileItem) {
+            return fileItem.receiveDrop(
+                X,
+                Y,
+                x,
+                y,
+                ...sharedArguments
             ).catch(e => console.error(e));
-
-            return returnAction;
         }
 
-        // Finally if all above does not work, catchall-
-        return false;
+        return this._receiveDrop(
+            x,
+            y,
+            ...sharedArguments
+        ).catch(e => console.error(e));
     }
 
 
