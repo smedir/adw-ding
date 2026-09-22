@@ -69,10 +69,10 @@ class ManageWindow {
     }
 
     destroy() {
-        for (let signalID of this._signalIDs)
+        for (const signalID of this._signalIDs)
             this._window.disconnect(signalID);
 
-        if (this._moveIntoPlaceID)
+        if (this._moveIntoPlaceID) {
             GLib.source_remove(this._moveIntoPlaceID);
             this._moveIntoPlaceID = 0;
         }
@@ -104,9 +104,9 @@ class ManageWindow {
                     title = '@!H';
             }
             const pos = title.search('@!');
-            if (pos != -1) {
+            if (pos !== -1) {
                 const extraChars = title.substring(pos + 2).trim().toUpperCase();
-                for (let char of extraChars) {
+                for (const char of extraChars) {
                     switch (char) {
                     case 'T':
                         this._keepAtTop = true;
@@ -189,7 +189,7 @@ export class EmulateX11WindowType {
     }
 
     disable() {
-        for (let window of this._windowList)
+        for (const window of this._windowList)
             this._clearWindow(window);
 
         this._windowList = [];
