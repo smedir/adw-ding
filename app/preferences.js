@@ -89,7 +89,7 @@ export function showPreferences() {
     });
     prefsWindow.set_title(_('Settings'));
     DesktopIconsUtil.windowHidePagerTaskbarModal(prefsWindow, true);
-    const frame = PrefsWindow.preferencesFrame(Gtk, desktopSettings, nautilusSettings, gtkSettings);
+    const frame = PrefsWindow.preferencesFrame(desktopSettings, nautilusSettings, gtkSettings);
     prefsWindow.set_child(frame);
     prefsWindow.present();
 }

@@ -21,10 +21,9 @@ const Gettext = imports.gettext;
 import Gio from 'gi://Gio';
 const GioSSS = Gio.SettingsSchemaSource;
 import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk?version=4.0';
 
 var _ = Gettext.domain('ding').gettext;
-
-var Gtk;
 
 /**
  *
@@ -58,13 +57,11 @@ export function getSchema(path, schema) {
 
 /**
  *
- * @param {Class} _Gtk
  * @param {GLib.Schema} desktopSettings
  * @param {GLib.Schema} nautilusSettings
  * @param {GLib.Schema} gtkSettings
  */
-export function preferencesFrame(_Gtk, desktopSettings, nautilusSettings, gtkSettings) {
-    Gtk = _Gtk;
+export function preferencesFrame(desktopSettings, nautilusSettings, gtkSettings) {
     const frame = new Gtk.Box({
         orientation: Gtk.Orientation.VERTICAL,
         spacing: 10,

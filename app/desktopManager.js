@@ -63,9 +63,8 @@ export var DesktopManager = class {
                 if (Prefs.desktopSettings.get_boolean('check-x11wayland')) {
                     this._notifyX11UnderWayland = new NotifyX11UnderWayland.NotifyX11UnderWayland(doNotShowAnymore => {
                         this._notifyX11UnderWayland = null;
-                        if (doNotShowAnymore) {
+                        if (doNotShowAnymore)
                             Prefs.desktopSettings.set_boolean('check-x11wayland', false);
-                        }
                     });
                 }
             } else {
@@ -376,7 +375,7 @@ export var DesktopManager = class {
         }
 
         this.selectColor = this._adwStyleManager.get_accent_color_rgba();
-        let cssColorDefinition =
+        const cssColorDefinition =
             `@define-color desktop_icons_bg_color ${this.selectColor.to_string()};\n`;
         this._cssColorProviderSelection = new Gtk.CssProvider();
         // fix for api change Gtk 4.9
