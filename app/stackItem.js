@@ -33,7 +33,7 @@ const Gettext = imports.gettext.domain('ding');
 const _ = Gettext.gettext;
 
 
-var stackItem = class extends desktopIconItem.desktopIconItem {
+export var stackItem = class extends desktopIconItem.desktopIconItem {
     constructor(desktopManager, file, attributeContentType, fileExtra) {
         super(desktopManager, fileExtra);
         this._isSpecial = false;
