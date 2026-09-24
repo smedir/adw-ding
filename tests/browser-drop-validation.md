@@ -2,9 +2,13 @@
 
 ## Ownership
 
-`DragManager` owns the drop session, accepted formats, offer classification,
-action negotiation, sequential MIME reads, image validation, content creation,
-and drop completion. `WebUtils` supplies MIME, URL, encoding, and HTML parsers.
+`DragManager` owns the drop session, format-based routing, action negotiation,
+sequential MIME reads, image validation, content creation, and drop completion.
+The session owns the current `Gdk.Drop`, cancellation, hover/processing state,
+and any URI-list payload resolved during hover. Its offer is only `{drop, route}`;
+its asynchronous payload read returns one complete, type-specific payload before
+the native drop is finished and released. `WebUtils` supplies MIME, URL,
+encoding, and HTML parsers.
 `DesktopIconsUtil` creates desktop links/content and persists supplied link icons,
 using `FileUtils` for sanitization, exclusive writes, collisions, and metadata.
 The grid retains readable controller wiring, destination hit-testing, and routing

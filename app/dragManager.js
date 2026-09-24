@@ -30,8 +30,13 @@ const DropSession = class {
     constructor(manager, onURIListResolved = () => {}) {
         this._manager = manager;
         this._onURIListResolved = onURIListResolved;
-        this._handleURIListResolved = this._handleURIListResolved.bind(this);
         this._currentDropOffer = null;
+        this._resolvedPayload = null;
+        this._cancellable = null;
+        this._cancellableSignalId = 0;
+        this._uriListResolution = null;
+        this._hovering = false;
+        this._processingDrop = false;
         this._destroyed = false;
     }
 
@@ -39,57 +44,183 @@ const DropSession = class {
         if (this._currentDropOffer?.drop === drop)
             return this._currentDropOffer;
 
-        if (this._currentDropOffer) {
-            this._currentDropOffer.cancellable.cancel();
-            this._currentDropOffer.hovering = false;
-        }
+        this._releaseCurrentDrop();
 
         const dropOffer = this._manager.createDropOffer(drop);
         this._currentDropOffer = dropOffer;
-        this._manager.resolveURIListOffer(
-            dropOffer,
-            this._handleURIListResolved
-        );
+        const cancellable = new Gio.Cancellable();
+        this._cancellableSignalId = cancellable.connect(() =>
+            this._cancelDrop(dropOffer, cancellable));
+        this._cancellable = cancellable;
+        this._resolveURIList(dropOffer);
         return dropOffer;
+    }
+
+    enter(drop) {
+        const dropOffer = this.getDropOffer(drop);
+        this._hovering = true;
+        return dropOffer;
+    }
+
+    advertiseAction(action) {
+        const dropOffer = this._currentDropOffer;
+        if (!dropOffer)
+            return;
+
+        const noAction = Gdk.DragAction.NONE ?? 0;
+        if (!action) {
+            dropOffer.drop.status(noAction, noAction);
+            return;
+        }
+
+        const routes = this._manager._Enums.DndOfferRoute;
+        if (dropOffer.route === routes.CREATE_CONTENT) {
+            dropOffer.drop.status(action, action);
+            return;
+        }
+
+        if (dropOffer.route === routes.URI_LIST_PENDING ||
+            dropOffer.route === routes.UNSUPPORTED) {
+            dropOffer.drop.status(noAction, noAction);
+            return;
+        }
+
+        dropOffer.drop.status(this._manager.supportedDropActions, action);
+    }
+
+    _beginProcessing(drop) {
+        const dropOffer = this.getDropOffer(drop);
+        this._hovering = false;
+        this._processingDrop = true;
+        return dropOffer;
+    }
+
+    _readPayload(drop) {
+        const dropOffer = this.getDropOffer(drop);
+        return this._manager.extractDropPayload(
+            dropOffer,
+            this._resolvedPayload,
+            this._cancellable
+        );
+    }
+
+    /**
+     * Read, route, finish, and release one accepted drop as a single lifecycle.
+     *
+     * @param {Gdk.Drop} drop accepted native drop
+     * @param {Function} handlePayload returns the performed Gdk.DragAction
+     * @param {Function} cleanup grid cleanup after the session is released
+     * @returns {Promise<void>} completion
+     */
+    async processAcceptedDrop(drop, handlePayload, cleanup = () => {}) {
+        this._beginProcessing(drop);
+        const noAction = Gdk.DragAction.NONE ?? 0;
+        let action = noAction;
+        try {
+            const payload = await this._readPayload(drop);
+            action = await handlePayload(payload) ?? noAction;
+        } catch (e) {
+            console.error(e);
+        } finally {
+            try {
+                this.completeDrop(drop, action);
+            } finally {
+                cleanup();
+            }
+        }
+    }
+
+    completeDrop(drop, action) {
+        try {
+            drop.finish(action);
+        } finally {
+            this.release(drop);
+        }
     }
 
     leave(drop) {
         if (this._currentDropOffer?.drop !== drop)
             return;
 
-        this._currentDropOffer.hovering = false;
-        if (!this._currentDropOffer.processingDrop)
-            this.finish(drop);
+        this._hovering = false;
+        if (!this._processingDrop)
+            this.release(drop);
     }
 
-    finish(drop) {
+    release(drop) {
         if (this._currentDropOffer?.drop !== drop)
             return;
 
-        this._currentDropOffer.hovering = false;
-        this._currentDropOffer.cancellable.cancel();
-        this._currentDropOffer = null;
+        this._releaseCurrentDrop();
     }
 
     destroy() {
         if (this._destroyed)
             return;
 
-        if (this._currentDropOffer) {
-            this._currentDropOffer.hovering = false;
-            this._currentDropOffer.cancellable.cancel();
-        }
-        this._currentDropOffer = null;
+        this._releaseCurrentDrop();
         this._onURIListResolved = null;
         this._manager = null;
         this._destroyed = true;
     }
 
-    _handleURIListResolved(dropOffer) {
-        if (this._destroyed || this._currentDropOffer !== dropOffer)
+    _resolveURIList(dropOffer) {
+        if (dropOffer.route !== this._manager._Enums.DndOfferRoute.URI_LIST_PENDING)
             return;
 
-        this._onURIListResolved?.(dropOffer);
+        this._uriListResolution = this._manager.resolveURIList(
+            dropOffer.drop,
+            this._cancellable
+        )
+            .catch(() => ({
+                type: this._manager._Enums.DndPayloadType.UNSUPPORTED,
+                reason: 'Unable to read URI list',
+            }))
+            .then(payload => {
+                if (this._destroyed || this._currentDropOffer !== dropOffer)
+                    return payload;
+
+                this._resolvedPayload = payload;
+                dropOffer.route = this._manager.routeForPayload(payload);
+                this._onURIListResolved?.(dropOffer);
+                return payload;
+            });
+    }
+
+    _cancelDrop(dropOffer, cancellable) {
+        if (this._currentDropOffer !== dropOffer ||
+            this._cancellable !== cancellable)
+            return;
+
+        const noAction = Gdk.DragAction.NONE ?? 0;
+        dropOffer.drop.status(noAction, noAction);
+        this._clearCurrentDrop();
+    }
+
+    _releaseCurrentDrop() {
+        const cancellable = this._cancellable;
+        const cancellableSignalId = this._cancellableSignalId;
+        try {
+            if (cancellableSignalId)
+                cancellable.disconnect(cancellableSignalId);
+            cancellable?.cancel();
+        } finally {
+            this._clearCurrentDrop();
+        }
+    }
+
+    _clearCurrentDrop() {
+        this._currentDropOffer = null;
+        this._resolvedPayload = null;
+        this._cancellable = null;
+        this._cancellableSignalId = 0;
+        this._uriListResolution = null;
+        this._hovering = false;
+        this._processingDrop = false;
+    }
+
+    get isHovering() {
+        return this._hovering;
     }
 };
 
@@ -389,22 +520,22 @@ const DragManager = class {
         return null;
     }
 
-    makeFileListFromSelection(dropData, acceptFormat) {
-        if (!dropData)
+    makeFileListFromReferences(fileReferences, referenceFormat) {
+        if (!fileReferences)
             return null;
-        if (acceptFormat === this._Enums.DndTargetInfo.TEXT_PLAIN)
+        if (referenceFormat === this._Enums.DndTargetInfo.TEXT_PLAIN)
             return null;
 
         let fileList;
 
-        if (acceptFormat === this._Enums.DndTargetInfo.GNOME_ICON_LIST) {
-            fileList = GLib.Uri.list_extract_uris(dropData);
-        } else if (acceptFormat === this._Enums.DndTargetInfo.DING_ICON_LIST) {
-            fileList = dropData.get_files().map(f => f.get_uri());
-        } else if (acceptFormat === this._Enums.DndTargetInfo.URI_LIST) {
-            fileList = GLib.Uri.list_extract_uris(dropData);
+        if (referenceFormat === this._Enums.DndTargetInfo.GNOME_ICON_LIST) {
+            fileList = GLib.Uri.list_extract_uris(fileReferences);
+        } else if (referenceFormat === this._Enums.DndTargetInfo.DING_ICON_LIST) {
+            fileList = fileReferences.get_files().map(f => f.get_uri());
+        } else if (referenceFormat === this._Enums.DndTargetInfo.URI_LIST) {
+            fileList = GLib.Uri.list_extract_uris(fileReferences);
         } else {
-            fileList = dropData.split('\n').map(f => {
+            fileList = fileReferences.split('\n').map(f => {
                 if (GLib.Uri.peek_scheme(f))
                     return f;
                 else
@@ -557,10 +688,10 @@ const DragManager = class {
         yGlobalDestination,
         xlocalDestination,
         ylocalDestination,
-        dropData,
-        acceptFormat,
+        fileReferences,
+        referenceFormat,
         gdkDropAction,
-        localDrop,
+        isInAppDrag,
         event,
         dragItem
     ) {
@@ -570,7 +701,10 @@ const DragManager = class {
         let xOrigin;
         let yOrigin;
         const forceCopy = gdkDropAction === Gdk.DragAction.COPY;
-        const fileList = this.makeFileListFromSelection(dropData, acceptFormat);
+        const fileList = this.makeFileListFromReferences(
+            fileReferences,
+            referenceFormat
+        );
 
         if (!this._Prefs.freePositionIcons) {
             [xGlobalDestination, yGlobalDestination] =
@@ -582,7 +716,7 @@ const DragManager = class {
 
         let returnAction;
 
-        switch (acceptFormat) {
+        switch (referenceFormat) {
         case this._Enums.DndTargetInfo.DING_ICON_LIST:
             [xOrigin, yOrigin] = dragItem.getCoordinates().slice(0, 3);
             if (gdkDropAction === Gdk.DragAction.MOVE) {
@@ -603,7 +737,7 @@ const DragManager = class {
             if (gdkDropAction === Gdk.DragAction.MOVE ||
                 gdkDropAction === Gdk.DragAction.COPY) {
                 try {
-                    if (!localDrop) {
+                    if (!isInAppDrag) {
                         await this.clearFileCoordinates(
                             fileList,
                             [xGlobalDestination, yGlobalDestination],
@@ -641,7 +775,8 @@ const DragManager = class {
         case this._Enums.DndTargetInfo.TEXT_PLAIN:
             returnAction = Gdk.DragAction.COPY;
             dropCoordinates = [xGlobalDestination, yGlobalDestination];
-            this._detectURLorText(dropData, dropCoordinates).catch(e => logError(e));
+            this._detectURLorText(fileReferences, dropCoordinates)
+            .catch(e => logError(e));
             break;
         default:
             returnAction = Gdk.DragAction.COPY;
@@ -1051,162 +1186,95 @@ const DragManager = class {
             Gdk.DragAction.ASK;
     }
 
-    get acceptedDropFormats() {
-        if (this._acceptedDropFormats)
-            return this._acceptedDropFormats;
-
-        const formats = new Gdk.ContentFormatsBuilder();
-        const targets = this._Enums.DndTargetInfo;
-
-        for (const mime of new Set([
-            ...targets.MIME_TYPES,
-            ...targets.BROWSER_FORMATS,
-        ]))
-            formats.add_mime_type(mime);
-
-        formats.add_gtype(Gdk.FileList.$gtype);
-        formats.add_gtype(Gio.File.$gtype);
-        this._acceptedDropFormats = formats.to_formats();
-        return this._acceptedDropFormats;
-    }
-
     /**
-     * @typedef {object} LogicalDropData
-     * @property {('files'|'browser-url'|'html'|'text'|'file-content'|'other')} kind
-     * @property {string[]} [uris] filesystem URIs when kind is `files`
-     * @property {Array<{url: string, title: string}>} [links] normalized web links
-     * @property {?string} [html] optional source HTML accompanying web links
-     * @property {string} [sourceFormat] MIME representation supplying a web link
-     * @property {string} [text] plain text when kind is `text`
-     * @property {string} [name] suggested filename when kind is `file-content`
-     * @property {GLib.Bytes} [bytes] file bytes when kind is `file-content`
-     * @property {string} [reason] explanation when kind is `other`
+     * @typedef {{
+     *   type: 'file-references',
+     *   references: *,
+     *   format: string
+     * }} FileReferencesPayload
+     *
+     * @typedef {{
+     *   type: 'web-links',
+     *   links: Array<{url: string, title: string}>,
+     *   html: ?string,
+     *   sourceFormat: ?string,
+     *   icon: ?GLib.Bytes
+     * }} WebLinksPayload
+     *
+     * @typedef {{type: 'text', text: string}} TextPayload
+     *
+     * @typedef {{
+     *   type: 'file-content',
+     *   name: string,
+     *   bytes: GLib.Bytes
+     * }} FileContentPayload
+     *
+     * @typedef {{type: 'unsupported', reason: string}} UnsupportedPayload
+     *
+     * @typedef {FileReferencesPayload|WebLinksPayload|TextPayload|
+     *   FileContentPayload|UnsupportedPayload} DropPayload
      */
 
     /**
-     * Create the mutable state retained for one Gdk.Drop operation.
-     *
-     * `kind` is one of: `internal`, `files`, `uri-list`, `browser-url`,
-     * `html`, `text`, `image`, `file-content`, or `other`. It never contains
-     * `file-transfer`, which is a payload kind produced after the drop.
-     *
-     * `resolvedURIListData`, when present, has the normalized shape documented
-     * by `readDropData()`. `uriListResolution` is the promise resolving to that
-     * same object, or null after a failed resolution.
-     * `target.fileAction` is `0`, `Gdk.DragAction.MOVE`, or
-     * `Gdk.DragAction.COPY`.
+     * Describe only what is needed to route and later read one Gdk.Drop.
      *
      * @param {Gdk.Drop} drop native operation shared by the GTK drop signals
      * @returns {{
      *   drop: Gdk.Drop,
-     *   kind: ('internal'|'files'|'uri-list'|'browser-url'|'html'|'text'|
-     *     'image'|'file-content'|'other'),
-     *   hovering: boolean,
-     *   target: {
-     *     area: ('desktop'|'item'),
-     *     fileAction: number,
-     *     fileItem?: ?object,
-     *     localCoordinates?: [number, number],
-     *     globalCoordinates?: [number, number]
-     *   },
-     *   resolvedURIListData: ?LogicalDropData,
-     *   uriListResolution: ?Promise<?LogicalDropData>,
-     *   processingDrop: boolean,
-     *   cancellable: Gio.Cancellable
-     * }} mutable logical drop offer
+     *   route: ('internal'|'files'|'uri-list-pending'|'create-content'|
+     *     'unsupported')
+     * }} thin logical drop offer
      */
     createDropOffer(drop) {
-        const formats = drop.get_formats();
-        let kind = this.offerKind(formats.get_mime_types());
-        const kinds = this._Enums.DndDropKind;
-        const hasTypedFiles = formats.contain_gtype(Gdk.FileList.$gtype) ||
-            formats.contain_gtype(Gio.File.$gtype);
-
-        if (![kinds.INTERNAL, kinds.BROWSER_URL, kinds.URI_LIST].includes(kind) &&
-            hasTypedFiles)
-            kind = kinds.FILES;
-
         return {
             drop,
-            kind,
-            hovering: false,
-            target: {area: 'desktop', fileAction: Gdk.DragAction.MOVE},
-            resolvedURIListData: null,
-            // Resolves to normalized `data`, or null on failure. Retaining the
-            // promise prevents repeated URI-list reads.
-            uriListResolution: null,
-            processingDrop: false,
-            cancellable: new Gio.Cancellable(),
+            route: this.routeForFormats(drop.get_formats()),
         };
     }
 
-    /**
-     * Resolve an ambiguous URI list without delaying GTK's synchronous signal.
-     * The promise result is cached in `dropOffer.resolvedURIListData`, and its
-     * kind replaces the provisional URI_LIST kind before the callback runs.
-     *
-     * @param {object} dropOffer mutable logical drop offer
-     * @param {Function} onURIListResolved notified after resolution
-     * @returns {object} the same drop offer, while resolution continues
-     */
-    resolveURIListOffer(dropOffer, onURIListResolved = () => {}) {
-        if (dropOffer.kind !== this._Enums.DndDropKind.URI_LIST ||
-            dropOffer.uriListResolution)
-            return dropOffer;
-
-        dropOffer.uriListResolution = this.readDropData(
-            dropOffer.drop,
-            dropOffer.cancellable
-        )
-            .then(data => {
-                dropOffer.resolvedURIListData = data;
-                dropOffer.kind = data.kind;
-                onURIListResolved(dropOffer);
-                return data;
-            })
-            .catch(() => {
-                dropOffer.kind = this._Enums.DndDropKind.OTHER;
-                onURIListResolved(dropOffer);
-                return null;
-            });
-        return dropOffer;
+    resolveURIList(drop, cancellable) {
+        return this.readLogicalDropData(drop, cancellable);
     }
 
-    isContentCreationOffer(dropOffer) {
-        return this._Enums.DndDropKind.CREATES_DESKTOP_CONTENT.has(
-            dropOffer.kind
-        );
+    routeForPayload(payload) {
+        const routes = this._Enums.DndOfferRoute;
+        const types = this._Enums.DndPayloadType;
+        if (payload.type === types.FILE_REFERENCES)
+            return routes.FILES;
+        if (payload.type === types.UNSUPPORTED)
+            return routes.UNSUPPORTED;
+        return routes.CREATE_CONTENT;
     }
 
     acceptsDropOffer(dropOffer) {
-        return dropOffer.drop.get_formats().match(this.acceptedDropFormats) ||
-            this.isContentCreationOffer(dropOffer);
+        return dropOffer.route !== this._Enums.DndOfferRoute.UNSUPPORTED;
     }
 
-    preferredActionFor(dropOffer, target = dropOffer.target) {
-        if (this.isContentCreationOffer(dropOffer)) {
-            if (target.area !== 'desktop')
-                return 0;
+    preferredActionFor(dropOffer, destination = null) {
+        const routes = this._Enums.DndOfferRoute;
+        if (dropOffer.route === routes.CREATE_CONTENT) {
+            if (destination?.fileItem)
+                return Gdk.DragAction.NONE ?? 0;
             return dropOffer.drop.get_actions() & Gdk.DragAction.COPY;
         }
 
-        const kinds = this._Enums.DndDropKind;
-        if (dropOffer.kind === kinds.URI_LIST || dropOffer.kind === kinds.OTHER)
-            return 0;
+        if (dropOffer.route === routes.URI_LIST_PENDING ||
+            dropOffer.route === routes.UNSUPPORTED)
+            return Gdk.DragAction.NONE ?? 0;
 
-        return target.fileAction || 0;
+        return destination?.preferredFileAction ?? Gdk.DragAction.MOVE;
     }
 
-    canDropOfferOn(dropOffer, target) {
-        if (!this.preferredActionFor(dropOffer, target))
+    canDropOfferOn(dropOffer, destination) {
+        if (!this.preferredActionFor(dropOffer, destination))
             return false;
 
-        if (this.isContentCreationOffer(dropOffer)) {
-            return target.area === 'desktop' &&
+        if (dropOffer.route === this._Enums.DndOfferRoute.CREATE_CONTENT) {
+            return !destination.fileItem &&
                 (dropOffer.drop.get_actions() & Gdk.DragAction.COPY) !== 0;
         }
 
-        return target.area === 'desktop' || target.fileItem?.dropCapable;
+        return !destination.fileItem || destination.fileItem.dropCapable;
     }
 
     selectedActionFor(dropOffer) {
@@ -1220,40 +1288,45 @@ const DragManager = class {
     }
 
     /**
-     * Classify an offer provisionally; URI-list contents still need resolution.
+     * Choose the routing behavior available before payload transfer.
      *
-     * @param {string[]} mimes advertised representations
-     * @returns {string} provisional kind
+     * @param {Gdk.ContentFormats} formats advertised representations
+     * @returns {string} offer route
      */
-    offerKind(mimes) {
-        const kinds = this._Enums.DndDropKind;
-        if (mimes.includes('x-special/ding-icon-list'))
-            return kinds.INTERNAL;
-        if (mimes.includes('x-special/gnome-icon-list'))
-            return kinds.FILES;
-        if (this._Enums.DndTargetInfo.URL_FORMATS.some(mime => mimes.includes(mime)))
-            return kinds.BROWSER_URL;
-        if (mimes.includes('text/uri-list'))
-            return kinds.URI_LIST;
-        if (mimes.some(mime => WebUtils.contentName(mime)))
-            return kinds.FILE_CONTENT;
-        if (WebUtils.htmlFormats(mimes).length)
-            return kinds.HTML;
-        if (this._Enums.DndTargetInfo.IMAGE_FORMATS.some(mime => mimes.includes(mime)))
-            return kinds.IMAGE;
-        if (this._Enums.DndTargetInfo.TEXT_FORMATS.some(mime => mimes.includes(mime)))
-            return kinds.TEXT;
-        return kinds.OTHER;
+    routeForFormats(formats) {
+        const routes = this._Enums.DndOfferRoute;
+        const mimes = formats.get_mime_types();
+        const targets = this._Enums.DndTargetInfo;
+        if (mimes.includes(targets.DING_ICON_LIST))
+            return routes.INTERNAL;
+        if (mimes.includes(targets.GNOME_ICON_LIST))
+            return routes.FILES;
+        if (targets.URL_FORMATS.some(mime => mimes.includes(mime)))
+            return routes.CREATE_CONTENT;
+        if (mimes.includes(targets.URI_LIST))
+            return routes.URI_LIST_PENDING;
+        if (formats.contain_gtype(Gdk.FileList.$gtype) ||
+            formats.contain_gtype(Gio.File.$gtype))
+            return routes.FILES;
+        if (mimes.some(mime => WebUtils.contentName(mime)) ||
+            WebUtils.htmlFormats(mimes).length ||
+            targets.IMAGE_FORMATS.some(mime =>
+                mimes.includes(mime)) ||
+            targets.TEXT_FORMATS.some(mime =>
+                mimes.includes(mime)))
+            return routes.CREATE_CONTENT;
+        return routes.UNSUPPORTED;
     }
 
     /**
      * Distinguish file operations from link creation using URI-list contents.
      *
      * @param {string} text decoded URI list
-     * @returns {?object} logical drop data, rejecting mixed operations
+     * @returns {?DropPayload} normalized payload, rejecting mixed operations
      */
     parseURIList(text) {
-        const kinds = this._Enums.DndDropKind;
+        const types = this._Enums.DndPayloadType;
+        const targets = this._Enums.DndTargetInfo;
         const uris = text.split(/\r\n|\n|\r/).map(line => line.trim())
             .filter(line => line && !line.startsWith('#'));
         if (!uris.length)
@@ -1265,19 +1338,39 @@ const DragManager = class {
             return null;
         }
         const urls = uris.filter(uri => WebUtils.webURL(uri));
-        if (urls.length === uris.length)
-            return {kind: kinds.BROWSER_URL, links: urls.map(url => ({url, title: ''}))};
-        if (urls.length)
-            return {kind: kinds.OTHER, reason: 'Mixed web URLs and file URIs'};
+        if (urls.length === uris.length) {
+            return {
+                type: types.WEB_LINKS,
+                links: urls.map(url => ({url, title: ''})),
+                html: null,
+                sourceFormat: targets.URI_LIST,
+                icon: null,
+            };
+        }
+        if (urls.length) {
+            return {
+                type: types.UNSUPPORTED,
+                reason: 'Mixed web URLs and file URIs',
+            };
+        }
         const fileSchemes = Gio.Vfs.get_default().get_supported_uri_schemes();
-        if (uris.some(uri => !fileSchemes.includes(GLib.Uri.peek_scheme(uri).toLowerCase())))
-            return {kind: kinds.OTHER, reason: 'URI scheme has no file backend'};
-        return {kind: kinds.FILES, uris};
+        if (uris.some(uri =>
+            !fileSchemes.includes(GLib.Uri.peek_scheme(uri).toLowerCase()))) {
+            return {
+                type: types.UNSUPPORTED,
+                reason: 'URI scheme has no file backend',
+            };
+        }
+        return {
+            type: types.FILE_REFERENCES,
+            references: uris.join('\r\n'),
+            format: targets.URI_LIST,
+        };
     }
 
     /**
      * Fully consume and close one representation before starting another.
-     * All reads must precede Gdk.Drop.finish(); Wayland and Xdnd allow repeated reads.
+     * All reads must precede Gdk.Drop.finish(); Wayland allows repeated reads.
      *
      * @param {Gdk.Drop} drop active offer
      * @param {string} mime exact representation to request
@@ -1329,14 +1422,23 @@ const DragManager = class {
      *
      * @param {Gdk.Drop} drop active offer
      * @param {?Gio.Cancellable} cancellable shared offer cancellation
-     * @returns {Promise<LogicalDropData>} normalized data, with fields selected
-     * by `kind`
+     * @returns {Promise<DropPayload>} normalized data, with fields selected by
+     * `type`
      */
-    async readDropData(drop, cancellable = null) {
-        const mimes = drop.get_formats().get_mime_types();
-        const kind = this.offerKind(mimes);
-        const kinds = this._Enums.DndDropKind;
-        if (kind === kinds.FILE_CONTENT || kind === kinds.IMAGE)
+    async readLogicalDropData(drop, cancellable = null) {
+        const formats = drop.get_formats();
+        const mimes = formats.get_mime_types();
+        const route = this.routeForFormats(formats);
+        const routes = this._Enums.DndOfferRoute;
+        const types = this._Enums.DndPayloadType;
+        const hasExplicitURL = this._Enums.DndTargetInfo.URL_FORMATS.some(
+            mime => mimes.includes(mime)
+        );
+        const hasFileContent = mimes.some(mime => WebUtils.contentName(mime)) ||
+            this._Enums.DndTargetInfo.IMAGE_FORMATS.some(mime =>
+                mimes.includes(mime));
+        if (!hasExplicitURL && hasFileContent &&
+            route !== routes.URI_LIST_PENDING)
             return this.readDropFile(drop, cancellable);
         const cache = new Map();
         const read = async mime => {
@@ -1370,10 +1472,11 @@ const DragManager = class {
         let sourceFormat = null;
         let html = null;
         let links = null;
-        // URI-only offers need content classification before choosing MOVE or COPY.
-        if (kind === kinds.URI_LIST) {
+        // URI-only offers must be routed before choosing MOVE or COPY.
+        if (route === routes.URI_LIST_PENDING) {
             const data = await uriList();
-            if (data?.kind === kinds.FILES || data?.kind === kinds.OTHER)
+            if (data?.type === types.FILE_REFERENCES ||
+                data?.type === types.UNSUPPORTED)
                 return data;
             if (data) {
                 links = data.links;
@@ -1412,7 +1515,8 @@ const DragManager = class {
         }
         if (!link) {
             const data = await uriList();
-            if (data?.kind === kinds.FILES || data?.kind === kinds.OTHER)
+            if (data?.type === types.FILE_REFERENCES ||
+                data?.type === types.UNSUPPORTED)
                 return data;
             if (data) {
                 links = data.links;
@@ -1435,45 +1539,48 @@ const DragManager = class {
             }
         }
         if (link) {
-            const data = {
-                kind: kinds.BROWSER_URL, links: links?.length > 1 ? links : [link],
-                html, sourceFormat,
+            return {
+                type: types.WEB_LINKS,
+                links: links?.length > 1 ? links : [link],
+                html,
+                sourceFormat,
+                icon: null,
             };
-            return data;
         }
         if (!text && mimes.some(mime => this._Enums.DndTargetInfo.IMAGE_FORMATS.includes(mime)))
             return this.readDropFile(drop, cancellable);
-        return text ? {kind: kinds.TEXT, text} : {
-            kind: html ? kinds.HTML : kinds.OTHER,
+        return text ? {type: types.TEXT, text} : {
+            type: types.UNSUPPORTED,
             reason: 'No unambiguous web link or usable plain text',
         };
     }
 
     /**
-     * Read an offer into either a file transfer or logical desktop content.
-     * The discriminated `kind` lets callers route the result without knowing
-     * which GDK representation supplied it.
+     * Read every representation needed to process an accepted drop.
      *
-     * @param {object} dropOffer prepared logical drop offer
-     * @returns {Promise<object>} a file-transfer or logical content payload
+     * @param {object} dropOffer thin logical drop offer
+     * @param {?DropPayload} resolvedPayload payload already read during hover
+     * @param {Gio.Cancellable} cancellable session-owned cancellation
+     * @returns {Promise<DropPayload>} fully extracted normalized payload
      */
-    async readDropPayload(dropOffer) {
+    async extractDropPayload(dropOffer, resolvedPayload, cancellable) {
         const {drop} = dropOffer;
         const formats = drop.get_formats();
         const mimes = formats.get_mime_types();
         const targets = this._Enums.DndTargetInfo;
-        const kinds = this._Enums.DndDropKind;
+        const routes = this._Enums.DndOfferRoute;
+        const types = this._Enums.DndPayloadType;
 
-        if (dropOffer.kind === kinds.INTERNAL) {
-            const dropData = await drop.read_value_async(
+        if (dropOffer.route === routes.INTERNAL) {
+            const data = await drop.read_value_async(
                 Gdk.FileList.$gtype,
                 GLib.PRIORITY_DEFAULT,
-                dropOffer.cancellable
+                cancellable
             );
             return {
-                kind: kinds.FILE_TRANSFER,
-                dropData,
-                acceptFormat: targets.DING_ICON_LIST,
+                type: types.FILE_REFERENCES,
+                references: data,
+                format: targets.DING_ICON_LIST,
             };
         }
 
@@ -1482,89 +1589,74 @@ const DragManager = class {
                 drop,
                 targets.GNOME_ICON_LIST,
                 1024 * 1024,
-                dropOffer.cancellable
+                cancellable
             );
             return {
-                kind: kinds.FILE_TRANSFER,
-                dropData: WebUtils.decodeText(bytes).text,
-                acceptFormat: targets.GNOME_ICON_LIST,
+                type: types.FILE_REFERENCES,
+                references: WebUtils.decodeText(bytes).text,
+                format: targets.GNOME_ICON_LIST,
             };
         }
 
-        if (dropOffer.kind === kinds.FILES &&
-            !dropOffer.resolvedURIListData) {
+        if (dropOffer.route === routes.FILES && !resolvedPayload) {
             const type = formats.contain_gtype(Gdk.FileList.$gtype)
                 ? Gdk.FileList.$gtype
                 : Gio.File.$gtype;
             const value = await drop.read_value_async(
                 type,
                 GLib.PRIORITY_DEFAULT,
-                dropOffer.cancellable
+                cancellable
             );
             const files = type === Gdk.FileList.$gtype
                 ? value.get_files()
                 : [value];
             return {
-                kind: kinds.FILE_TRANSFER,
-                dropData: files.map(file => file.get_uri()).join('\r\n'),
-                acceptFormat: targets.URI_LIST,
+                type: types.FILE_REFERENCES,
+                references: files.map(file => file.get_uri()).join('\r\n'),
+                format: targets.URI_LIST,
             };
         }
 
-        const data = dropOffer.resolvedURIListData ??
-            await this.readDropData(drop, dropOffer.cancellable);
+        const payload = resolvedPayload ??
+            await this.readLogicalDropData(drop, cancellable);
+        if (payload.type !== types.WEB_LINKS)
+            return payload;
 
-        if (data.kind === kinds.FILES) {
-            return {
-                kind: kinds.FILE_TRANSFER,
-                dropData: data.uris.join('\r\n'),
-                acceptFormat: targets.URI_LIST,
-            };
+        let icon = null;
+        try {
+            icon = await this.readDropIcon(drop, cancellable);
+        } catch (_e) {
+            // An optional icon must never prevent creation of the link.
         }
-
-        return data;
+        return {...payload, icon};
     }
 
     /**
-     * Create desktop content for a logical browser/text/image payload.
+     * Create desktop content from a fully extracted logical payload.
      *
-     * @param {object} dropOffer prepared logical drop offer
-     * @param {object} payload result from readDropPayload()
+     * @param {DropPayload} payload supplied by DropSession.processAcceptedDrop()
      * @param {number[]} coordinates global desktop coordinates
-     * @returns {Promise<object>} whether content was handled and its final action
+     * @returns {Promise<number>} action performed, or zero when unsupported
      */
-    async createDesktopContentFromDrop(dropOffer, payload, coordinates) {
-        const {drop} = dropOffer;
-        const kinds = this._Enums.DndDropKind;
+    async createDesktopContent(payload, coordinates) {
+        const types = this._Enums.DndPayloadType;
 
-        if (payload.kind === kinds.FILE_CONTENT) {
+        if (payload.type === types.FILE_CONTENT) {
             await this.onFileContentDrop(payload, coordinates);
-            return {handled: true, action: Gdk.DragAction.COPY};
+            return Gdk.DragAction.COPY;
         }
 
-        if (payload.kind === kinds.BROWSER_URL) {
-            payload.icon = null;
-            try {
-                payload.icon = await this.readDropIcon(
-                    drop,
-                    dropOffer.cancellable
-                );
-            } catch (_e) {
-                // An optional icon must never prevent creation of the link.
-            }
+        if (payload.type === types.WEB_LINKS) {
             await this.onBrowserDrop(payload, coordinates);
-            return {handled: true, action: Gdk.DragAction.COPY};
+            return Gdk.DragAction.COPY;
         }
 
-        if (payload.kind === kinds.TEXT) {
+        if (payload.type === types.TEXT) {
             await this.onTextDrop(payload.text, coordinates);
-            return {handled: true, action: Gdk.DragAction.COPY};
+            return Gdk.DragAction.COPY;
         }
 
-        return {
-            handled: this.isContentCreationOffer(dropOffer),
-            action: 0,
-        };
+        return Gdk.DragAction.NONE ?? 0;
     }
 
     /**
@@ -1573,7 +1665,7 @@ const DragManager = class {
      *
      * @param {Gdk.Drop} drop active offer
      * @param {?Gio.Cancellable} cancellable shared offer cancellation
-     * @returns {Promise<object>} file data ready for exclusive creation
+     * @returns {Promise<FileContentPayload>} file data ready for exclusive creation
      */
     async readDropFile(drop, cancellable = null) {
         const mimes = drop.get_formats().get_mime_types();
@@ -1588,8 +1680,13 @@ const DragManager = class {
                     cancellable
                 );
                 const name = WebUtils.contentName(mime);
-                if (name)
-                    return {kind: this._Enums.DndDropKind.FILE_CONTENT, name, bytes: new GLib.Bytes(bytes)};
+                if (name) {
+                    return {
+                        type: this._Enums.DndPayloadType.FILE_CONTENT,
+                        name,
+                        bytes: new GLib.Bytes(bytes),
+                    };
+                }
                 const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(mime === 'image/jpg' ? 'image/jpeg' : mime);
                 let suitable = false;
                 loader.connect('size-prepared', (_loader, width, height) => {
@@ -1609,7 +1706,7 @@ const DragManager = class {
                     throw new Error('Unsupported or oversized raster image');
                 // Preserve original encoding and animation; derive the suffix from decoded data.
                 return {
-                    kind: this._Enums.DndDropKind.FILE_CONTENT,
+                    type: this._Enums.DndPayloadType.FILE_CONTENT,
                     name: `Image.${extension}`,
                     bytes: new GLib.Bytes(bytes),
                 };
@@ -1655,29 +1752,6 @@ const DragManager = class {
             } catch (_e) {}
         }
         return null;
-    }
-
-    /**
-     * Finish an accepted drop exactly once after all reading and creation settles.
-     *
-     * @param {Gdk.Drop} drop accepted drop
-     * @param {Function} work asynchronous operation returning a drag action
-     * @param {Function} cleanup hover/selection cleanup
-     * @returns {Promise<void>} completion
-     */
-    async completeDrop(drop, work, cleanup) {
-        let action = 0;
-        try {
-            action = await work() || 0;
-        } catch (e) {
-            console.error(e);
-        } finally {
-            try {
-                drop.finish(action);
-            } finally {
-                cleanup();
-            }
-        }
     }
 
     // Getters and Setters

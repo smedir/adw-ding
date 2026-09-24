@@ -9,7 +9,7 @@ const {test} = require('node:test');
 const readSource = file => fs.readFileSync(path.join(__dirname, '../app', file), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export \{.*\};\n/gm, '').replace(/^export /gm, '');
 const Enums = vm.runInNewContext(
-    `${readSource('enums.js')}\n({DndTargetInfo, DndDropKind})`);
+    `${readSource('enums.js')}\n({DndTargetInfo, DndOfferRoute, DndPayloadType})`);
 const WebUtils = vm.runInNewContext(
     `${readSource('utils/webutils.js')}\n({htmlFormats, contentName})`, {Enums});
 const actions = {COPY: 1, MOVE: 2, LINK: 4, ASK: 8, is_unique: value => value && !(value & value - 1)};
@@ -77,8 +77,25 @@ const Gdk = {
 const Gio = {
     File: {$gtype: 'GFile'},
     Cancellable: class {
+        constructor() {
+            this.handlers = new Map();
+            this.nextHandlerId = 1;
+        }
+
+        connect(callback) {
+            const id = this.nextHandlerId++;
+            this.handlers.set(id, callback);
+            return id;
+        }
+
+        disconnect(id) {
+            this.handlers.delete(id);
+        }
+
         cancel() {
             this.cancelled = true;
+            for (const callback of this.handlers.values())
+                callback();
         }
 
         is_cancelled() {
@@ -115,10 +132,10 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     const results = [];
     let availableActions = sourceActions;
     grid.Enums = {
-        DndDropKind: Enums.DndDropKind,
+        DndOfferRoute: Enums.DndOfferRoute,
+        DndPayloadType: Enums.DndPayloadType,
         DndTargetInfo: {
             ...Enums.DndTargetInfo,
-            MIME_TYPES: ['x-special/ding-icon-list', 'x-special/gnome-icon-list', 'text/uri-list', 'text/plain'],
             DING_ICON_LIST: 'x-special/ding-icon-list', GNOME_ICON_LIST: 'x-special/gnome-icon-list', URI_LIST: 'text/uri-list',
         },
         FileType: {EXTERNAL_DRIVE: 'drive'},
@@ -129,23 +146,19 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
     grid._dragManager = Object.assign(Object.create(dragManager), {
-        completeDrop: dragManager.completeDrop.bind(dragManager),
-        readDropData: drop => Promise.resolve(drop.logical),
-        readDropPayload: () => Promise.resolve(logical.kind === 'files' || logical.kind === 'internal'
-            ? {kind: 'file-transfer', dropData: 'file:///tmp/a', acceptFormat: 'text/uri-list'}
-            : logical),
-        readDropIcon: drop => drop.readIcon ? drop.readIcon() : Promise.resolve(null),
+        readLogicalDropData: drop => Promise.resolve(drop.logical),
+        extractDropPayload: () => Promise.resolve(logical),
         onFileContentDrop: () => Promise.resolve(results.push('content-created')),
         onBrowserDrop: () => Promise.resolve(results.push('url-created')),
         onTextDrop: () => Promise.resolve(results.push('text-created')),
         dragItem: {getCoordinates: () => [0, 0, 0]},
         doMoveWithDragAndDrop: () => results.push('reposition'),
     });
-    grid._routeFileTransfer = (dropOffer, _payload, action) => {
+    grid._routeFileReferences = (_drop, _references, destination, action) => {
         results.push({
             operation: 'files',
             action,
-            ontoItem: dropOffer.target.area === 'item',
+            ontoItem: !!destination.fileItem,
         });
         return Promise.resolve(action);
     };
@@ -165,7 +178,9 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
 }
 
 test('browser URL negotiates COPY and finishes once after creation', async () => {
-    const f = fixture(['text/x-moz-url', 'text/uri-list'], {kind: 'browser-url', links: []});
+    const f = fixture(['text/x-moz-url', 'text/uri-list'], {
+        type: 'web-links', links: [], icon: null,
+    });
     assert.equal(f.emit('accept'), true);
     assert.equal(f.emit('drag-enter'), actions.COPY);
     assert.equal(f.grid.gridDropController.actions,
@@ -185,22 +200,25 @@ test('browser URL negotiates COPY and finishes once after creation', async () =>
 });
 
 test('URL read, optional image read, and file creation settle sequentially before finish', async () => {
-    const f = fixture(['text/x-moz-url', 'image/png'], {kind: 'browser-url', links: []});
+    const f = fixture(['text/x-moz-url', 'image/png'], {
+        type: 'web-links', links: [], icon: null,
+    });
     const events = [];
     let resolveURL;
     let resolveImage;
     let resolveCreation;
-    f.grid._dragManager.readDropPayload = () => {
+    const urlRead = new Promise(resolve => {
+        resolveURL = resolve;
+    });
+    const imageRead = new Promise(resolve => {
+        resolveImage = resolve;
+    });
+    f.grid._dragManager.extractDropPayload = async () => {
         events.push('url-read');
-        return new Promise(resolve => {
-            resolveURL = resolve;
-        });
-    };
-    f.drop.readIcon = () => {
+        const payload = await urlRead;
         events.push('image-read');
-        return new Promise(resolve => {
-            resolveImage = resolve;
-        });
+        const icon = await imageRead;
+        return {...payload, icon};
     };
     const icon = {png: true};
     f.grid._dragManager.onBrowserDrop = data => {
@@ -228,12 +246,21 @@ test('URL read, optional image read, and file creation settle sequentially befor
 });
 
 test('an optional image rejection still creates the URL file before finishing COPY', async () => {
-    const f = fixture(['text/x-moz-url', 'image/png'], {kind: 'browser-url', links: []});
+    const f = fixture(['text/x-moz-url', 'image/png'], {
+        type: 'web-links', links: [], icon: null,
+    });
     let rejectImage;
     let resolveCreation;
-    f.drop.readIcon = () => new Promise((_resolve, reject) => {
+    const imageRead = new Promise((_resolve, reject) => {
         rejectImage = reject;
     });
+    f.grid._dragManager.extractDropPayload = async () => {
+        let icon = null;
+        try {
+            icon = await imageRead;
+        } catch (_e) {}
+        return {...f.drop.logical, icon};
+    };
     f.grid._dragManager.onBrowserDrop = data => {
         assert.equal(data.icon, null);
         f.results.push('url-created-without-icon');
@@ -253,17 +280,21 @@ test('an optional image rejection still creates the URL file before finishing CO
 });
 
 test('URI-only offers resolve into web COPY or file actions during hover', async () => {
-    for (const kind of ['browser-url', 'files']) {
-        const f = fixture(['text/uri-list'], {kind, links: [], uris: ['file:///tmp/a']});
+    for (const type of ['web-links', 'file-references']) {
+        const logical = type === 'web-links'
+            ? {type, links: [], icon: null}
+            : {type, references: 'file:///tmp/a', format: 'text/uri-list'};
+        const f = fixture(['text/uri-list'], logical);
         f.emit('accept');
         assert.equal(f.emit('drag-enter'), 0);
         await settle();
-        assert.equal(f.emit('drag-motion', 10, 20), kind === 'files' ? actions.MOVE : actions.COPY);
+        assert.equal(f.emit('drag-motion', 10, 20),
+            type === 'file-references' ? actions.MOVE : actions.COPY);
     }
 });
 
 test('URI resolution rejects an invalid offer through the drop target', async () => {
-    const f = fixture(['text/uri-list'], {kind: 'other'});
+    const f = fixture(['text/uri-list'], {type: 'unsupported'});
     assert.equal(f.emit('accept'), true);
     f.emit('drag-enter');
     await settle();
@@ -274,7 +305,11 @@ test('URI resolution rejects an invalid offer through the drop target', async ()
 
 test('file COPY/MOVE and directory destinations retain the existing completion route', async () => {
     for (const action of [actions.COPY, actions.MOVE]) {
-        const f = fixture(['text/uri-list'], {kind: 'files', uris: ['file:///tmp/a', 'file:///tmp/b']}, action);
+        const f = fixture(['text/uri-list'], {
+            type: 'file-references',
+            references: 'file:///tmp/a\r\nfile:///tmp/b',
+            format: 'text/uri-list',
+        }, action);
         f.grid._fileAt = () => ({dropCapable: true});
         f.emit('accept');
         await settle();
@@ -285,13 +320,17 @@ test('file COPY/MOVE and directory destinations retain the existing completion r
 });
 
 test('internal repositioning does not read browser representations', () => {
-    const f = fixture(['x-special/ding-icon-list'], {kind: 'internal'}, actions.MOVE);
+    const f = fixture(['x-special/ding-icon-list'], {
+        type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
+    }, actions.MOVE);
     assert.equal(f.emit('drop', 10, 20), true);
-    assert.deepEqual(f.results, ['reposition', 'cleanup', {finish: actions.MOVE}]);
+    assert.deepEqual(f.results, ['reposition', {finish: actions.MOVE}, 'cleanup']);
 });
 
 test('typed file lists remain file drops even when plain text is also offered', async () => {
-    const f = fixture(['text/plain'], {kind: 'files'}, actions.COPY);
+    const f = fixture(['text/plain'], {
+        type: 'file-references', references: 'file:///tmp/a', format: 'text/uri-list',
+    }, actions.COPY);
     f.drop.get_formats = () => new Formats(['text/plain'], ['GdkFileList']);
     assert.equal(f.emit('accept'), true);
     assert.equal(f.emit('drop', 10, 20), true);
@@ -303,7 +342,7 @@ test('typed file lists remain file drops even when plain text is also offered', 
 });
 
 test('text completion is awaited; failed creation finishes with zero', async () => {
-    const f = fixture(['text/plain'], {kind: 'text', text: 'paragraph'});
+    const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
     f.grid._dragManager.onTextDrop = () => Promise.reject(new Error('Write failed'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
@@ -311,18 +350,20 @@ test('text completion is awaited; failed creation finishes with zero', async () 
 });
 
 test('browser links reject item targets and sources that cannot COPY', () => {
-    const f = fixture(['text/x-moz-url'], {kind: 'browser-url'});
+    const f = fixture(['text/x-moz-url'], {type: 'web-links', links: []});
     f.grid._fileAt = () => ({dropCapable: true});
     assert.equal(f.emit('drag-motion', 10, 20), 0);
     assert.equal(f.emit('drop', 10, 20), false);
     assert.equal(f.results.some(entry => entry.finish !== undefined), false);
-    const moveOnly = fixture(['text/x-moz-url'], {kind: 'browser-url'}, actions.MOVE);
+    const moveOnly = fixture(['text/x-moz-url'], {
+        type: 'web-links', links: [],
+    }, actions.MOVE);
     assert.equal(moveOnly.emit('drag-enter'), 0);
     assert.equal(moveOnly.emit('drop', 10, 20), false);
 });
 
 test('action negotiation reads the current actions from Gdk.Drop', () => {
-    const f = fixture(['text/x-moz-url'], {kind: 'browser-url'});
+    const f = fixture(['text/x-moz-url'], {type: 'web-links', links: []});
     assert.equal(f.emit('drag-enter'), actions.COPY);
 
     f.setSourceActions(actions.MOVE);
@@ -331,15 +372,15 @@ test('action negotiation reads the current actions from Gdk.Drop', () => {
 });
 
 test('leaving a browser drag clears its session without changing controller actions', async () => {
-    const f = fixture(['text/uri-list'], {kind: 'browser-url', links: []});
+    const f = fixture(['text/uri-list'], {type: 'web-links', links: []});
     f.emit('accept');
     f.emit('drag-enter');
     assert.equal(f.grid.dragIsOverGrid, true);
-    const dropOffer = f.grid._dropSession._currentDropOffer;
+    const cancellable = f.grid._dropSession._cancellable;
     f.emit('drag-leave');
     assert.equal(f.grid.dragIsOverGrid, false);
     assert.equal(f.grid._dropSession._currentDropOffer, null);
-    assert.equal(dropOffer.cancellable.is_cancelled(), true);
+    assert.equal(cancellable.is_cancelled(), true);
     await settle();
     assert.equal(f.grid.gridDropController.actions,
         actions.COPY | actions.MOVE | actions.LINK | actions.ASK);
@@ -359,39 +400,54 @@ test('localDrag combines the hover state of all desktop grids', () => {
 });
 
 test('destroying a drop session releases its offer and callback', async () => {
-    const f = fixture(['text/uri-list'], {kind: 'browser-url', links: []});
+    const f = fixture(['text/uri-list'], {type: 'web-links', links: []});
     f.emit('accept');
     const session = f.grid._dropSession;
-    const dropOffer = session._currentDropOffer;
+    const cancellable = session._cancellable;
     session.destroy();
 
     assert.equal(session._currentDropOffer, null);
     assert.equal(session._onURIListResolved, null);
     assert.equal(session._manager, null);
-    assert.equal(dropOffer.cancellable.is_cancelled(), true);
+    assert.equal(cancellable.is_cancelled(), true);
     await settle();
     assert.deepEqual(f.results, []);
 });
 
-test('leaving during accepted processing defers release until completion', () => {
-    const f = fixture(['text/x-moz-url'], {kind: 'browser-url', links: []});
+test('cancelling drop I/O rejects and releases the current drop', () => {
+    const f = fixture(['text/x-moz-url'], {
+        type: 'web-links', links: [], icon: null,
+    });
     f.emit('accept');
     const session = f.grid._dropSession;
-    const dropOffer = session._currentDropOffer;
-    dropOffer.processingDrop = true;
+    const cancellable = session._cancellable;
+
+    cancellable.cancel();
+
+    assert.equal(session._currentDropOffer, null);
+    assert.equal(session._cancellable, null);
+    assert.deepEqual(f.results, [{allowed: 0, preferred: 0}]);
+});
+
+test('leaving during accepted processing defers release until completion', () => {
+    const f = fixture(['text/x-moz-url'], {type: 'web-links', links: []});
+    f.emit('accept');
+    const session = f.grid._dropSession;
+    const dropOffer = session._beginProcessing(f.drop);
+    const cancellable = session._cancellable;
 
     session.leave(f.drop);
     assert.equal(session._currentDropOffer, dropOffer);
-    assert.equal(dropOffer.cancellable.is_cancelled(), false);
+    assert.equal(cancellable.is_cancelled(), false);
 
-    session.finish(f.drop);
+    session.release(f.drop);
     assert.equal(session._currentDropOffer, null);
-    assert.equal(dropOffer.cancellable.is_cancelled(), true);
+    assert.equal(cancellable.is_cancelled(), true);
 });
 
 test('parameterized HTML, named file bytes and standalone pictures are accepted as COPY', async () => {
     for (const mime of ['text/html; charset="UTF-8"', 'application/octet-stream;name="photo.jpg"', 'image/png']) {
-        const f = fixture([mime], {kind: 'file-content'});
+        const f = fixture([mime], {type: 'file-content'});
         assert.equal(f.emit('accept'), true);
         assert.equal(f.emit('drag-enter'), actions.COPY);
         let resolveCreation;
@@ -409,18 +465,18 @@ test('parameterized HTML, named file bytes and standalone pictures are accepted 
 
 test('picture/file creation rejects item destinations, MOVE-only offers and unknown formats', () => {
     for (const mime of ['image/png', 'application/octet-stream;name="a.txt"']) {
-        const f = fixture([mime], {kind: 'file-content'});
+        const f = fixture([mime], {type: 'file-content'});
         f.grid._fileAt = () => ({dropCapable: true});
         assert.equal(f.emit('drop', 10, 20), false);
-        const move = fixture([mime], {kind: 'file-content'}, actions.MOVE);
+        const move = fixture([mime], {type: 'file-content'}, actions.MOVE);
         assert.equal(move.emit('drop', 10, 20), false);
     }
-    assert.equal(fixture(['application/unknown'], {kind: 'other'}).emit('accept'), false);
-    assert.equal(fixture(['application/octet-stream'], {kind: 'other'}).emit('accept'), false);
+    assert.equal(fixture(['application/unknown'], {type: 'unsupported'}).emit('accept'), false);
+    assert.equal(fixture(['application/octet-stream'], {type: 'unsupported'}).emit('accept'), false);
 });
 
 test('failed file creation finishes with zero', async () => {
-    const f = fixture(['image/png'], {kind: 'file-content'});
+    const f = fixture(['image/png'], {type: 'file-content'});
     f.grid._dragManager.onFileContentDrop = () => Promise.reject(new Error('Disk full'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();

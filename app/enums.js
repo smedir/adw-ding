@@ -108,26 +108,21 @@ export const DndTargetInfo = {
     GFILE: 'GFile',
 };
 
-export const DndDropKind = {
+export const DndOfferRoute = {
     INTERNAL: 'internal',
     FILES: 'files',
-    URI_LIST: 'uri-list',
-    BROWSER_URL: 'browser-url',
-    HTML: 'html',
-    TEXT: 'text',
-    IMAGE: 'image',
-    FILE_CONTENT: 'file-content',
-    FILE_TRANSFER: 'file-transfer',
-    OTHER: 'other',
+    URI_LIST_PENDING: 'uri-list-pending',
+    CREATE_CONTENT: 'create-content',
+    UNSUPPORTED: 'unsupported',
 };
 
-DndDropKind.CREATES_DESKTOP_CONTENT = new Set([
-    DndDropKind.BROWSER_URL,
-    DndDropKind.HTML,
-    DndDropKind.TEXT,
-    DndDropKind.IMAGE,
-    DndDropKind.FILE_CONTENT,
-]);
+export const DndPayloadType = {
+    FILE_REFERENCES: 'file-references',
+    WEB_LINKS: 'web-links',
+    TEXT: 'text',
+    FILE_CONTENT: 'file-content',
+    UNSUPPORTED: 'unsupported',
+};
 
 // Ordered by read preference: try lossless PNG before other raster formats.
 DndTargetInfo.IMAGE_FORMATS = [
@@ -148,24 +143,6 @@ DndTargetInfo.TEXT_FORMATS = [
     DndTargetInfo.TEXT_PLAIN_UTF8,
     DndTargetInfo.TEXT_PLAIN_UTF8_SPACED,
     DndTargetInfo.TEXT_PLAIN,
-];
-
-// Acceptance group, with richer formats first. URL_FORMATS and TEXT_FORMATS
-// above control read order; descriptions and HTML can enrich a selected URL.
-DndTargetInfo.BROWSER_FORMATS = [
-    ...DndTargetInfo.URL_FORMATS,
-    DndTargetInfo.MOZ_URL_DESC,
-    DndTargetInfo.HTML,
-    DndTargetInfo.HTML_UTF8,
-    ...DndTargetInfo.TEXT_FORMATS,
-];
-
-DndTargetInfo.MIME_TYPES = [
-    DndTargetInfo.DING_ICON_LIST,
-    DndTargetInfo.GNOME_ICON_LIST,
-    DndTargetInfo.URI_LIST,
-    DndTargetInfo.TEXT_PLAIN,
-    DndTargetInfo.TEXT_PLAIN_UTF8,
 ];
 
 // Since Gnome Shell 48 the enumeration of the cursor is different,
