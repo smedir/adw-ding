@@ -37,9 +37,9 @@
      inkscape:window-height="1011"
      id="namedview13"
      showgrid="false"
-     inkscape:zoom="41.7193"
-     inkscape:cx="6.3399913"
-     inkscape:cy="8.2455842"
+     inkscape:zoom="29.5"
+     inkscape:cx="7.3389831"
+     inkscape:cy="11.762712"
      inkscape:window-x="1920"
      inkscape:window-y="32"
      inkscape:window-maximized="1"
@@ -56,16 +56,13 @@
   <g
      id="g850"
      transform="translate(0.60000002,0.60000002)">
-    <circle
-       style="display:inline;opacity:1;fill:#c7162b;fill-opacity:1;stroke:#ffffff;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;enable-background:new"
-       id="path4980-6-2-7-9-0-0-1"
-       cx="8"
-       cy="-8"
-       transform="rotate(90)"
-       inkscape:export-filename="/home/stuart/yaru/icons/Suru/256x256/legacy/document-new.png"
-       inkscape:export-xdpi="96"
-       inkscape:export-ydpi="96"
-       r="8" />
+    <rect
+       style="fill:#ff0202;fill-opacity:1;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square;stroke-dasharray:none;stroke-opacity:1"
+       id="rect1"
+       width="15.993791"
+       height="15.999787"
+       x="-0.0007569376"
+       y="-0.00075696554" />
     <rect
        style="display:inline;opacity:1;fill:#f4f4f4;fill-opacity:1;stroke:none;stroke-width:0.0238095;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;enable-background:new"
        id="rect9617-7-7-9-1-9-6-8"
