@@ -5,14 +5,6 @@ import {WebUtils, DragManager, DesktopIconsUtil, FileUtils, Enums} from '../depe
 const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
 const dragManager = new DragManager.DragManager({Enums});
 const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({Enums}, {FileUtils});
-const offerRoute = mimes => dragManager.routeForFormats({
-    get_mime_types: () => mimes,
-    contain_gtype: () => false,
-});
-const parseURIList = dragManager.parseURIList.bind(dragManager);
-const readLogicalDropData = dragManager.readLogicalDropData.bind(dragManager);
-const readDropIcon = dragManager.readDropIcon.bind(dragManager);
-const readMime = dragManager.readMime.bind(dragManager);
 const linkBasename = desktopUtils.linkBasename.bind(desktopUtils);
 const createLinkFile = desktopUtils.createLinkFile.bind(desktopUtils);
 const saveLinkIcon = desktopUtils.saveLinkIcon.bind(desktopUtils);
@@ -77,11 +69,16 @@ assert(metadataFailed, 'Unset attribute status must not be reported as success')
 const fakeDrop = representations => ({
     reads: [],
     finishes: [],
+    formatReads: 0,
     get_formats() {
+        this.formatReads++;
         return {
             get_mime_types: () => Object.keys(representations),
             contain_gtype: () => false,
         };
+    },
+    get_actions() {
+        return Gdk.DragAction.COPY;
     },
     async read_async(mimes) {
         this.reads.push(mimes[0]);
@@ -99,7 +96,48 @@ const fakeDrop = representations => ({
     finish(action) {
         this.finishes.push(action);
     },
+    status() {},
 });
+
+const startSession = drop => {
+    const session = dragManager.createDropSession();
+    session.accept(drop);
+    return session;
+};
+
+const offerRoute = mimes => {
+    const drop = fakeDrop(Object.fromEntries(mimes.map(mime => [mime, ''])));
+    const session = startSession(drop);
+    const {route} = session;
+    session.release(drop);
+    return route;
+};
+
+const uriListParserSession = startSession(fakeDrop({}));
+const createDropContentsFromURIList = text =>
+    uriListParserSession._createDropContentsFromURIList(text);
+
+const readExternalDropContents = async drop => {
+    const session = startSession(drop);
+    try {
+        if (session.route === Enums.DndOfferRoute.INSPECT_URI_LIST) {
+            await session._uriListResolution;
+            return session.resolvedContents;
+        }
+        return await session._readExternalDropContents();
+    } finally {
+        session.release(drop);
+    }
+};
+
+const readOptionalWebLinkIcon = async drop => {
+    const session = startSession(drop);
+    try {
+        return await session._readOptionalWebLinkIcon();
+    } finally {
+        session.release(drop);
+    }
+};
 
 const url = 'https://aur.archlinux.org/';
 const title = 'AUR (en) - Home';
@@ -121,16 +159,19 @@ equal(webURL('javascript:alert(1)'), null);
 equal(webURL('file:///tmp/a'), null);
 equal(webURL('https://example.com/ some text'), null);
 equal(webURL('HTTPS://example.com/path?q=a&b=2'), 'HTTPS://example.com/path?q=a&b=2');
-equal(offerRoute(['text/x-moz-url', 'text/uri-list']), 'create-content');
-equal(offerRoute(['x-special/ding-icon-list', 'text/x-moz-url']), 'internal');
-equal(offerRoute(['x-special/gnome-icon-list', 'text/plain']), 'files');
-equal(parseURIList('# comment\r\nfile:///tmp/a%20b\r\nfile:///tmp/c\r\n'),
+equal(offerRoute(['text/x-moz-url', 'text/uri-list']), 'read-text-or-web-link');
+equal(offerRoute(['x-special/ding-icon-list', 'text/x-moz-url']), 'internal-desktop-items');
+equal(offerRoute(['x-special/gnome-icon-list', 'text/plain']), 'file-operation');
+equal(offerRoute(['text/uri-list', 'image/png']), 'inspect-uri-list');
+equal(offerRoute(['image/png']), 'read-file-content');
+equal(offerRoute(['text/plain']), 'read-text-or-web-link');
+equal(createDropContentsFromURIList('# comment\r\nfile:///tmp/a%20b\r\nfile:///tmp/c\r\n'),
     {type: 'file-references', references: 'file:///tmp/a%20b\r\nfile:///tmp/c', format: 'text/uri-list'});
-equal(parseURIList(`${url}\nfile:///tmp/a`).type, 'unsupported');
-equal(parseURIList('javascript:alert(1)').type, 'unsupported');
-equal(parseURIList('data:text/plain,hello').type, 'unsupported');
-equal(parseURIList('this is not a URI'), null);
-equal(parseURIList(`${url}\r\nhttps://example.com/\r\n`).links.length, 2);
+equal(createDropContentsFromURIList(`${url}\nfile:///tmp/a`).type, 'unsupported');
+equal(createDropContentsFromURIList('javascript:alert(1)').type, 'unsupported');
+equal(createDropContentsFromURIList('data:text/plain,hello').type, 'unsupported');
+equal(createDropContentsFromURIList('this is not a URI'), null);
+equal(createDropContentsFromURIList(`${url}\r\nhttps://example.com/\r\n`).links.length, 2);
 equal(parseHTMLLink('<a title="Fallback" href="https://example.com/?a=1&amp;b=2"><b>A &amp; B</b></a>'),
     {url: 'https://example.com/?a=1&b=2', title: 'A & B'});
 equal(parseHTMLLink('<script>"<a href="https://bad.test/">bad</a>"</script>'), null);
@@ -148,20 +189,21 @@ assert(!html.includes('<script>'), 'HTML must escape title');
 assert(html.includes('&quot;&lt;&amp;y=2'), 'HTML must escape URL');
 
 const firefox = fakeDrop({'text/x-moz-url': utf16, 'text/uri-list': '', 'text/plain': ''});
-equal((await readLogicalDropData(firefox)).links, [{url, title}]);
+equal((await readExternalDropContents(firefox)).links, [{url, title}]);
+equal(firefox.formatReads, 1);
 equal(firefox.reads, ['text/x-moz-url']);
 const chrome = fakeDrop({'text/x-moz-url': payload, 'text/html': `<a href="${url}">Other</a>`, 'text/plain': url});
-equal((await readLogicalDropData(chrome)).links, [{url, title}]);
+equal((await readExternalDropContents(chrome)).links, [{url, title}]);
 const fallback = fakeDrop({'text/x-moz-url': new Error('Unavailable'), 'text/uri-list': '', 'text/plain': url});
-equal((await readLogicalDropData(fallback)).links[0].url, url);
+equal((await readExternalDropContents(fallback)).links[0].url, url);
 const rich = fakeDrop({'text/x-moz-url-data': url, 'text/x-moz-url-desc': title, 'text/plain': url});
-equal((await readLogicalDropData(rich)).links, [{url, title}]);
+equal((await readExternalDropContents(rich)).links, [{url, title}]);
 const htmlOnly = fakeDrop({'text/html': `<a href="${url}">${title}</a>`});
-equal((await readLogicalDropData(htmlOnly)).links, [{url, title}]);
+equal((await readExternalDropContents(htmlOnly)).links, [{url, title}]);
 const htmlVariant = 'text/html; charset="UTF-8"';
-equal(offerRoute([htmlVariant]), 'create-content');
+equal(offerRoute([htmlVariant]), 'read-text-or-web-link');
 const variantDrop = fakeDrop({[htmlVariant]: `<a href="${url}">${title}</a>`});
-equal((await readLogicalDropData(variantDrop)).links, [{url, title}]);
+equal((await readExternalDropContents(variantDrop)).links, [{url, title}]);
 equal(variantDrop.reads, [htmlVariant]);
 equal(offerRoute(['text/html;charset=iso-8859-1']), 'unsupported');
 equal(WebUtils.contentName('application/octet-stream;name="a\\"b.txt"'), 'a"b.txt');
@@ -171,34 +213,44 @@ equal(WebUtils.contentName('application/octet-stream'), null);
 equal(WebUtils.contentName('application/octet-stream;name="unterminated'), null);
 const fileMime = 'application/octet-stream;name="../../sample.bin"';
 const binary = new Uint8Array([0, 255, 1, 128]);
-const rawFile = await readLogicalDropData(fakeDrop({[fileMime]: binary, 'text/plain': url}));
+const rawFile = await readExternalDropContents(fakeDrop({[fileMime]: binary, 'text/plain': url}));
 equal(rawFile.type, 'file-content');
 equal(Array.from(rawFile.bytes.get_data()), Array.from(binary));
 const textOnly = fakeDrop({'text/plain; charset=utf-8': 'Selected paragraph\nsecond line'});
-equal((await readLogicalDropData(textOnly)).type, 'text');
+equal((await readExternalDropContents(textOnly)).type, 'text');
 const files = fakeDrop({'text/uri-list': '# Comment\r\nfile:///tmp/a\r\nfile:///tmp/b\r\n', 'text/plain': 'a\nb'});
-equal((await readLogicalDropData(files)).references, 'file:///tmp/a\r\nfile:///tmp/b');
+equal((await readExternalDropContents(files)).references, 'file:///tmp/a\r\nfile:///tmp/b');
 equal(files.reads, ['text/uri-list']);
 const uriOnly = fakeDrop({'text/uri-list': `${url}\r\n`});
-equal((await readLogicalDropData(uriOnly)).type, 'web-links');
+equal((await readExternalDropContents(uriOnly)).type, 'web-links');
 let oversized = false;
 try {
-    await readMime(fakeDrop({'text/plain': '12345'}), 'text/plain', 4);
+    const oversizedDrop = fakeDrop({'text/plain': '12345'});
+    await startSession(oversizedDrop)
+        ._readDropRepresentationBytes('text/plain', 4);
 } catch (_e) {
     oversized = true;
 }
 assert(oversized, 'Oversized representation must fail');
-const sessionCancellable = new Gio.Cancellable();
 let suppliedCancellable = null;
 const failedRead = {
+    get_formats() {
+        return {
+            get_mime_types: () => ['text/plain'],
+            contain_gtype: () => false,
+        };
+    },
     read_async(_mimes, _priority, readCancellable) {
         suppliedCancellable = readCancellable;
         readCancellable.cancel();
         return Promise.reject(new Error('Simulated representation cancellation'));
     },
+    status() {},
 };
+const failedReadSession = startSession(failedRead);
+const sessionCancellable = failedReadSession.cancellable;
 try {
-    await readMime(failedRead, 'text/plain', 1024, sessionCancellable);
+    await failedReadSession._readDropRepresentationBytes('text/plain', 1024);
 } catch (_e) {}
 assert(suppliedCancellable === sessionCancellable,
     'Representation reads must use the session cancellable');
@@ -218,10 +270,11 @@ const cancelledFallback = {
         cancellable.cancel();
         return Promise.reject(new Error('Simulated drop cancellation'));
     },
+    status() {},
 };
 let dropCancellationPropagated = false;
 try {
-    await readLogicalDropData(cancelledFallback, new Gio.Cancellable());
+    await readExternalDropContents(cancelledFallback);
 } catch (_e) {
     dropCancellationPropagated = true;
 }
@@ -236,29 +289,26 @@ const linkWithIcon = fakeDrop({
     'text/x-moz-url': payload,
     'image/png': png.get_data(),
 });
-const extractedLink = await dragManager.extractDropPayload(
-    dragManager.createDropOffer(linkWithIcon),
-    null,
-    new Gio.Cancellable()
-);
+const extractedLink = await startSession(linkWithIcon)
+    ._readCompleteDropContents();
 equal(extractedLink.type, 'web-links');
 assert(extractedLink.icon?.get_size() > 0,
     'A web link must retain its offered image');
-const picture = await readLogicalDropData(fakeDrop({'image/png': png.get_data()}));
+const picture = await readExternalDropContents(fakeDrop({'image/png': png.get_data()}));
 equal(picture.name, 'Image.png');
 assert(picture.bytes.equal(png), 'Standalone image retains original bytes');
 const wide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 1024, 32);
 wide.fill(0x22aa55ff);
 const widePNG = Gdk.Texture.new_for_pixbuf(wide).save_to_png_bytes();
-assert((await readLogicalDropData(fakeDrop({'image/png': widePNG.get_data()}))).bytes.equal(widePNG),
+assert((await readExternalDropContents(fakeDrop({'image/png': widePNG.get_data()}))).bytes.equal(widePNG),
     'Standalone pictures are not constrained by icon dimensions');
-equal(await readDropIcon(fakeDrop({'image/png': widePNG.get_data()})), null);
+equal(await readOptionalWebLinkIcon(fakeDrop({'image/png': widePNG.get_data()})), null);
 const pictureFallback = fakeDrop({[fileMime]: new Error('Unavailable'), 'image/png': png.get_data()});
-equal((await readLogicalDropData(pictureFallback)).name, 'Image.png');
+equal((await readExternalDropContents(pictureFallback)).name, 'Image.png');
 equal(pictureFallback.reads, [fileMime, 'image/png']);
 let invalidPicture = false;
 try {
-    await readLogicalDropData(fakeDrop({'image/png': encode('invalid')}));
+    await readExternalDropContents(fakeDrop({'image/png': encode('invalid')}));
 } catch (_e) {
     invalidPicture = true;
 }
@@ -267,14 +317,15 @@ const tooWide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 20000, 1
 tooWide.fill(0x22aa55ff);
 let oversizedPicture = false;
 try {
-    await readLogicalDropData(fakeDrop({'image/png': Gdk.Texture.new_for_pixbuf(tooWide).save_to_png_bytes().get_data()}));
+    await readExternalDropContents(fakeDrop({'image/png': Gdk.Texture.new_for_pixbuf(tooWide).save_to_png_bytes().get_data()}));
 } catch (_e) {
     oversizedPicture = true;
 }
 assert(oversizedPicture, 'Oversized decoded dimensions must be rejected');
 const withIcon = fakeDrop({'text/x-moz-url': payload, 'image/png': png.get_data()});
-await readLogicalDropData(withIcon);
-const icon = await readDropIcon(withIcon);
+const withIconSession = startSession(withIcon);
+await withIconSession._readExternalDropContents();
+const icon = await withIconSession._readOptionalWebLinkIcon();
 assert(icon?.get_size() > 0, 'Second representation should yield a usable icon');
 equal(withIcon.reads, ['text/x-moz-url', 'image/png']);
 const browserPreview = GdkPixbuf.Pixbuf.new(
@@ -285,15 +336,15 @@ const browserPreview = GdkPixbuf.Pixbuf.new(
     320
 );
 browserPreview.fill(0x22aa55ff);
-const scaledIcon = await readDropIcon(fakeDrop({
+const scaledIcon = await readOptionalWebLinkIcon(fakeDrop({
     'image/png': Gdk.Texture.new_for_pixbuf(browserPreview)
         .save_to_png_bytes().get_data(),
 }));
 const scaledTexture = Gdk.Texture.new_from_bytes(scaledIcon);
 equal(scaledTexture.get_width(), 512);
 equal(scaledTexture.get_height(), 273);
-equal(await readDropIcon(chrome), null);
-equal(await readDropIcon(fakeDrop({'image/png': encode('invalid image')})), null);
+equal(await readOptionalWebLinkIcon(chrome), null);
+equal(await readOptionalWebLinkIcon(fakeDrop({'image/png': encode('invalid image')})), null);
 
 const directory = Gio.File.new_for_path(ARGV[0]);
 const creationManager = new DragManager.DragManager({
@@ -375,21 +426,26 @@ assert(unsupported.query_exists(null), 'Metadata failure must preserve link');
 
 const events = [];
 const completion = fakeDrop({});
-dragManager.extractDropPayload = () => Promise.resolve({type: 'text', text: ''});
 const completionSession = dragManager.createDropSession();
-await completionSession.processAcceptedDrop(completion, async () => {
-    await Promise.resolve();
-    equal(completion.finishes, []);
-    events.push('created');
-    return Gdk.DragAction.COPY;
-}, () => events.push('cleanup'));
+completionSession._readCompleteDropContents = () =>
+    Promise.resolve({type: 'text', text: ''});
+await completionSession.readDropContents(completion);
+await Promise.resolve();
+equal(completion.finishes, []);
+events.push('created');
+completionSession.finishWithPerformedAction(Gdk.DragAction.COPY);
+events.push('cleanup');
 equal(completion.finishes, [Gdk.DragAction.COPY]);
 equal(events, ['created', 'cleanup']);
 const failed = fakeDrop({});
 const failedSession = dragManager.createDropSession();
-await failedSession.processAcceptedDrop(
-    failed,
-    () => Promise.reject(new Error('Expected test failure'))
-);
+failedSession._readCompleteDropContents = () =>
+    Promise.resolve({type: 'text', text: ''});
+try {
+    await failedSession.readDropContents(failed);
+    throw new Error('Expected test failure');
+} catch (e) {
+    failedSession.failDrop(e);
+}
 equal(failed.finishes, [0]);
 print('browser-drop checks passed');

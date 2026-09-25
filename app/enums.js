@@ -109,14 +109,15 @@ export const DndTargetInfo = {
 };
 
 export const DndOfferRoute = {
-    INTERNAL: 'internal',
-    FILES: 'files',
-    URI_LIST_PENDING: 'uri-list-pending',
-    CREATE_CONTENT: 'create-content',
+    INTERNAL_DESKTOP_ITEMS: 'internal-desktop-items',
+    FILE_OPERATION: 'file-operation',
+    INSPECT_URI_LIST: 'inspect-uri-list',
+    READ_FILE_CONTENT: 'read-file-content',
+    READ_TEXT_OR_WEB_LINK: 'read-text-or-web-link',
     UNSUPPORTED: 'unsupported',
 };
 
-export const DndPayloadType = {
+export const DropContentsType = {
     FILE_REFERENCES: 'file-references',
     WEB_LINKS: 'web-links',
     TEXT: 'text',

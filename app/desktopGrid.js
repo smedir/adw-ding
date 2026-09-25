@@ -1377,13 +1377,11 @@ const ControlGrid = class extends DrawGrid {
     constructor(params) {
         super(params);
         this.dragIsOverGrid = false;
-        this._hoverDestination = null;
         this._addDragControllers();
     }
 
     destroy() {
         this.dragIsOverGrid = false;
-        this._hoverDestination = null;
         this._dropSession?.destroy();
         this._dropSession = null;
 
@@ -1581,12 +1579,12 @@ const ControlGrid = class extends DrawGrid {
 
     _setDropDestination(widget) {
         this.gridDropController = new Gtk.DropTargetAsync();
-        this.gridDropController.set_actions(
-            this._dragManager.supportedDropActions
-        );
-
         this._dropSession = this._dragManager.createDropSession(
-            this._refreshResolvedURIList.bind(this)
+            this.gridDropController,
+            () => this.selectionCanBeRepositioned
+        );
+        this.gridDropController.set_actions(
+            this._dropSession.supportedDropActions
         );
 
         // Parameterized MIME names cannot be enumerated ahead of time. The accept
@@ -1613,13 +1611,10 @@ const ControlGrid = class extends DrawGrid {
             (actor, x, y) => {
                 if (!this.gridDropControllerMotion.is_pointer) {
                     const fileItem = this._fileAt(x, y);
-                    const [X, Y] = this.coordinatesLocalToGlobal(x, y);
 
                     if (fileItem && fileItem.dropCapable) {
                         this._dragManager.unHighLightDropTarget();
-
-                        if (this._pointIsOverFileItem(fileItem, [X, Y]))
-                            fileItem.highLightDropTarget();
+                        fileItem.highLightDropTarget();
                     }
 
                     if (fileItem && (fileItem.isDirectory || fileItem.isDrive))
@@ -1634,111 +1629,42 @@ const ControlGrid = class extends DrawGrid {
     }
 
     _acceptDropOffer(drop) {
-        const dropOffer = this._dropSession.getDropOffer(drop);
-        const accepted = this._dragManager.acceptsDropOffer(dropOffer);
+        const accepted = this._dropSession.accept(drop);
         if (!accepted)
             this._dropSession.release(drop);
         return accepted;
     }
 
     _beginDropHover(drop) {
-        const dropOffer = this._dropSession.enter(drop);
-        this._hoverDestination = null;
         this.dragIsOverGrid = true;
-
-        const action = this._dragManager.preferredActionFor(
-            dropOffer,
-            this._hoverDestination
-        );
-        this._dropSession.advertiseAction(action);
-        return action;
+        return this._dropSession.enter(drop);
     }
 
     _updateDropHover(drop, x, y) {
-        const dropOffer = this._dropSession.getDropOffer(drop);
-        this._hoverDestination = this._findDropTarget(
-            dropOffer.route,
-            x,
-            y
-        );
+        const destination = this._findDropDestination(x, y);
 
         this.receiveMotion(x, y, false);
-        const action = this._dragManager.preferredActionFor(
-            dropOffer,
-            this._hoverDestination
-        );
-        this._dropSession.advertiseAction(action);
-        return action;
-    }
-
-    _refreshResolvedURIList(dropOffer) {
-        if (dropOffer.route === this.Enums.DndOfferRoute.UNSUPPORTED) {
-            this.gridDropController.reject_drop(dropOffer.drop);
-            this._dropSession.release(dropOffer.drop);
-            return;
-        }
-
-        if (!this._dropSession.isHovering)
-            return;
-
-        const action = this._dragManager.preferredActionFor(
-            dropOffer,
-            this._hoverDestination
-        );
-        this._dropSession.advertiseAction(action);
+        return this._dropSession.motion(drop, destination);
     }
 
     _endDropHover(drop) {
         this._dropSession.leave(drop);
-        this._hoverDestination = null;
         this.dragIsOverGrid = false;
         this._receiveLeave();
     }
 
-    _findDropTarget(route, x, y) {
+    _findDropDestination(x, y) {
         const fileItem = this._fileAt(x, y);
         const globalCoordinates = this.coordinatesLocalToGlobal(x, y);
-        let destinationItem = this._pointIsOverFileItem(
-            fileItem,
-            globalCoordinates
-        ) ? fileItem : null;
-
-        if (destinationItem && route === this.Enums.DndOfferRoute.INTERNAL &&
-            destinationItem._hasToRouteDragToGrid())
-            destinationItem = null;
-
-        let preferredFileAction = Gdk.DragAction.MOVE;
-        if (destinationItem) {
-            if (!destinationItem.dropCapable)
-                preferredFileAction = Gdk.DragAction.NONE ?? 0;
-            else if (destinationItem._fileExtra ===
-                this.Enums.FileType.EXTERNAL_DRIVE)
-                preferredFileAction = Gdk.DragAction.COPY;
-        } else if (route === this.Enums.DndOfferRoute.INTERNAL &&
-            !this._canMoveSelectionHere()) {
-            preferredFileAction = Gdk.DragAction.NONE ?? 0;
-        }
 
         return {
-            fileItem: destinationItem,
-            preferredFileAction,
+            fileItem,
             localPosition: [x, y],
             globalPosition: globalCoordinates,
         };
     }
 
-    _pointIsOverFileItem(fileItem, [X, Y]) {
-        if (!fileItem)
-            return false;
-        if (!this.Prefs.freePositionIcons)
-            return true;
-
-        const point = new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
-        return point.intersect(fileItem.iconRectangle)[0] ||
-            point.intersect(fileItem.labelRectangle)[0];
-    }
-
-    _canMoveSelectionHere() {
+    get selectionCanBeRepositioned() {
         if (!this.Prefs.keepArranged && !this.Prefs.keepStacked)
             return true;
         if (this.Prefs.sortSpecialFolders)
@@ -1749,49 +1675,64 @@ const ControlGrid = class extends DrawGrid {
     }
 
     _routeDroppedData(drop, x, y) {
-        const dropOffer = this._dropSession.getDropOffer(drop);
-        const destination = this._findDropTarget(dropOffer.route, x, y);
+        const session = this._dropSession;
+        const pointerDestination = this._findDropDestination(x, y);
+        const effectiveDestination = session.resolveEffectiveDestination(
+            drop,
+            pointerDestination
+        );
 
-        if (!this._dragManager.canDropOfferOn(dropOffer, destination)) {
+        if (!session.canDropOn(effectiveDestination)) {
             this._dropSession.release(drop);
             return false;
         }
 
-        const selectedAction = this._dragManager.selectedActionFor(dropOffer);
-        if (dropOffer.route === this.Enums.DndOfferRoute.INTERNAL &&
-            !destination.fileItem &&
+        const selectedAction = session.selectedAction;
+        if (session.route ===
+            this.Enums.DndOfferRoute.INTERNAL_DESKTOP_ITEMS &&
+            !effectiveDestination.fileItem &&
             selectedAction === Gdk.DragAction.MOVE) {
             return this._moveDroppedDesktopIcons(
                 drop,
-                destination,
+                effectiveDestination,
                 selectedAction
             );
         }
 
-        // Gtk.DropTargetAsync requires an immediate boolean response. The
-        // session owns the asynchronous work and calls Gdk.Drop.finish() when
-        // processing the extracted drop contents has actually completed.
-        void this._dropSession.processAcceptedDrop(
-            drop,
-            this._performDrop.bind(
-                this,
-                drop,
-                destination,
-                selectedAction
-            ),
-            this._clearDropUI.bind(this)
-        );
+        // Start the asynchronous read → selected action → native finish chain.
+        // `void` deliberately leaves it running while this GTK handler returns.
+        void this._completeAcceptedDrop(drop);
 
         // True means that we accepted responsibility for finishing the drop;
         // it does not mean that the asynchronous operation has finished yet.
         return true;
     }
 
-    _performDrop(drop, destination, selectedAction, dropContents) {
+    async _completeAcceptedDrop(drop) {
+        const session = this._dropSession;
+        try {
+            const dropContents = await session.readDropContents(drop);
+            const performedAction =
+                await this._performSelectedDropAction(dropContents);
+            session.finishWithPerformedAction(performedAction);
+        } catch (e) {
+            session.failDrop(e);
+        } finally {
+            this._clearDropFeedback();
+        }
+    }
+
+    _performSelectedDropAction(dropContents) {
         if (this._destroying)
             return Gdk.DragAction.NONE ?? 0;
 
-        if (dropContents.type === this.Enums.DndPayloadType.FILE_REFERENCES) {
+        const session = this._dropSession;
+        const drop = session.drop;
+        const destination = session.effectiveDestination;
+        const selectedAction = session.selectedAction;
+
+        if (dropContents.type ===
+            this.Enums.DropContentsType.FILE_REFERENCES) {
             return this._routeFileReferences(
                 drop,
                 dropContents,
@@ -1806,7 +1747,7 @@ const ControlGrid = class extends DrawGrid {
         );
     }
 
-    _clearDropUI() {
+    _clearDropFeedback() {
         if (!this._destroying)
             this._receiveLeave();
     }

@@ -9,7 +9,7 @@ const {test} = require('node:test');
 const readSource = file => fs.readFileSync(path.join(__dirname, '../app', file), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export \{.*\};\n/gm, '').replace(/^export /gm, '');
 const Enums = vm.runInNewContext(
-    `${readSource('enums.js')}\n({DndTargetInfo, DndOfferRoute, DndPayloadType, DND_DATA_TRANSFER_TIMEOUT})`);
+    `${readSource('enums.js')}\n({FileType, DndTargetInfo, DndOfferRoute, DropContentsType, DND_DATA_TRANSFER_TIMEOUT})`);
 const WebUtils = vm.runInNewContext(
     `${readSource('utils/webutils.js')}\n({htmlFormats, contentName})`, {Enums});
 const actions = {COPY: 1, MOVE: 2, LINK: 4, ASK: 8, is_unique: value => value && !(value & value - 1)};
@@ -103,9 +103,15 @@ const Gio = {
         }
     },
 };
+const DropSession = vm.runInNewContext(
+    `${readSource('dropSession.js')}\nDropSession`, {
+        WebUtils, Gdk, Gio,
+        GLib: {}, GdkPixbuf: {},
+        console: {log() {}, error() {}},
+    });
 const DragManager = vm.runInNewContext(
     `${readSource('dragManager.js')}\nDragManager`, {
-        WebUtils, Gdk, Gio,
+        DropSession, Gdk, Gio,
         console: {log() {}, error() {}},
     });
 const dragManager = new DragManager({Enums});
@@ -133,12 +139,12 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     let availableActions = sourceActions;
     grid.Enums = {
         DndOfferRoute: Enums.DndOfferRoute,
-        DndPayloadType: Enums.DndPayloadType,
+        DropContentsType: Enums.DropContentsType,
         DndTargetInfo: {
             ...Enums.DndTargetInfo,
             DING_ICON_LIST: 'x-special/ding-icon-list', GNOME_ICON_LIST: 'x-special/gnome-icon-list', URI_LIST: 'text/uri-list',
         },
-        FileType: {EXTERNAL_DRIVE: 'drive'},
+        FileType: Enums.FileType,
     };
     grid.Prefs = {};
     grid._fileAt = () => null;
@@ -146,8 +152,6 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
     grid._dragManager = Object.assign(Object.create(dragManager), {
-        readLogicalDropData: drop => Promise.resolve(drop.logical),
-        extractDropPayload: () => Promise.resolve(logical),
         onFileContentDrop: () => Promise.resolve(results.push('content-created')),
         onBrowserDrop: () => Promise.resolve(results.push('url-created')),
         onTextDrop: () => Promise.resolve(results.push('text-created')),
@@ -163,6 +167,10 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         return Promise.resolve(action);
     };
     grid._setDropDestination({add_controller() {}});
+    grid._dropSession._readURIListDropContents = () =>
+        Promise.resolve(logical);
+    grid._dropSession._readCompleteDropContents = () =>
+        Promise.resolve(logical);
     const drop = {
         logical,
         get_formats: () => new Formats(mimes),
@@ -213,7 +221,7 @@ test('URL read, optional image read, and file creation settle sequentially befor
     const imageRead = new Promise(resolve => {
         resolveImage = resolve;
     });
-    f.grid._dragManager.extractDropPayload = async () => {
+    f.grid._dropSession._readCompleteDropContents = async () => {
         events.push('url-read');
         const payload = await urlRead;
         events.push('image-read');
@@ -254,7 +262,7 @@ test('an optional image rejection still creates the URL file before finishing CO
     const imageRead = new Promise((_resolve, reject) => {
         rejectImage = reject;
     });
-    f.grid._dragManager.extractDropPayload = async () => {
+    f.grid._dropSession._readCompleteDropContents = async () => {
         let icon = null;
         try {
             icon = await imageRead;
@@ -300,7 +308,7 @@ test('URI resolution rejects an invalid offer through the drop target', async ()
     await settle();
 
     assert.equal(f.grid.gridDropController.rejectedDrop, f.drop);
-    assert.equal(f.grid._dropSession._currentDropOffer, null);
+    assert.equal(f.grid._dropSession.drop, null);
 });
 
 test('file COPY/MOVE and directory destinations retain the existing completion route', async () => {
@@ -319,12 +327,67 @@ test('file COPY/MOVE and directory destinations retain the existing completion r
     }
 });
 
+test('the session applies file-destination action policy', () => {
+    const blocked = fixture(['x-special/gnome-icon-list'], {
+        type: 'file-references', references: '', format: 'x-special/gnome-icon-list',
+    });
+    blocked.grid._fileAt = () => ({dropCapable: false});
+    assert.equal(blocked.emit('drag-motion', 10, 20), 0);
+
+    const externalDrive = fixture(['x-special/gnome-icon-list'], {
+        type: 'file-references', references: '', format: 'x-special/gnome-icon-list',
+    });
+    externalDrive.grid._fileAt = () => ({
+        dropCapable: true,
+        _fileExtra: Enums.FileType.EXTERNAL_DRIVE,
+    });
+    assert.equal(externalDrive.emit('drag-motion', 10, 20), actions.COPY);
+});
+
 test('internal repositioning does not read browser representations', () => {
     const f = fixture(['x-special/ding-icon-list'], {
         type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
     }, actions.MOVE);
     assert.equal(f.emit('drop', 10, 20), true);
     assert.deepEqual(f.results, ['reposition', {finish: actions.MOVE}, 'cleanup']);
+});
+
+test('the session routes internal item targets back to the desktop', () => {
+    const f = fixture(['x-special/ding-icon-list'], {
+        type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
+    }, actions.MOVE);
+    const fileItem = {
+        dropCapable: true,
+        _hasToRouteDragToGrid: () => true,
+    };
+    f.grid._fileAt = () => fileItem;
+
+    const pointerDestination = f.grid._findDropDestination(10, 20);
+    assert.equal(pointerDestination.fileItem, fileItem);
+    assert.equal('preferredFileAction' in pointerDestination, false);
+    assert.equal('selectionCanBeRepositioned' in pointerDestination, false);
+    assert.equal(f.emit('drop', 10, 20), true);
+    assert.deepEqual(f.results,
+        ['reposition', {finish: actions.MOVE}, 'cleanup']);
+});
+
+test('selection repositioning capability is read once for each drop', () => {
+    const f = fixture(['x-special/ding-icon-list'], {
+        type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
+    }, actions.MOVE);
+    let capabilityReads = 0;
+    Object.defineProperty(f.grid, 'selectionCanBeRepositioned', {
+        get() {
+            capabilityReads++;
+            return true;
+        },
+    });
+
+    f.emit('drag-enter');
+    f.emit('drag-motion', 10, 20);
+    f.emit('drag-motion', 20, 30);
+
+    assert.equal(capabilityReads, 1);
 });
 
 test('typed file lists remain file drops even when plain text is also offered', async () => {
@@ -379,7 +442,7 @@ test('leaving a browser drag clears its session without changing controller acti
     const cancellable = f.grid._dropSession._cancellable;
     f.emit('drag-leave');
     assert.equal(f.grid.dragIsOverGrid, false);
-    assert.equal(f.grid._dropSession._currentDropOffer, null);
+    assert.equal(f.grid._dropSession.drop, null);
     assert.equal(cancellable.is_cancelled(), true);
     await settle();
     assert.equal(f.grid.gridDropController.actions,
@@ -399,18 +462,18 @@ test('localDrag combines the hover state of all desktop grids', () => {
     assert.equal(dragManager.localDrag, true);
 });
 
-test('destroying a drop session releases its offer and callback', async () => {
+test('destroying a drop session releases its drop and controller', async () => {
     const f = fixture(['text/uri-list'], {type: 'web-links', links: []});
     f.emit('accept');
     const session = f.grid._dropSession;
     const cancellable = session._cancellable;
     session.destroy();
 
-    assert.equal(session._currentDropOffer, null);
-    assert.equal(session._onURIListResolved, null);
-    assert.equal(session._manager, null);
+    assert.equal(session.drop, null);
+    assert.equal(session._dropTarget, null);
     assert.equal(cancellable.is_cancelled(), true);
     await settle();
+    assert.equal(f.grid.gridDropController.rejectedDrop, undefined);
     assert.deepEqual(f.results, []);
 });
 
@@ -424,7 +487,7 @@ test('cancelling drop I/O rejects and releases the current drop', () => {
 
     cancellable.cancel();
 
-    assert.equal(session._currentDropOffer, null);
+    assert.equal(session.drop, null);
     assert.equal(session._cancellable, null);
     assert.deepEqual(f.results, [{allowed: 0, preferred: 0}]);
 });
@@ -433,10 +496,8 @@ test('cancelled drop data is never routed to content creation', async () => {
     const f = fixture(['text/x-moz-url'], {
         type: 'web-links', links: [], icon: null,
     });
-    f.grid._dragManager.extractDropPayload = (
-        _dropOffer, _resolvedPayload, cancellable
-    ) => {
-        cancellable.cancel();
+    f.grid._dropSession._readCompleteDropContents = () => {
+        f.grid._dropSession.cancellable.cancel();
         return Promise.resolve(f.drop.logical);
     };
 
@@ -454,15 +515,16 @@ test('leaving during accepted processing defers release until completion', () =>
     const f = fixture(['text/x-moz-url'], {type: 'web-links', links: []});
     f.emit('accept');
     const session = f.grid._dropSession;
-    const dropOffer = session._beginProcessing(f.drop);
+    const activeSession = session._beginProcessing(f.drop);
     const cancellable = session._cancellable;
 
     session.leave(f.drop);
-    assert.equal(session._currentDropOffer, dropOffer);
+    assert.equal(session, activeSession);
+    assert.equal(session.drop, f.drop);
     assert.equal(cancellable.is_cancelled(), false);
 
     session.release(f.drop);
-    assert.equal(session._currentDropOffer, null);
+    assert.equal(session.drop, null);
     assert.equal(cancellable.is_cancelled(), true);
 });
 
