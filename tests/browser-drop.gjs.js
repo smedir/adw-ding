@@ -188,10 +188,62 @@ try {
     oversized = true;
 }
 assert(oversized, 'Oversized representation must fail');
+const sessionCancellable = new Gio.Cancellable();
+let suppliedCancellable = null;
+const failedRead = {
+    read_async(_mimes, _priority, readCancellable) {
+        suppliedCancellable = readCancellable;
+        readCancellable.cancel();
+        return Promise.reject(new Error('Simulated representation cancellation'));
+    },
+};
+try {
+    await readMime(failedRead, 'text/plain', 1024, sessionCancellable);
+} catch (_e) {}
+assert(suppliedCancellable === sessionCancellable,
+    'Representation reads must use the session cancellable');
+assert(sessionCancellable.is_cancelled(),
+    'Cancelling a representation must cancel the entire drop session');
+
+const cancelledFallback = {
+    reads: [],
+    get_formats() {
+        return {
+            get_mime_types: () => ['text/x-moz-url', 'text/plain'],
+            contain_gtype: () => false,
+        };
+    },
+    read_async(mimes, _priority, cancellable) {
+        this.reads.push(mimes[0]);
+        cancellable.cancel();
+        return Promise.reject(new Error('Simulated drop cancellation'));
+    },
+};
+let dropCancellationPropagated = false;
+try {
+    await readLogicalDropData(cancelledFallback, new Gio.Cancellable());
+} catch (_e) {
+    dropCancellationPropagated = true;
+}
+assert(dropCancellationPropagated,
+    'Drop cancellation must propagate instead of becoming empty data');
+equal(cancelledFallback.reads, ['text/x-moz-url']);
 
 const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 16, 16);
 pixbuf.fill(0x22aa55ff);
 const png = Gdk.Texture.new_for_pixbuf(pixbuf).save_to_png_bytes();
+const linkWithIcon = fakeDrop({
+    'text/x-moz-url': payload,
+    'image/png': png.get_data(),
+});
+const extractedLink = await dragManager.extractDropPayload(
+    dragManager.createDropOffer(linkWithIcon),
+    null,
+    new Gio.Cancellable()
+);
+equal(extractedLink.type, 'web-links');
+assert(extractedLink.icon?.get_size() > 0,
+    'A web link must retain its offered image');
 const picture = await readLogicalDropData(fakeDrop({'image/png': png.get_data()}));
 equal(picture.name, 'Image.png');
 assert(picture.bytes.equal(png), 'Standalone image retains original bytes');
@@ -225,6 +277,21 @@ await readLogicalDropData(withIcon);
 const icon = await readDropIcon(withIcon);
 assert(icon?.get_size() > 0, 'Second representation should yield a usable icon');
 equal(withIcon.reads, ['text/x-moz-url', 'image/png']);
+const browserPreview = GdkPixbuf.Pixbuf.new(
+    GdkPixbuf.Colorspace.RGB,
+    true,
+    8,
+    600,
+    320
+);
+browserPreview.fill(0x22aa55ff);
+const scaledIcon = await readDropIcon(fakeDrop({
+    'image/png': Gdk.Texture.new_for_pixbuf(browserPreview)
+        .save_to_png_bytes().get_data(),
+}));
+const scaledTexture = Gdk.Texture.new_from_bytes(scaledIcon);
+equal(scaledTexture.get_width(), 512);
+equal(scaledTexture.get_height(), 273);
 equal(await readDropIcon(chrome), null);
 equal(await readDropIcon(fakeDrop({'image/png': encode('invalid image')})), null);
 
@@ -290,6 +357,12 @@ equal(created.map(file => file.get_basename()).sort(), [`${title} 1.html`, `${ti
 const [, contents] = created[0].load_contents(null);
 equal(new TextDecoder().decode(contents), linkHTML(url, title));
 assert(Gio.File.new_for_uri(iconURI).query_exists(null), 'Icon remains after creation');
+const linkInfo = created[0].query_info(
+    'metadata::custom-icon',
+    Gio.FileQueryInfoFlags.NONE,
+    null
+);
+equal(linkInfo.get_attribute_string('metadata::custom-icon'), iconURI);
 const unsupported = directory.get_child('unsupported.html');
 const originalChild = directory.get_child.bind(directory);
 directory.get_child = name => {

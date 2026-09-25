@@ -62,10 +62,14 @@ raster MIME reads. A generic GdkTexture/GdkPixbuf read would delegate selection 
 decoding to GDK before the application can bound encoded bytes. The explicit
 path instead limits images to 4 MiB and uses PixbufLoader's size-prepared signal
 to avoid a full-size allocation for unsuitable dimensions. Images must be
-8-512 pixels per side with aspect ratio between 1:2 and 2:1. Standard image MIME
-types are preferred over Firefox's private native-image representation.
+at least 8 pixels per side with aspect ratio between 1:2 and 2:1. Reasonably
+bounded larger sources are scaled during decoding to fit within 512×512.
+Standard image MIME types are preferred over Firefox's private native-image
+representation.
 GdkTexture serializes the accepted image to PNG. Text reads are limited to 1 MiB;
-each representation transfer has a three-second cancellable timeout.
+each representation transfer has a three-second timeout. A stalled transfer
+cancels the session-owned cancellable, terminates the entire drop, and prevents
+fallback representations or content creation from continuing.
 
 The supplied image is not proven to be a favicon. Images are stored as
 SHA-256-named PNGs in `$XDG_DATA_HOME/adw-ding/link-icons` (normally

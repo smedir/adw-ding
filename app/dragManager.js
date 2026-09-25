@@ -113,14 +113,22 @@ const DropSession = class {
      * @returns {Promise<void>} completion
      */
     async processAcceptedDrop(drop, handlePayload, cleanup = () => {}) {
-        this._beginProcessing(drop);
+        const dropOffer = this._beginProcessing(drop);
+        const cancellable = this._cancellable;
         const noAction = Gdk.DragAction.NONE ?? 0;
         let action = noAction;
+
         try {
             const payload = await this._readPayload(drop);
+
+            if (cancellable.is_cancelled() ||
+                this._currentDropOffer !== dropOffer)
+                return;
+
             action = await handlePayload(payload) ?? noAction;
         } catch (e) {
-            console.error(e);
+            if (!cancellable.is_cancelled())
+                console.error(e);
         } finally {
             try {
                 this.completeDrop(drop, action);
@@ -1381,33 +1389,54 @@ const DragManager = class {
     async readMime(drop, mime, limit = 1024 * 1024, cancellable = null) {
         cancellable ??= new Gio.Cancellable();
         let timedOut = false;
-        const timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
-            timedOut = true;
-            cancellable.cancel();
-            return GLib.SOURCE_REMOVE;
-        });
+
+        const timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            this._Enums.DND_DATA_TRANSFER_TIMEOUT, () => {
+                timedOut = true;
+                cancellable.cancel();
+                return GLib.SOURCE_REMOVE;
+            });
+
         let stream;
+
         try {
-            const result = await drop.read_async([mime], GLib.PRIORITY_DEFAULT, cancellable);
+            const result = await drop.read_async(
+                [mime],
+                GLib.PRIORITY_DEFAULT,
+                cancellable
+            );
             [stream] = result;
             const chunks = [];
             let length = 0;
+
             while (true) {
-                const bytes = await stream.read_bytes_async(65536, GLib.PRIORITY_DEFAULT, cancellable);
+                const bytes = await stream.read_bytes_async(
+                    65536,
+                    GLib.PRIORITY_DEFAULT,
+                    cancellable
+                );
+
                 const chunk = bytes.get_data();
+
                 if (!chunk.length)
                     break;
+
                 length += chunk.length;
+
                 if (length > limit)
                     throw new Error(`Drop representation exceeds ${limit} bytes`);
+
                 chunks.push(chunk);
             }
+
             const bytes = new Uint8Array(length);
             let offset = 0;
+
             for (const chunk of chunks) {
                 bytes.set(chunk, offset);
                 offset += chunk.length;
             }
+
             return bytes;
         } finally {
             if (!timedOut)
@@ -1415,6 +1444,18 @@ const DragManager = class {
             if (stream)
                 await stream.close_async(GLib.PRIORITY_DEFAULT, null);
         }
+    }
+
+    /**
+     * A failed representation may fall back to another advertised format, but
+     * cancellation belongs to the whole drop and must stop all further work.
+     *
+     * @param {Error} error representation read or decode failure
+     * @param {?Gio.Cancellable} cancellable session-owned cancellation
+     */
+    _rethrowIfDropWasCancelled(error, cancellable) {
+        if (cancellable?.is_cancelled())
+            throw error;
     }
 
     /**
@@ -1431,22 +1472,30 @@ const DragManager = class {
         const route = this.routeForFormats(formats);
         const routes = this._Enums.DndOfferRoute;
         const types = this._Enums.DndPayloadType;
+
         const hasExplicitURL = this._Enums.DndTargetInfo.URL_FORMATS.some(
             mime => mimes.includes(mime)
         );
+
         const hasFileContent = mimes.some(mime => WebUtils.contentName(mime)) ||
             this._Enums.DndTargetInfo.IMAGE_FORMATS.some(mime =>
                 mimes.includes(mime));
+
         if (!hasExplicitURL && hasFileContent &&
             route !== routes.URI_LIST_PENDING)
             return this.readDropFile(drop, cancellable);
+
         const cache = new Map();
+
         const read = async mime => {
             if (!mimes.includes(mime))
                 return '';
+
             if (cache.has(mime))
                 return cache.get(mime);
+
             let text = '';
+
             try {
                 const decoded = WebUtils.decodeText(
                     await this.readMime(
@@ -1457,51 +1506,66 @@ const DragManager = class {
                     )
                 );
                 text = decoded.text;
-            } catch (_e) {}
+            } catch (e) {
+                this._rethrowIfDropWasCancelled(e, cancellable);
+            }
+
             cache.set(mime, text);
             return text;
         };
+
         const uriList = async () => {
             try {
                 return this.parseURIList(await read('text/uri-list'));
-            } catch (_e) {
+            } catch (e) {
+                this._rethrowIfDropWasCancelled(e, cancellable);
                 return null;
             }
         };
+
         let link = null;
         let sourceFormat = null;
         let html = null;
         let links = null;
+
         // URI-only offers must be routed before choosing MOVE or COPY.
         if (route === routes.URI_LIST_PENDING) {
             const data = await uriList();
+
             if (data?.type === types.FILE_REFERENCES ||
                 data?.type === types.UNSUPPORTED)
                 return data;
+
             if (data) {
                 links = data.links;
                 link = links[0];
                 sourceFormat = 'text/uri-list';
             }
         }
+
         for (const mime of this._Enums.DndTargetInfo.URL_FORMATS) {
             if (link?.title || links?.length > 1)
                 break;
+
             const text = await read(mime);
             let candidate = WebUtils.parseURLTitle(text);
+
             if (mime === 'text/x-moz-url-data')
                 candidate = WebUtils.webURL(text) ? {url: WebUtils.webURL(text), title: ''} : null;
+
             if (candidate && (!link || candidate.url === link.url)) {
                 link = candidate;
                 sourceFormat = mime;
             }
         }
+
         if (link && !link.title && (!links || links.length === 1)) {
             const description = await read('text/x-moz-url-desc');
             const describedURL = WebUtils.webURL(await read('text/x-moz-url-data'));
             if (describedURL === link.url)
                 link.title = description.trim();
         }
+
         if ((!link || !link.title) && (!links || links.length === 1)) {
             for (const mime of WebUtils.htmlFormats(mimes)) {
                 html = await read(mime);
@@ -1513,6 +1577,7 @@ const DragManager = class {
                 }
             }
         }
+
         if (!link) {
             const data = await uriList();
             if (data?.type === types.FILE_REFERENCES ||
@@ -1524,6 +1589,7 @@ const DragManager = class {
                 sourceFormat = 'text/uri-list';
             }
         }
+
         let text = '';
         if (!link) {
             for (const mime of this._Enums.DndTargetInfo.TEXT_FORMATS) {
@@ -1538,6 +1604,7 @@ const DragManager = class {
                 break;
             }
         }
+
         if (link) {
             return {
                 type: types.WEB_LINKS,
@@ -1547,8 +1614,10 @@ const DragManager = class {
                 icon: null,
             };
         }
+
         if (!text && mimes.some(mime => this._Enums.DndTargetInfo.IMAGE_FORMATS.includes(mime)))
             return this.readDropFile(drop, cancellable);
+
         return text ? {type: types.TEXT, text} : {
             type: types.UNSUPPORTED,
             reason: 'No unambiguous web link or usable plain text',
@@ -1619,15 +1688,19 @@ const DragManager = class {
 
         const payload = resolvedPayload ??
             await this.readLogicalDropData(drop, cancellable);
+
         if (payload.type !== types.WEB_LINKS)
             return payload;
 
         let icon = null;
+
         try {
             icon = await this.readDropIcon(drop, cancellable);
-        } catch (_e) {
+        } catch (e) {
+            this._rethrowIfDropWasCancelled(e, cancellable);
             // An optional icon must never prevent creation of the link.
         }
+
         return {...payload, icon};
     }
 
@@ -1710,7 +1783,9 @@ const DragManager = class {
                     name: `Image.${extension}`,
                     bytes: new GLib.Bytes(bytes),
                 };
-            } catch (_e) {}
+            } catch (e) {
+                this._rethrowIfDropWasCancelled(e, cancellable);
+            }
         }
         throw new Error('No usable file-content or image representation');
     }
@@ -1737,9 +1812,22 @@ const DragManager = class {
                 const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(mime === 'image/jpg' ? 'image/jpeg' : mime);
                 let suitable = false;
                 loader.connect('size-prepared', (_loader, w, h) => {
-                    suitable = w >= 8 && h >= 8 && w <= 512 && h <= 512 && w / h >= 0.5 && w / h <= 2;
-                    if (!suitable)
+                    suitable = w >= 8 && h >= 8 &&
+                        w <= 16384 && h <= 16384 &&
+                        w * h <= 16 * 1024 * 1024 &&
+                        w / h >= 0.5 && w / h <= 2;
+                    if (!suitable) {
                         loader.set_size(1, 1);
+                        return;
+                    }
+
+                    const scale = Math.min(1, 512 / w, 512 / h);
+                    if (scale < 1) {
+                        loader.set_size(
+                            Math.max(1, Math.round(w * scale)),
+                            Math.max(1, Math.round(h * scale))
+                        );
+                    }
                 });
                 try {
                     loader.write(bytes);
@@ -1747,9 +1835,11 @@ const DragManager = class {
                     loader.close();
                 }
                 if (!suitable)
-                    return null;
+                    continue;
                 return Gdk.Texture.new_for_pixbuf(loader.get_pixbuf()).save_to_png_bytes();
-            } catch (_e) {}
+            } catch (e) {
+                this._rethrowIfDropWasCancelled(e, cancellable);
+            }
         }
         return null;
     }

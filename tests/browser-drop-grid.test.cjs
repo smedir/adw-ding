@@ -9,7 +9,7 @@ const {test} = require('node:test');
 const readSource = file => fs.readFileSync(path.join(__dirname, '../app', file), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export \{.*\};\n/gm, '').replace(/^export /gm, '');
 const Enums = vm.runInNewContext(
-    `${readSource('enums.js')}\n({DndTargetInfo, DndOfferRoute, DndPayloadType})`);
+    `${readSource('enums.js')}\n({DndTargetInfo, DndOfferRoute, DndPayloadType, DND_DATA_TRANSFER_TIMEOUT})`);
 const WebUtils = vm.runInNewContext(
     `${readSource('utils/webutils.js')}\n({htmlFormats, contentName})`, {Enums});
 const actions = {COPY: 1, MOVE: 2, LINK: 4, ASK: 8, is_unique: value => value && !(value & value - 1)};
@@ -427,6 +427,27 @@ test('cancelling drop I/O rejects and releases the current drop', () => {
     assert.equal(session._currentDropOffer, null);
     assert.equal(session._cancellable, null);
     assert.deepEqual(f.results, [{allowed: 0, preferred: 0}]);
+});
+
+test('cancelled drop data is never routed to content creation', async () => {
+    const f = fixture(['text/x-moz-url'], {
+        type: 'web-links', links: [], icon: null,
+    });
+    f.grid._dragManager.extractDropPayload = (
+        _dropOffer, _resolvedPayload, cancellable
+    ) => {
+        cancellable.cancel();
+        return Promise.resolve(f.drop.logical);
+    };
+
+    assert.equal(f.emit('drop', 10, 20), true);
+    await settle();
+
+    assert.deepEqual(f.results, [
+        {allowed: 0, preferred: 0},
+        {finish: 0},
+        'cleanup',
+    ]);
 });
 
 test('leaving during accepted processing defers release until completion', () => {
