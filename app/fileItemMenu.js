@@ -1477,7 +1477,7 @@ const FileItemActions = class {
 
 
     get _desktopDir() {
-        return this._desktopManager._desktopDir;
+        return this._desktopManager.desktopDir;
     }
 
     get activeFileItem() {

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 import {Gio, GLib, Gdk, GdkPixbuf} from '../dependencies/gi.js';
-import {WebUtils, DragManager, DesktopIconsUtil, FileUtils, Enums} from '../dependencies/localFiles.js';
+import {WebUtils, DesktopIconsUtil, FileUtils, Enums} from '../dependencies/localFiles.js';
+import {DropSession} from '../app/dropSession.js';
 
 const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
-const dragManager = new DragManager.DragManager({Enums});
 const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({Enums}, {FileUtils});
 const linkBasename = desktopUtils.linkBasename.bind(desktopUtils);
 const createLinkFile = desktopUtils.createLinkFile.bind(desktopUtils);
@@ -23,6 +23,7 @@ Gio._promisify(Gio.File.prototype, 'create_async');
 Gio._promisify(Gio.File.prototype, 'delete_async');
 Gio._promisify(Gio.File.prototype, 'load_bytes_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
+Gio._promisify(Gio.BufferedInputStream.prototype, 'fill_async');
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async');
 Gio._promisify(Gio.InputStream.prototype, 'close_async');
 Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async');
@@ -100,7 +101,7 @@ const fakeDrop = representations => ({
 });
 
 const startSession = drop => {
-    const session = dragManager.createDropSession();
+    const session = new DropSession();
     session.accept(drop);
     return session;
 };
@@ -115,16 +116,17 @@ const offerRoute = mimes => {
 
 const uriListParserSession = startSession(fakeDrop({}));
 const createDropContentsFromURIList = text =>
-    uriListParserSession._createDropContentsFromURIList(text);
+    uriListParserSession._createContentsReader()._decodeURIList(text);
 
 const readExternalDropContents = async drop => {
-    const session = startSession(drop);
+    const session = new DropSession();
+    // This helper tests the reader directly, without the session's concurrent
+    // hover-time URI-list inspection reading the same representation first.
+    session._resolveURIList = () => {};
+    session.accept(drop);
     try {
-        if (session.route === Enums.DndOfferRoute.INSPECT_URI_LIST) {
-            await session._uriListResolution;
-            return session.resolvedContents;
-        }
-        return await session._readExternalDropContents();
+        return await session._createContentsReader()
+            ._readExternalDropContents();
     } finally {
         session.release(drop);
     }
@@ -133,7 +135,7 @@ const readExternalDropContents = async drop => {
 const readOptionalWebLinkIcon = async drop => {
     const session = startSession(drop);
     try {
-        return await session._readOptionalWebLinkIcon();
+        return await session._createContentsReader().readOptionalWebLinkIcon();
     } finally {
         session.release(drop);
     }
@@ -184,6 +186,12 @@ equal(linkBasename('CON', url), '_CON');
 equal(linkBasename('...', url), 'aur.archlinux.org');
 equal(linkBasename('Cafe\u0301', url), 'Caf\u00e9');
 assert(encode(linkBasename('\u4e16'.repeat(500), url)).length <= 200, 'UTF-8 name limit');
+const assetURL = 'https://cdn.adguardcdn.com/website/adguard.com/agnar/agnar_stands.svg?cache=1#preview';
+equal(WebUtils.filenameFromURL(assetURL), 'agnar_stands.svg');
+equal(linkBasename(assetURL, assetURL), 'agnar_stands.svg');
+equal(linkBasename('', 'https://example.com/My%20icon.svg'), 'My icon.svg');
+equal(linkBasename('', 'https://example.com/folder/'), 'example.com');
+equal(linkBasename('A descriptive title', assetURL), 'A descriptive title');
 const html = linkHTML('https://example.com/?x="<&y=2', '<script>alert(1)</script>');
 assert(!html.includes('<script>'), 'HTML must escape title');
 assert(html.includes('&quot;&lt;&amp;y=2'), 'HTML must escape URL');
@@ -227,7 +235,7 @@ let oversized = false;
 try {
     const oversizedDrop = fakeDrop({'text/plain': '12345'});
     await startSession(oversizedDrop)
-        ._readDropRepresentationBytes('text/plain', 4);
+        ._createContentsReader()._readBytes('text/plain', 4);
 } catch (_e) {
     oversized = true;
 }
@@ -248,9 +256,10 @@ const failedRead = {
     status() {},
 };
 const failedReadSession = startSession(failedRead);
-const sessionCancellable = failedReadSession.cancellable;
+const sessionCancellable = failedReadSession._cancellable;
 try {
-    await failedReadSession._readDropRepresentationBytes('text/plain', 1024);
+    await failedReadSession._createContentsReader()
+        ._readBytes('text/plain', 1024);
 } catch (_e) {}
 assert(suppliedCancellable === sessionCancellable,
     'Representation reads must use the session cancellable');
@@ -290,7 +299,7 @@ const linkWithIcon = fakeDrop({
     'image/png': png.get_data(),
 });
 const extractedLink = await startSession(linkWithIcon)
-    ._readCompleteDropContents();
+    ._createContentsReader().readDropContents();
 equal(extractedLink.type, 'web-links');
 assert(extractedLink.icon?.get_size() > 0,
     'A web link must retain its offered image');
@@ -324,8 +333,9 @@ try {
 assert(oversizedPicture, 'Oversized decoded dimensions must be rejected');
 const withIcon = fakeDrop({'text/x-moz-url': payload, 'image/png': png.get_data()});
 const withIconSession = startSession(withIcon);
-await withIconSession._readExternalDropContents();
-const icon = await withIconSession._readOptionalWebLinkIcon();
+await withIconSession._createContentsReader()._readExternalDropContents();
+const icon = await withIconSession._createContentsReader()
+    .readOptionalWebLinkIcon();
 assert(icon?.get_size() > 0, 'Second representation should yield a usable icon');
 equal(withIcon.reads, ['text/x-moz-url', 'image/png']);
 const browserPreview = GdkPixbuf.Pixbuf.new(
@@ -347,15 +357,37 @@ equal(await readOptionalWebLinkIcon(chrome), null);
 equal(await readOptionalWebLinkIcon(fakeDrop({'image/png': encode('invalid image')})), null);
 
 const directory = Gio.File.new_for_path(ARGV[0]);
-const creationManager = new DragManager.DragManager({
-    Enums, DesktopIconsUtil: desktopUtils, _desktopDir: directory,
-});
-await creationManager.onBrowserDrop({links: [{url, title: 'Manager link'}], icon: null}, null);
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.WEB_LINKS,
+    links: [{url, title: 'Manager link'}],
+    icon: null,
+}, null);
 const [, managerLink] = directory.get_child('Manager link.html').load_contents(null);
 equal(new TextDecoder().decode(managerLink), linkHTML(url, 'Manager link'));
-await creationManager.onFileContentDrop({name: 'Manager file.bin', bytes: rawFile.bytes}, null);
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.FILE_CONTENT,
+    name: 'Manager file.bin',
+    bytes: rawFile.bytes,
+}, null);
 const [managerBytes] = directory.get_child('Manager file.bin').load_bytes(null);
-assert(managerBytes.equal(rawFile.bytes), 'DragManager delegates file creation to desktop utilities');
+assert(managerBytes.equal(rawFile.bytes), 'Drop contents are written by desktop utilities');
+const droppedText = 'First /unsafe words make this readable filename and more';
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.TEXT,
+    text: droppedText,
+}, null);
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.TEXT,
+    text: droppedText,
+}, null);
+const droppedTextFiles = [
+    directory.get_child('First unsafe words make this'),
+    directory.get_child('First unsafe words make this 1'),
+];
+for (const file of droppedTextFiles) {
+    const [, contents] = file.load_contents(null);
+    equal(new TextDecoder().decode(contents), droppedText);
+}
 const rawCreated = await desktopUtils.createContentFile(directory, rawFile, null);
 equal(rawCreated.get_parent().get_path(), directory.get_path());
 assert(!rawCreated.get_basename().startsWith('.'), 'Supplied names must be visible');
@@ -405,6 +437,12 @@ const created = await Promise.all([
     createLinkFile(directory, {url, title}, null, null),
 ]);
 equal(created.map(file => file.get_basename()).sort(), [`${title} 1.html`, `${title}.html`]);
+const descriptiveLinks = await Promise.all([
+    createLinkFile(directory, {url: assetURL, title: assetURL}, null, null),
+    createLinkFile(directory, {url: assetURL, title: assetURL}, null, null),
+]);
+equal(descriptiveLinks.map(file => file.get_basename()).sort(),
+    ['agnar_stands.svg 1.html', 'agnar_stands.svg.html']);
 const [, contents] = created[0].load_contents(null);
 equal(new TextDecoder().decode(contents), linkHTML(url, title));
 assert(Gio.File.new_for_uri(iconURI).query_exists(null), 'Icon remains after creation');
@@ -426,26 +464,37 @@ assert(unsupported.query_exists(null), 'Metadata failure must preserve link');
 
 const events = [];
 const completion = fakeDrop({});
-const completionSession = dragManager.createDropSession();
-completionSession._readCompleteDropContents = () =>
-    Promise.resolve({type: 'text', text: ''});
-await completionSession.readDropContents(completion);
+const completionSession = new DropSession();
+completionSession._createContentsReader = () => ({
+    readDropContents: () => Promise.resolve({type: 'text', text: ''}),
+});
+completionSession.accept(completion);
+const completionContext = completionSession.dropContext;
+await completionSession.readDropContents(completionContext);
 await Promise.resolve();
 equal(completion.finishes, []);
 events.push('created');
-completionSession.finishWithPerformedAction(Gdk.DragAction.COPY);
+completionSession.completeDrop(
+    completionContext.drop,
+    Gdk.DragAction.COPY
+);
 events.push('cleanup');
 equal(completion.finishes, [Gdk.DragAction.COPY]);
 equal(events, ['created', 'cleanup']);
 const failed = fakeDrop({});
-const failedSession = dragManager.createDropSession();
-failedSession._readCompleteDropContents = () =>
-    Promise.resolve({type: 'text', text: ''});
+const failedSession = new DropSession();
+failedSession._createContentsReader = () => ({
+    readDropContents: () => Promise.resolve({type: 'text', text: ''}),
+});
+failedSession.accept(failed);
+const failedContext = failedSession.dropContext;
 try {
-    await failedSession.readDropContents(failed);
+    await failedSession.readDropContents(failedContext);
     throw new Error('Expected test failure');
 } catch (e) {
-    failedSession.failDrop(e);
+    failedSession.reportDropError(failedContext, e);
+} finally {
+    failedSession.completeDrop(failedContext.drop, 0);
 }
 equal(failed.finishes, [0]);
 print('browser-drop checks passed');

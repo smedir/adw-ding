@@ -996,15 +996,18 @@ const DesktopIconsUtil = class {
     }
 
     /**
-     * Choose a link name, then apply shared filename sanitization.
+     * Keep a descriptive title, otherwise name the link from its URL.
      *
      * @param {string} title page title
      * @param {?string} url fallback URL
      * @returns {string} safe basename
      */
     linkBasename(title, url) {
-        const fallback = url ? GLib.Uri.parse(url, GLib.UriFlags.NONE).get_host() || 'Link' : 'File';
-        return this.FileUtils.sanitizeFilename(title, fallback);
+        const fallback = url
+            ? WebUtils.filenameFromURL(url) ?? 'Link'
+            : 'File';
+        const descriptiveTitle = WebUtils.webURL(title) ? '' : title;
+        return this.FileUtils.sanitizeFilename(descriptiveTitle, fallback);
     }
 
     /**
@@ -1059,6 +1062,66 @@ const DesktopIconsUtil = class {
         await this.FileUtils.setDropPosition(file, coordinates)
             .catch(() => {});
         return file;
+    }
+
+    droppedTextFilename(text) {
+        const firstWords = text.trim()
+            .split(/\s+/u)
+            .slice(0, this.Enums.DROPPED_TEXT_FILENAME_WORDS)
+            .join(' ');
+        return this.FileUtils.sanitizeFilename(firstWords, 'Dragged Text');
+    }
+
+    async createDroppedTextFile(directory, text, coordinates) {
+        const filename = this.droppedTextFilename(text);
+        const bytes = new GLib.Bytes(new TextEncoder().encode(text));
+        const file = await this.FileUtils.createUniqueFile(directory, filename, bytes);
+        await this.FileUtils.setDropPosition(file, coordinates)
+            .catch(() => {});
+        return file;
+    }
+
+    /**
+     * Persist normalized contents produced by DropContentsReader.
+     *
+     * @param {Gio.File} directory target desktop directory
+     * @param {DropContents} contents decoded drop contents
+     * @param {?number[]} coordinates global desktop coordinates
+     * @returns {Promise<boolean>} whether supported contents were written
+     */
+    async writeDroppedContentToDesktop(directory, contents, coordinates) {
+        const types = this.Enums.DropContentsType;
+
+        if (contents.type === types.FILE_CONTENT) {
+            await this.createContentFile(directory, contents, coordinates);
+            return true;
+        }
+
+        if (contents.type === types.WEB_LINKS) {
+            const iconURI = await this.saveLinkIcon(contents.icon);
+            for (const link of contents.links) {
+                // Serialize writes so duplicate titles get predictable suffixes.
+                // eslint-disable-next-line no-await-in-loop
+                await this.createLinkFile(
+                    directory,
+                    link,
+                    coordinates,
+                    iconURI
+                );
+            }
+            return true;
+        }
+
+        if (contents.type === types.TEXT) {
+            await this.createDroppedTextFile(
+                directory,
+                contents.text,
+                coordinates
+            );
+            return true;
+        }
+
+        return false;
     }
 
     /**

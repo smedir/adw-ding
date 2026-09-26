@@ -241,7 +241,7 @@ const DesktopManager = class {
             await runDialog;
         }
 
-        const fileType = this._desktopDir.query_file_type(
+        const fileType = this.desktopDir.query_file_type(
             Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
             null);
         if (fileType === Gio.FileType.SYMBOLIC_LINK) {
@@ -250,7 +250,7 @@ const DesktopManager = class {
             const text = _('The Desktop folder {desktop} is a Symbolic Link\n\nPlease set the Desktop Folder to a real Folder');
             const errorDialog = this.showError(
                 header,
-                text.replace('{desktop}', this._desktopDir.get_path())
+                text.replace('{desktop}', this.desktopDir.get_path())
             );
             await errorDialog.run();
             this._desktops.forEach(d => d.setErrorState());
@@ -260,7 +260,7 @@ const DesktopManager = class {
             const text = _('The Desktop folder {desktop} does not exist, or is not a Directory\n\nCheck your xdg-utils installation and set the correct Desktop Folder');
             const errorDialog = this.showError(
                 header,
-                text.replace('{desktop}', this._desktopDir.get_path())
+                text.replace('{desktop}', this.desktopDir.get_path())
             );
             await errorDialog.run();
             this._desktops.forEach(d => d.setErrorState());
@@ -1709,7 +1709,7 @@ const DesktopManager = class {
         let newName = this.desktopMonitor.getDesktopUniqueFileName(baseName);
 
         if (newName) {
-            const dir = this._desktopDir.get_child(newName);
+            const dir = this.desktopDir.get_child(newName);
 
             try {
                 await dir.make_directory_async(GLib.PRIORITY_DEFAULT, null);
@@ -1884,7 +1884,7 @@ const DesktopManager = class {
 
     // Getters and Setters
 
-    get _desktopDir() {
+    get desktopDir() {
         return this.desktopMonitor.desktopDir;
     }
 

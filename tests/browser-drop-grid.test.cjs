@@ -105,13 +105,13 @@ const Gio = {
 };
 const DropSession = vm.runInNewContext(
     `${readSource('dropSession.js')}\nDropSession`, {
-        WebUtils, Gdk, Gio,
+        Enums, WebUtils, Gdk, Gio,
         GLib: {}, GdkPixbuf: {},
         console: {log() {}, error() {}},
     });
 const DragManager = vm.runInNewContext(
     `${readSource('dragManager.js')}\nDragManager`, {
-        DropSession, Gdk, Gio,
+        Gdk, Gio,
         console: {log() {}, error() {}},
     });
 const dragManager = new DragManager({Enums});
@@ -119,6 +119,7 @@ const gridSource = readSource('desktopGrid.js');
 const controlSource = gridSource.slice(gridSource.indexOf('const ControlGrid ='), gridSource.indexOf('const OffsetPicture ='));
 const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
     DrawGrid: class {},
+    DropSession,
     console: {log() {}, error() {}},
     Gio,
     Gdk: {
@@ -151,10 +152,21 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     grid.coordinatesLocalToGlobal = (x, y) => [x, y];
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
+    grid._desktopManager = {desktopDir: {}};
+    grid.DesktopIconsUtil = {
+        writeDroppedContentToDesktop: (_directory, contents) => {
+            const event = {
+                'file-content': 'content-created',
+                'web-links': 'url-created',
+                text: 'text-created',
+            }[contents.type];
+            if (!event)
+                return Promise.resolve(false);
+            results.push(event);
+            return Promise.resolve(true);
+        },
+    };
     grid._dragManager = Object.assign(Object.create(dragManager), {
-        onFileContentDrop: () => Promise.resolve(results.push('content-created')),
-        onBrowserDrop: () => Promise.resolve(results.push('url-created')),
-        onTextDrop: () => Promise.resolve(results.push('text-created')),
         dragItem: {getCoordinates: () => [0, 0, 0]},
         doMoveWithDragAndDrop: () => results.push('reposition'),
     });
@@ -167,10 +179,10 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         return Promise.resolve(action);
     };
     grid._setDropDestination({add_controller() {}});
-    grid._dropSession._readURIListDropContents = () =>
-        Promise.resolve(logical);
-    grid._dropSession._readCompleteDropContents = () =>
-        Promise.resolve(logical);
+    grid._dropSession._createContentsReader = () => ({
+        readURIList: () => Promise.resolve(logical),
+        readDropContents: () => Promise.resolve(logical),
+    });
     const drop = {
         logical,
         get_formats: () => new Formats(mimes),
@@ -185,6 +197,26 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     return {grid, drop, emit, results, setSourceActions};
 }
 
+function replacementDrop(mimes, sourceActions = actions.COPY | actions.MOVE) {
+    return {
+        finishes: [],
+        get_formats: () => new Formats(mimes),
+        get_actions: () => sourceActions,
+        status() {},
+        finish(action) {
+            this.finishes.push(action);
+        },
+    };
+}
+
+function emitForDrop(grid, signal, drop, ...args) {
+    return grid.gridDropController.signals[signal](
+        grid.gridDropController,
+        drop,
+        ...args
+    );
+}
+
 test('browser URL negotiates COPY and finishes once after creation', async () => {
     const f = fixture(['text/x-moz-url', 'text/uri-list'], {
         type: 'web-links', links: [], icon: null,
@@ -196,9 +228,10 @@ test('browser URL negotiates COPY and finishes once after creation', async () =>
     assert.equal(f.emit('drag-motion', 10, 20), actions.COPY);
     assert.equal(f.grid.gridDropController.actionUpdates, 1);
     let release;
-    f.grid._dragManager.onBrowserDrop = () => new Promise(resolve => {
-        release = resolve;
-    });
+    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+        new Promise(resolve => {
+            release = () => resolve(true);
+        });
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
     assert.equal(f.results.some(entry => entry.finish !== undefined), false);
@@ -221,19 +254,22 @@ test('URL read, optional image read, and file creation settle sequentially befor
     const imageRead = new Promise(resolve => {
         resolveImage = resolve;
     });
-    f.grid._dropSession._readCompleteDropContents = async () => {
-        events.push('url-read');
-        const payload = await urlRead;
-        events.push('image-read');
-        const icon = await imageRead;
-        return {...payload, icon};
-    };
+    f.grid._dropSession._createContentsReader = () => ({
+        readDropContents: async () => {
+            events.push('url-read');
+            const payload = await urlRead;
+            events.push('image-read');
+            const icon = await imageRead;
+            return {...payload, icon};
+        },
+    });
     const icon = {png: true};
-    f.grid._dragManager.onBrowserDrop = data => {
+    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+    (_directory, data) => {
         assert.equal(data.icon, icon);
         events.push('creation');
         return new Promise(resolve => {
-            resolveCreation = resolve;
+            resolveCreation = () => resolve(true);
         });
     };
     assert.equal(f.emit('drop', 10, 20), true);
@@ -262,18 +298,21 @@ test('an optional image rejection still creates the URL file before finishing CO
     const imageRead = new Promise((_resolve, reject) => {
         rejectImage = reject;
     });
-    f.grid._dropSession._readCompleteDropContents = async () => {
-        let icon = null;
-        try {
-            icon = await imageRead;
-        } catch (_e) {}
-        return {...f.drop.logical, icon};
-    };
-    f.grid._dragManager.onBrowserDrop = data => {
+    f.grid._dropSession._createContentsReader = () => ({
+        readDropContents: async () => {
+            let icon = null;
+            try {
+                icon = await imageRead;
+            } catch (_e) {}
+            return {...f.drop.logical, icon};
+        },
+    });
+    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+    (_directory, data) => {
         assert.equal(data.icon, null);
         f.results.push('url-created-without-icon');
         return new Promise(resolve => {
-            resolveCreation = resolve;
+            resolveCreation = () => resolve(true);
         });
     };
     assert.equal(f.emit('drop', 10, 20), true);
@@ -390,6 +429,108 @@ test('selection repositioning capability is read once for each drop', () => {
     assert.equal(capabilityReads, 1);
 });
 
+test('drop context snapshots destination coordinates and selected action', () => {
+    const f = fixture(['x-special/gnome-icon-list'], {
+        type: 'file-references', references: '', format: 'x-special/gnome-icon-list',
+    });
+    const fileItem = {dropCapable: true};
+    f.grid._fileAt = () => fileItem;
+    f.emit('drag-motion', 10, 20);
+
+    const context = f.grid._dropSession.dropContext;
+    f.setSourceActions(actions.MOVE);
+    f.emit('drag-motion', 30, 40);
+
+    assert.equal(context.effectiveDestination.fileItem, fileItem);
+    assert.deepEqual(
+        Array.from(context.effectiveDestination.localPosition),
+        [10, 20]
+    );
+    assert.deepEqual(
+        Array.from(context.effectiveDestination.globalPosition),
+        [10, 20]
+    );
+    assert.equal(context.selectedAction, actions.COPY | actions.MOVE);
+    assert.equal(Object.isFrozen(context), true);
+    assert.equal(Object.isFrozen(context.effectiveDestination), true);
+    assert.equal(Object.isFrozen(context.effectiveDestination.localPosition), true);
+    assert.equal(Reflect.set(
+        context.effectiveDestination.localPosition,
+        0,
+        99
+    ), false);
+    assert.deepEqual(
+        Array.from(context.effectiveDestination.localPosition),
+        [10, 20]
+    );
+});
+
+test('a replacement drop cancels an older read without receiving its completion', async () => {
+    const f = fixture(['text/x-moz-url'], {
+        type: 'web-links', links: [], icon: null,
+    });
+    let finishReading;
+    f.grid._dropSession._createContentsReader = () => ({
+        readDropContents: () => new Promise(resolve => {
+            finishReading = resolve;
+        }),
+    });
+
+    assert.equal(f.emit('drop', 10, 20), true);
+    const newerDrop = replacementDrop(['text/x-moz-url']);
+    assert.equal(emitForDrop(
+        f.grid,
+        'accept',
+        newerDrop
+    ), true);
+    emitForDrop(f.grid, 'drag-enter', newerDrop);
+
+    finishReading(f.drop.logical);
+    await settle();
+    await settle();
+
+    assert.deepEqual(f.results, [{finish: 0}]);
+    assert.deepEqual(newerDrop.finishes, []);
+    assert.equal(f.grid._dropSession.drop, newerDrop);
+});
+
+for (const outcome of ['success', 'failure']) {
+    test(`stale action ${outcome} finishes only its original drop`, async () => {
+        const f = fixture(['text/x-moz-url'], {
+            type: 'web-links', links: [], icon: null,
+        });
+        let settleAction;
+        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+            new Promise((resolve, reject) => {
+                settleAction = outcome === 'success'
+                    ? () => resolve(true)
+                    : reject;
+            });
+
+        assert.equal(f.emit('drop', 10, 20), true);
+        await settle();
+
+        const newerDrop = replacementDrop(['text/x-moz-url']);
+        emitForDrop(f.grid, 'accept', newerDrop);
+        emitForDrop(f.grid, 'drag-enter', newerDrop);
+        const cleanupCount = f.results.filter(value =>
+            value === 'cleanup').length;
+
+        settleAction(outcome === 'success'
+            ? undefined
+            : new Error('Simulated action failure'));
+        await settle();
+        await settle();
+
+        assert.deepEqual(f.results.filter(value => value?.finish !== undefined),
+            [{finish: outcome === 'success' ? actions.COPY : 0}]);
+        assert.equal(f.results.filter(value =>
+            value === 'cleanup').length, cleanupCount);
+        assert.deepEqual(newerDrop.finishes, []);
+        assert.equal(f.grid._dropSession.drop, newerDrop);
+    });
+}
+
 test('typed file lists remain file drops even when plain text is also offered', async () => {
     const f = fixture(['text/plain'], {
         type: 'file-references', references: 'file:///tmp/a', format: 'text/uri-list',
@@ -406,7 +547,8 @@ test('typed file lists remain file drops even when plain text is also offered', 
 
 test('text completion is awaited; failed creation finishes with zero', async () => {
     const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
-    f.grid._dragManager.onTextDrop = () => Promise.reject(new Error('Write failed'));
+    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+        Promise.reject(new Error('Write failed'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
     assert.deepEqual(f.results, [{finish: 0}, 'cleanup']);
@@ -470,7 +612,7 @@ test('destroying a drop session releases its drop and controller', async () => {
     session.destroy();
 
     assert.equal(session.drop, null);
-    assert.equal(session._dropTarget, null);
+    assert.equal(session._gtkDropController, null);
     assert.equal(cancellable.is_cancelled(), true);
     await settle();
     assert.equal(f.grid.gridDropController.rejectedDrop, undefined);
@@ -496,10 +638,12 @@ test('cancelled drop data is never routed to content creation', async () => {
     const f = fixture(['text/x-moz-url'], {
         type: 'web-links', links: [], icon: null,
     });
-    f.grid._dropSession._readCompleteDropContents = () => {
-        f.grid._dropSession.cancellable.cancel();
-        return Promise.resolve(f.drop.logical);
-    };
+    f.grid._dropSession._createContentsReader = () => ({
+        readDropContents: () => {
+            f.grid._dropSession._cancellable.cancel();
+            return Promise.resolve(f.drop.logical);
+        },
+    });
 
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
@@ -515,11 +659,11 @@ test('leaving during accepted processing defers release until completion', () =>
     const f = fixture(['text/x-moz-url'], {type: 'web-links', links: []});
     f.emit('accept');
     const session = f.grid._dropSession;
-    const activeSession = session._beginProcessing(f.drop);
+    const context = session.dropContext;
+    void session.readDropContents(context).catch(() => {});
     const cancellable = session._cancellable;
 
     session.leave(f.drop);
-    assert.equal(session, activeSession);
     assert.equal(session.drop, f.drop);
     assert.equal(cancellable.is_cancelled(), false);
 
@@ -534,9 +678,10 @@ test('parameterized HTML, named file bytes and standalone pictures are accepted 
         assert.equal(f.emit('accept'), true);
         assert.equal(f.emit('drag-enter'), actions.COPY);
         let resolveCreation;
-        f.grid._dragManager.onFileContentDrop = () => new Promise(resolve => {
-            resolveCreation = resolve;
-        });
+        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+            new Promise(resolve => {
+                resolveCreation = () => resolve(true);
+            });
         assert.equal(f.emit('drop', 10, 20), true);
         await settle();
         assert.equal(f.results.some(entry => entry.finish !== undefined), false);
@@ -560,7 +705,8 @@ test('picture/file creation rejects item destinations, MOVE-only offers and unkn
 
 test('failed file creation finishes with zero', async () => {
     const f = fixture(['image/png'], {type: 'file-content'});
-    f.grid._dragManager.onFileContentDrop = () => Promise.reject(new Error('Disk full'));
+    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+        Promise.reject(new Error('Disk full'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
     assert.deepEqual(f.results, [{finish: 0}, 'cleanup']);

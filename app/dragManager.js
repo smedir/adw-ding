@@ -18,7 +18,6 @@
 
 import {Gtk, Gdk, Gio, GLib} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
-import {DropSession} from './dropSession.js';
 
 
 export {DragManager};
@@ -140,12 +139,9 @@ const DragManager = class {
     }
 
     async _writeDraggedTextToDesktop(text, dropCoordinates) {
-        const now = Date().valueOf().split(' ').join('').replace(/:/g, '-');
-        const filename = `Dragged Text-${now}`;
-        await this._DesktopIconsUtil.writeTextFileToPath(
-            text,
+        await this._DesktopIconsUtil.createDroppedTextFile(
             this._desktopDir,
-            filename,
+            text,
             dropCoordinates
         );
     }
@@ -162,28 +158,6 @@ const DragManager = class {
             {url: link, title: filename},
             dropCoordinates,
             iconURI
-        );
-    }
-
-    async onBrowserDrop(data, coordinates) {
-        const iconURI = await this._DesktopIconsUtil.saveLinkIcon(data.icon);
-        for (const link of data.links) {
-            // Serialize creation so duplicate titles receive predictable suffixes.
-            // eslint-disable-next-line no-await-in-loop
-            await this._writeHTMLTypeLink(
-                link.title,
-                link.url,
-                coordinates,
-                iconURI
-            );
-        }
-    }
-
-    onFileContentDrop(data, coordinates) {
-        return this._DesktopIconsUtil.createContentFile(
-            this._desktopDir,
-            data,
-            coordinates
         );
     }
 
@@ -648,13 +622,6 @@ const DragManager = class {
         );
     }
 
-    onTextDrop(dropData, [xGlobalDestination, yGlobalDestination]) {
-        return this._detectURLorText(
-            dropData,
-            [xGlobalDestination, yGlobalDestination]
-        );
-    }
-
     // Drag Motion
 
     onMotion(X, Y) {
@@ -975,70 +942,6 @@ const DragManager = class {
         }));
     }
 
-    createDropSession(dropTarget, getSelectionCanBeRepositioned) {
-        return new DropSession(
-            this._Enums,
-            dropTarget,
-            getSelectionCanBeRepositioned
-        );
-    }
-
-    /**
-     * @typedef {{
-     *   type: 'file-references',
-     *   references: *,
-     *   format: string
-     * }} FileReferenceContents
-     *
-     * @typedef {{
-     *   type: 'web-links',
-     *   links: Array<{url: string, title: string}>,
-     *   icon: ?GLib.Bytes
-     * }} WebLinkContents
-     *
-     * @typedef {{type: 'text', text: string}} TextContents
-     *
-     * @typedef {{
-     *   type: 'file-content',
-     *   name: string,
-     *   bytes: GLib.Bytes
-     * }} NewFileContents
-     *
-     * @typedef {{type: 'unsupported', reason: string}} UnsupportedDropContents
-     *
-     * @typedef {FileReferenceContents|WebLinkContents|TextContents|
-     *   NewFileContents|UnsupportedDropContents} DropContents
-     */
-
-    /**
-     * Create desktop content from fully decoded drop contents.
-     *
-     * @param {DropContents} contents supplied by DropSession.readDropContents()
-     * @param {number[]} coordinates global desktop coordinates
-     * @returns {Promise<number>} action performed, or zero when unsupported
-     */
-    async createDesktopContent(contents, coordinates) {
-        const types = this._Enums.DropContentsType;
-
-        if (contents.type === types.FILE_CONTENT) {
-            await this.onFileContentDrop(contents, coordinates);
-            return Gdk.DragAction.COPY;
-        }
-
-        if (contents.type === types.WEB_LINKS) {
-            await this.onBrowserDrop(contents, coordinates);
-            return Gdk.DragAction.COPY;
-        }
-
-        if (contents.type === types.TEXT) {
-            await this.onTextDrop(contents.text, coordinates);
-            return Gdk.DragAction.COPY;
-        }
-
-        return Gdk.DragAction.NONE ?? 0;
-    }
-
-
     // Getters and Setters
 
     get pendingDropFiles() {
@@ -1074,7 +977,7 @@ const DragManager = class {
     }
 
     get _desktopDir() {
-        return this._desktopManager._desktopDir;
+        return this._desktopManager.desktopDir;
     }
 
     get localDrag() {

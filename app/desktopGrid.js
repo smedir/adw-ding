@@ -18,6 +18,7 @@
  */
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
+import {DropSession} from './dropSession.js';
 
 export {DesktopGrid};
 
@@ -1579,7 +1580,7 @@ const ControlGrid = class extends DrawGrid {
 
     _setDropDestination(widget) {
         this.gridDropController = new Gtk.DropTargetAsync();
-        this._dropSession = this._dragManager.createDropSession(
+        this._dropSession = new DropSession(
             this.gridDropController,
             () => this.selectionCanBeRepositioned
         );
@@ -1699,52 +1700,74 @@ const ControlGrid = class extends DrawGrid {
             );
         }
 
+        const dropContext = session.dropContext;
+
         // Start the asynchronous read → selected action → native finish chain.
         // `void` deliberately leaves it running while this GTK handler returns.
-        void this._completeAcceptedDrop(drop);
+        void this._completeAcceptedDrop(dropContext);
 
         // True means that we accepted responsibility for finishing the drop;
         // it does not mean that the asynchronous operation has finished yet.
         return true;
     }
 
-    async _completeAcceptedDrop(drop) {
+    async _completeAcceptedDrop(dropContext) {
         const session = this._dropSession;
+        const noAction = Gdk.DragAction.NONE ?? 0;
+        let performedAction = noAction;
         try {
-            const dropContents = await session.readDropContents(drop);
-            const performedAction =
-                await this._performSelectedDropAction(dropContents);
-            session.finishWithPerformedAction(performedAction);
+            const dropContents = await session.readDropContents(dropContext);
+            performedAction = await this._performSelectedDropAction(
+                dropContext,
+                dropContents
+            ) ?? noAction;
         } catch (e) {
-            session.failDrop(e);
+            session.reportDropError(dropContext, e);
         } finally {
-            this._clearDropFeedback();
+            const ownsDropFeedback = !session.drop ||
+                session.drop === dropContext.drop;
+            try {
+                session.completeDrop(dropContext.drop, performedAction);
+            } finally {
+                if (ownsDropFeedback)
+                    this._clearDropFeedback();
+            }
         }
     }
 
-    _performSelectedDropAction(dropContents) {
+    _performSelectedDropAction(dropContext, dropContents) {
         if (this._destroying)
             return Gdk.DragAction.NONE ?? 0;
 
-        const session = this._dropSession;
-        const drop = session.drop;
-        const destination = session.effectiveDestination;
-        const selectedAction = session.selectedAction;
+        const {drop, effectiveDestination, selectedAction} = dropContext;
 
         if (dropContents.type ===
             this.Enums.DropContentsType.FILE_REFERENCES) {
             return this._routeFileReferences(
                 drop,
                 dropContents,
-                destination,
+                effectiveDestination,
                 selectedAction
             );
         }
 
-        return this._dragManager.createDesktopContent(
+        return this._writeDroppedContent(
             dropContents,
-            destination.globalPosition
+            effectiveDestination.globalPosition
         );
+    }
+
+    async _writeDroppedContent(dropContents, globalPosition) {
+        const contentWasWritten =
+            await this.DesktopIconsUtil.writeDroppedContentToDesktop(
+                this._desktopManager.desktopDir,
+                dropContents,
+                globalPosition
+            );
+
+        return contentWasWritten
+            ? Gdk.DragAction.COPY
+            : Gdk.DragAction.NONE ?? 0;
     }
 
     _clearDropFeedback() {

@@ -363,6 +363,6 @@ const GnomeShellDrag = class {
     }
 
     get _desktopDir() {
-        return this._desktopManager._desktopDir;
+        return this._desktopManager.desktopDir;
     }
 };

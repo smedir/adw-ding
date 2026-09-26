@@ -256,6 +256,26 @@ export function webURL(value) {
 }
 
 /**
+ * Derive a readable name from a URL without fetching remote metadata.
+ * Prefer the final path component and use the host for page-like URLs.
+ *
+ * @param {string} value web URL
+ * @returns {?string} decoded path filename or host
+ */
+export function filenameFromURL(value) {
+    const url = webURL(value);
+    if (!url)
+        return null;
+
+    const uri = GLib.Uri.parse(url, GLib.UriFlags.NONE);
+    const path = uri.get_path();
+    if (path && !path.endsWith('/'))
+        return path.slice(path.lastIndexOf('/') + 1) || null;
+
+    return uri.get_host();
+}
+
+/**
  * Handle both browsers' UTF-8 and UTF-16 representations, with or without BOM.
  *
  * @param {Uint8Array} bytes representation data

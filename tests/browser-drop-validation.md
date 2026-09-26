@@ -10,6 +10,13 @@ MIME names once, owns the shared cancellable, caches decoded text
 representations, classifies the route, negotiates actions, reads and decodes
 every required representation, and returns one complete type-specific result
 before finishing and releasing the drop.
+When a drop is accepted, the grid keeps a small immutable context captured by the
+session. Mutable decision values and coordinate arrays are copied, while the
+original `Gdk.Drop`, `Gio.Cancellable`, content formats, and destination item are
+retained by identity. All asynchronous representation reads use that context, so
+a replacement drop can cancel an older read without redirecting it to the newer
+drop. A completed stale action finishes only its captured drop and does not clear
+feedback belonging to the current drop.
 `DragManager` creates sessions and performs the high-level desktop content and
 file creation selected from those decoded results. `WebUtils` supplies MIME,
 URL, encoding, and HTML parsers.
