@@ -735,20 +735,11 @@ const DisplayGrid = class {
 
         if (this.coordinatesBelongToThisGrid(X, Y)) {
             const [x, y] = this._coordinatesGlobalToLocal(X, Y);
+            const [localX, localY] = this._getGridLocalCoordinates(x, y);
 
-            if (globalCoordinates) {
-                const a =
-                    this._elementWidth *
-                    Math.floor((x / this._elementWidth) + 0.5);
-
-                const b =
-                    this._elementHeight *
-                    Math.floor((y / this._elementHeight) + 0.5);
-
-                return this.coordinatesLocalToGlobal(a, b);
-            } else {
-                return this._getGridLocalCoordinates(x, y);
-            }
+            return globalCoordinates
+                ? this.coordinatesLocalToGlobal(localX, localY)
+                : [localX, localY];
         } else {
             return null;
         }
@@ -1753,19 +1744,20 @@ const ControlGrid = class extends DrawGrid {
             );
         }
 
-        return this._writeDroppedContent(
+        return this._createDroppedContent(
             dropContents,
-            effectiveDestination.globalPosition
+            effectiveDestination
         );
     }
 
-    async _writeDroppedContent(dropContents, globalPosition) {
-        const contentWasWritten =
-            await this.DesktopIconsUtil.writeDroppedContentToDesktop(
-                this._desktopManager.desktopDir,
-                dropContents,
-                globalPosition
-            );
+    async _createDroppedContent(dropContents, destination) {
+        const dropPosition = this._dragManager.desktopPositionForDrop(
+            destination.globalPosition
+        );
+        const contentWasWritten = await this._dragManager.writeDroppedContent(
+            dropContents,
+            dropPosition
+        );
 
         return contentWasWritten
             ? Gdk.DragAction.COPY
@@ -1780,7 +1772,9 @@ const ControlGrid = class extends DrawGrid {
     _moveDroppedDesktopIcons(drop, destination, selectedAction) {
         const [xOrigin, yOrigin] =
             this._dragManager.dragItem.getCoordinates().slice(0, 3);
-        const [X, Y] = destination.globalPosition;
+        const [X, Y] = this._dragManager.desktopPositionForDrop(
+            destination.globalPosition
+        );
 
         this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
         this._dropSession.completeDrop(drop, selectedAction);
@@ -2098,8 +2092,6 @@ const ControlGrid = class extends DrawGrid {
         event,
         dragItem
     ) {
-        x = this._elementWidth * Math.floor(x / this._elementWidth);
-        y = this._elementHeight * Math.floor(y / this._elementHeight);
         const [X, Y] = this.coordinatesLocalToGlobal(x, y);
         const returnAction =
             await this._dragManager

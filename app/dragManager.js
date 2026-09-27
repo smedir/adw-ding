@@ -1,4 +1,3 @@
-/* eslint-disable no-await-in-loop -- Consume drop representations sequentially before finish. */
 /* DING: Desktop Icons New Generation for GNOME Shell
  *
  * Adw/Gtk4 Port Copyright (C) 2025 Sundeep Mediratta (smedius@gmail.com)
@@ -27,7 +26,6 @@ const DragManager = class {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._mainApp = this._desktopManager.mainApp;
-        this._FileUtils = desktopManager.FileUtils;
         this._DesktopIconsUtil = desktopManager.DesktopIconsUtil;
         this._DBusUtils = desktopManager.DBusUtils;
         this._Prefs = desktopManager.Prefs;
@@ -110,56 +108,6 @@ const DragManager = class {
         });
     }
 
-    _isValidURL(text) {
-        try {
-            const uri = GLib.Uri.parse(text, GLib.UriFlags.NONE);
-            const scheme = uri.get_scheme()?.toLowerCase();
-
-            if (!['http', 'https', 'ftp', 'rtsp', 'mms'].includes(scheme))
-                return false;
-
-            return !!uri.get_host();
-        } catch (e) {
-            return false;
-        }
-    }
-
-    async _detectURLorText(dropData, dropCoordinates) {
-        const text = dropData.toString();
-
-        if (text === '')
-            return;
-
-        if (this._isValidURL(text)) {
-            await this._writeURLlinktoDesktop(text, dropCoordinates);
-            return;
-        }
-
-        await this._writeDraggedTextToDesktop(text, dropCoordinates);
-    }
-
-    async _writeDraggedTextToDesktop(text, dropCoordinates) {
-        await this._DesktopIconsUtil.createDroppedTextFile(
-            this._desktopDir,
-            text,
-            dropCoordinates
-        );
-    }
-
-    async _writeURLlinktoDesktop(link, dropCoordinates) {
-        const filename = GLib.Uri.parse(link, GLib.UriFlags.NONE).get_host();
-        await this._writeHTMLTypeLink(filename, link, dropCoordinates);
-    }
-
-
-    _writeHTMLTypeLink(filename, link, dropCoordinates) {
-        return this._DesktopIconsUtil.createLinkFile(
-            this._desktopDir,
-            {url: link, title: filename},
-            dropCoordinates
-        );
-    }
-
     _startGnomeShellDrag() {
         if (!this.localDrag &&
             this.dragItem &&
@@ -176,21 +124,39 @@ const DragManager = class {
         this.gnomeShellDrag = null;
     }
 
-    _positiveOffsetGridAim(xGlobalDestination, yGlobalDestination) {
-    // Find the grid where the destination lies and aim towards the positive
-    // side, middle of grid to ensure drop in the grid
-        let xbias = 0;
-        let ybias = 0;
+    _gridCellCenterForDrop(xGlobalDestination, yGlobalDestination) {
+        // Find the containing cell and aim at its middle so the icon is always
+        // placed in the intended cell.
         for (let desktop of this._desktops) {
             if (desktop.coordinatesBelongToThisGrid(
                 xGlobalDestination,
                 yGlobalDestination)) {
-                xbias = desktop._elementWidth / 2;
-                ybias = desktop._elementHeight / 2;
-                break;
+                const [X, Y] = desktop.getCoordinatesOfGridContaining(
+                    xGlobalDestination,
+                    yGlobalDestination,
+                    true
+                );
+                return [
+                    X + desktop._elementWidth / 2,
+                    Y + desktop._elementHeight / 2,
+                ];
             }
         }
-        return [xGlobalDestination + xbias, yGlobalDestination + ybias];
+        return [xGlobalDestination, yGlobalDestination];
+    }
+
+    desktopPositionForDrop([X, Y]) {
+        return this._Prefs.freePositionIcons
+            ? [X, Y]
+            : this._gridCellCenterForDrop(X, Y);
+    }
+
+    writeDroppedContent(dropContents, dropPosition) {
+        return this._DesktopIconsUtil.writeDroppedContentToDesktop(
+            this._desktopDir,
+            dropContents,
+            dropPosition
+        );
     }
 
     async _getFsId(file) {
@@ -295,8 +261,6 @@ const DragManager = class {
 
     makeFileListFromReferences(fileReferences, referenceFormat) {
         if (!fileReferences)
-            return null;
-        if (referenceFormat === this._Enums.DndTargetInfo.TEXT_PLAIN)
             return null;
 
         let fileList;
@@ -470,7 +434,6 @@ const DragManager = class {
     ) {
         this.onDragLeave();
 
-        let dropCoordinates;
         let xOrigin;
         let yOrigin;
         const forceCopy = gdkDropAction === Gdk.DragAction.COPY;
@@ -479,13 +442,11 @@ const DragManager = class {
             referenceFormat
         );
 
-        if (!this._Prefs.freePositionIcons) {
-            [xGlobalDestination, yGlobalDestination] =
-                this._positiveOffsetGridAim(
-                    xGlobalDestination,
-                    yGlobalDestination
-                );
-        }
+        [xGlobalDestination, yGlobalDestination] =
+            this.desktopPositionForDrop([
+                xGlobalDestination,
+                yGlobalDestination,
+            ]);
 
         let returnAction;
 
@@ -544,12 +505,6 @@ const DragManager = class {
                 )
                 .catch(e => logError(e));
             }
-            break;
-        case this._Enums.DndTargetInfo.TEXT_PLAIN:
-            returnAction = Gdk.DragAction.COPY;
-            dropCoordinates = [xGlobalDestination, yGlobalDestination];
-            this._detectURLorText(fileReferences, dropCoordinates)
-            .catch(e => logError(e));
             break;
         default:
             returnAction = Gdk.DragAction.COPY;

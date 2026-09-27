@@ -147,12 +147,19 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         },
         FileType: Enums.FileType,
     };
-    grid.Prefs = {};
+    grid.Prefs = {freePositionIcons: false};
+    grid._elementWidth = 100;
+    grid._elementHeight = 100;
     grid._fileAt = () => null;
+    grid.coordinatesBelongToThisGrid = () => true;
     grid.coordinatesLocalToGlobal = (x, y) => [x, y];
+    grid.getCoordinatesOfGridContaining = (X, Y) => [
+        grid._elementWidth * Math.floor(X / grid._elementWidth),
+        grid._elementHeight * Math.floor(Y / grid._elementHeight),
+    ];
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
-    grid._desktopManager = {desktopDir: {}};
+    grid._desktopManager = {desktopDir: {}, _desktops: [grid]};
     grid.DesktopIconsUtil = {
         writeDroppedContentToDesktop: (_directory, contents) => {
             const event = {
@@ -167,6 +174,9 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         },
     };
     grid._dragManager = Object.assign(Object.create(dragManager), {
+        _desktopManager: grid._desktopManager,
+        _DesktopIconsUtil: grid.DesktopIconsUtil,
+        _Prefs: grid.Prefs,
         dragItem: {getCoordinates: () => [0, 0, 0]},
         doMoveWithDragAndDrop: () => results.push('reposition'),
     });
@@ -388,7 +398,14 @@ test('internal repositioning does not read browser representations', () => {
     const f = fixture(['x-special/ding-icon-list'], {
         type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
     }, actions.MOVE);
+    let movedTo;
+    f.grid._dragManager.doMoveWithDragAndDrop =
+    (_xOrigin, _yOrigin, X, Y) => {
+        movedTo = [X, Y];
+        f.results.push('reposition');
+    };
     assert.equal(f.emit('drop', 10, 20), true);
+    assert.deepEqual(movedTo, [50, 50]);
     assert.deepEqual(f.results, ['reposition', {finish: actions.MOVE}, 'cleanup']);
 });
 
@@ -551,6 +568,26 @@ test('text completion is awaited; failed creation finishes with zero', async () 
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
     assert.deepEqual(f.results, [{finish: 0}, 'cleanup']);
+});
+
+test('created content retains the existing grid placement policy', async () => {
+    for (const [freePositionIcons, expectedPosition] of [
+        [false, [150, 250]],
+        [true, [149, 249]],
+    ]) {
+        const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
+        f.grid.Prefs.freePositionIcons = freePositionIcons;
+        let writtenPosition;
+        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+        (_directory, _contents, position) => {
+            writtenPosition = position;
+            return Promise.resolve(true);
+        };
+
+        assert.equal(f.emit('drop', 149, 249), true);
+        await settle();
+        assert.deepEqual(Array.from(writtenPosition), expectedPosition);
+    }
 });
 
 test('browser links reject item targets and sources that cannot COPY', () => {

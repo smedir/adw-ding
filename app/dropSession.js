@@ -4,6 +4,28 @@
 import {Gdk, Gio, GLib, GdkPixbuf} from '../dependencies/gi.js';
 import {Enums, WebUtils} from '../dependencies/localFiles.js';
 
+// DropSession sync session state and managment
+//   inspect formats
+//   → choose route
+//   → classify ambiguous URI list
+//   → apply destination policy
+//   → advertise action
+//   → capture stable context on drop for reading contents
+
+// DropContentsReader reads only one stable context from a drop
+//   read only required representations
+//   → combine matching browser metadata
+//   → decode into one small DropContents shape
+//   → optionally create a custom link icon
+
+// DesktopGrid
+//   receive DropContents
+//   → perform the selected action
+//   → finish the original Gdk.Drop
+
+// DragManager / utilities
+//   perform filesystem operations and write accepted content
+
 export {DropSession};
 
 /**
