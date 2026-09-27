@@ -17,11 +17,11 @@ retained by identity. All asynchronous representation reads use that context, so
 a replacement drop can cancel an older read without redirecting it to the newer
 drop. A completed stale action finishes only its captured drop and does not clear
 feedback belonging to the current drop.
-`DragManager` creates sessions and performs the high-level desktop content and
-file creation selected from those decoded results. `WebUtils` supplies MIME,
-URL, encoding, and HTML parsers.
-`DesktopIconsUtil` creates desktop links/content and persists supplied link icons,
-using `FileUtils` for sanitization, exclusive writes, collisions, and metadata.
+`DropSession` reads and classifies external content. `WebUtils` supplies MIME,
+URL, encoding, and HTML parsers. `DesktopIconsUtil` creates desktop links and
+content using `FileUtils` for sanitization, exclusive writes, collisions, and
+metadata. `ThumbnailLoader` renders supplied link images and persists them as
+content-addressed custom icons under the application's XDG data directory.
 The grid retains readable controller wiring, destination hit-testing, and routing
 to either a file item or the desktop. All asynchronous GI methods are promisified
 at application startup.
@@ -68,45 +68,41 @@ the physical drop fixes Wayland's selected action. File COPY/MOVE/ASK handling
 and internal positioning remain on their original paths. Browser link creation
 targets empty desktop space; directory/icon destinations retain file operations.
 
-Optional link icons are read after identifying a browser link, using explicit
-raster MIME reads. A generic GdkTexture/GdkPixbuf read would delegate selection and
-decoding to GDK before the application can bound encoded bytes. The explicit
-path instead limits images to 4 MiB and uses PixbufLoader's size-prepared signal
-to avoid a full-size allocation for unsuitable dimensions. Images must be
-at least 8 pixels per side with aspect ratio between 1:2 and 2:1. Reasonably
-bounded larger sources are scaled during decoding to fit within 512×512.
-Standard image MIME types are preferred over Firefox's private native-image
-representation.
-GdkTexture serializes the accepted image to PNG. Text reads are limited to 1 MiB;
+Optional custom link icons are read after identifying a browser link. Explicit
+`image/*` representations are preferred, followed by Chromium's named
+`application/octet-stream` file contents. Encoded data is limited to 4 MiB and
+written to a private temporary file. `ThumbnailLoader` delegates rendering to
+GNOME's configured thumbnailers, with its existing GdkPixbuf and Poppler
+fallbacks. The temporary source is always removed. A successfully generated
+image is accepted without applying a second size or aspect-ratio policy.
+Text reads are limited to 1 MiB;
 each representation transfer has a three-second timeout. A stalled transfer
 cancels the session-owned cancellable, terminates the entire drop, and prevents
 fallback representations or content creation from continuing.
 
-The supplied image is not proven to be a favicon. Images are stored as
-SHA-256-named PNGs in `$XDG_DATA_HOME/adw-ding/link-icons` (normally
-`~/.local/share/adw-ding/link-icons`). They survive restart and login and identical
-images reuse the same path. There is no automatic eviction or network fetching.
-Existing icon files are checked against their content digest; a repeated drop
-repairs a corrupt cached file using the newly received bytes. PNG and HTML writes
-use reference-counted GBytes throughout asynchronous I/O and handle partial writes.
-Private native-image-only offers currently keep the generic link icon.
+The supplied representation is a custom link icon, not a proven favicon or a
+thumbnail derived from the HTML file. Before creating the HTML link,
+`ThumbnailLoader` writes a content-addressed PNG under
+`$XDG_DATA_HOME/<app-id>/link-icons`. The resulting file URI is stored in the
+link's `metadata::custom-icon` attribute. Identical generated icons share one
+durable file.
 
 HTML links use title-based filenames, sanitized and limited by UTF-8 byte length,
 with host fallback and exclusive creation of `Name.html`, `Name 1.html`, etc.
 Redirect attributes and title/link text are escaped. `Gio.FileInfo` string
 attributes are applied with `set_attributes_async` and the returned per-attribute
-status is checked. Position/custom-icon metadata failure does not fail link
-creation. The existing icon reader already consumes `metadata::custom-icon`.
+status is checked. Position metadata failure does not fail link creation.
 
 HTML offers with a UTF-8 charset parameter are recognized regardless of parameter
 spacing, quoting, or charset case; reads use the exact advertised token. Other
 declared HTML encodings are not interpreted as UTF-8.
 
-Standalone PNG, JPEG, GIF, WebP, TIFF, and BMP offers create picture files using
-the installed raster decoders. Original bytes and animation are preserved.
+Standalone `image/*` offers create picture files using installed image decoders,
+including AVIF, HEIF/HEIC, JPEG XL, and SVG when supported by the system.
+Original bytes and animation are preserved.
 Encoded data is limited to 32 MiB, dimensions to 16384 per side and 16 megapixels
-total. The decoder is selected explicitly by MIME, not by sniffing arbitrary
-formats such as SVG. Named `application/octet-stream;name="..."` offers save the
+total. The decoder is selected explicitly by MIME. Named
+`application/octet-stream;name="..."` offers save the
 supplied bytes without decoding, downloading, executing, or trusting them.
 Names are sanitized, made visible, and UTF-8 length-limited; exclusive creation
 adds collision suffixes before the extension. These operations target empty
@@ -119,10 +115,11 @@ Run `npm test`. The GJS integration test requires GJS, GTK4, GdkPixbuf, and acce
 to the system image decoder (on some systems this uses D-Bus). It exercises real
 Gio input streams, encoding and representation fallback, URI classification,
 HTML extraction/escaping, Unicode/long/reserved filenames, concurrent collisions,
-persistent icons, metadata failure, and completion ordering. A controller harness
-also checks sequential URL/image reads and nonfatal image failure. Saved PNG and
-HTML contents are compared byte-for-byte, and corrupt-cache repair and partial
-writes are covered. The controller harness
+custom-icon persistence, metadata failure, and completion ordering. A controller
+harness also checks sequential URL/icon reads and nonfatal icon failure. Saved
+PNG and HTML contents are compared byte-for-byte. The generated browser icon is
+verified under the application's XDG data directory, and partial writes are
+covered. The controller harness
 covers browser COPY, URI inspection, file actions/destinations, internal moves,
 plain-text failure, and rejection of invalid targets. It does not simulate an
 actual compositor or browser.
@@ -132,10 +129,9 @@ actual compositor or browser.
 Reload the extension before exercising the live cases below.
 
 For Firefox and Chrome, check address-bar and ordinary page-link drags, sites with
-and without supplied icons, long and Unicode titles, repeated titles, and titles
+and without supplied previews, long and Unicode titles, repeated titles, and titles
 containing filename punctuation. Confirm the generated filename, target URL,
-COPY action, and actual icon appearance. Restart DING and log out/in to confirm
-custom-icon persistence.
+COPY action, and custom-icon appearance.
 
 On Wayland and X11, check Nautilus single/multiple files, COPY/MOVE and ASK where
 supported, directory/drive destinations, internal icon repositioning, arranged

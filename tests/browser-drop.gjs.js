@@ -1,13 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 import {Gio, GLib, Gdk, GdkPixbuf} from '../dependencies/gi.js';
-import {WebUtils, DesktopIconsUtil, FileUtils, Enums} from '../dependencies/localFiles.js';
+import {WebUtils, DesktopIconsUtil, FileUtils, Enums, Thumbnails} from '../dependencies/localFiles.js';
 import {DropSession} from '../app/dropSession.js';
 
 const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
-const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({Enums}, {FileUtils});
+const thumbnailLoader = new Thumbnails.ThumbnailLoader(FileUtils);
+const testAppId = 'com.desktop.ding.test';
+const mainApp = {get_application_id: () => testAppId};
+const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil(
+    {Enums, mainApp},
+    {FileUtils, ThumbnailLoader: thumbnailLoader}
+);
 const linkBasename = desktopUtils.linkBasename.bind(desktopUtils);
 const createLinkFile = desktopUtils.createLinkFile.bind(desktopUtils);
-const saveLinkIcon = desktopUtils.saveLinkIcon.bind(desktopUtils);
 
 const assert = (condition, message) => {
     if (!condition)
@@ -22,6 +27,7 @@ Gio._promisify(Gio.File.prototype, 'set_attributes_async');
 Gio._promisify(Gio.File.prototype, 'create_async');
 Gio._promisify(Gio.File.prototype, 'delete_async');
 Gio._promisify(Gio.File.prototype, 'load_bytes_async');
+Gio._promisify(Gio.File.prototype, 'query_info_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
 Gio._promisify(Gio.BufferedInputStream.prototype, 'fill_async');
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async');
@@ -101,7 +107,7 @@ const fakeDrop = representations => ({
 });
 
 const startSession = drop => {
-    const session = new DropSession();
+    const session = new DropSession(null, () => true, thumbnailLoader);
     session.accept(drop);
     return session;
 };
@@ -116,13 +122,13 @@ const offerRoute = mimes => {
 
 const uriListParserSession = startSession(fakeDrop({}));
 const createDropContentsFromURIList = text =>
-    uriListParserSession._createContentsReader()._decodeURIList(text);
+    uriListParserSession._createContentsReader()._classifyURIListText(text);
 
 const readExternalDropContents = async drop => {
-    const session = new DropSession();
+    const session = new DropSession(null, () => true, thumbnailLoader);
     // This helper tests the reader directly, without the session's concurrent
     // hover-time URI-list inspection reading the same representation first.
-    session._resolveURIList = () => {};
+    session._classifyURIListForRouting = () => {};
     session.accept(drop);
     try {
         return await session._createContentsReader()
@@ -135,7 +141,8 @@ const readExternalDropContents = async drop => {
 const readOptionalWebLinkIcon = async drop => {
     const session = startSession(drop);
     try {
-        return await session._createContentsReader().readOptionalWebLinkIcon();
+        return await session._createContentsReader()
+            .readOptionalWebLinkIcon();
     } finally {
         session.release(drop);
     }
@@ -166,6 +173,8 @@ equal(offerRoute(['x-special/ding-icon-list', 'text/x-moz-url']), 'internal-desk
 equal(offerRoute(['x-special/gnome-icon-list', 'text/plain']), 'file-operation');
 equal(offerRoute(['text/uri-list', 'image/png']), 'inspect-uri-list');
 equal(offerRoute(['image/png']), 'read-file-content');
+equal(offerRoute(['image/heic']), 'read-file-content');
+equal(offerRoute(['image/svg+xml']), 'read-file-content');
 equal(offerRoute(['text/plain']), 'read-text-or-web-link');
 equal(createDropContentsFromURIList('# comment\r\nfile:///tmp/a%20b\r\nfile:///tmp/c\r\n'),
     {type: 'file-references', references: 'file:///tmp/a%20b\r\nfile:///tmp/c', format: 'text/uri-list'});
@@ -301,8 +310,8 @@ const linkWithIcon = fakeDrop({
 const extractedLink = await startSession(linkWithIcon)
     ._createContentsReader().readDropContents();
 equal(extractedLink.type, 'web-links');
-assert(extractedLink.icon?.get_size() > 0,
-    'A web link must retain its offered image');
+assert(extractedLink.customIcon?.get_width() > 0,
+    'A web link must retain its generated custom icon');
 const picture = await readExternalDropContents(fakeDrop({'image/png': png.get_data()}));
 equal(picture.name, 'Image.png');
 assert(picture.bytes.equal(png), 'Standalone image retains original bytes');
@@ -311,7 +320,9 @@ wide.fill(0x22aa55ff);
 const widePNG = Gdk.Texture.new_for_pixbuf(wide).save_to_png_bytes();
 assert((await readExternalDropContents(fakeDrop({'image/png': widePNG.get_data()}))).bytes.equal(widePNG),
     'Standalone pictures are not constrained by icon dimensions');
-equal(await readOptionalWebLinkIcon(fakeDrop({'image/png': widePNG.get_data()})), null);
+assert(await readOptionalWebLinkIcon(
+    fakeDrop({'image/png': widePNG.get_data()})),
+'The thumbnail factory decides whether a wide preview is usable');
 const pictureFallback = fakeDrop({[fileMime]: new Error('Unavailable'), 'image/png': png.get_data()});
 equal((await readExternalDropContents(pictureFallback)).name, 'Image.png');
 equal(pictureFallback.reads, [fileMime, 'image/png']);
@@ -331,13 +342,31 @@ try {
     oversizedPicture = true;
 }
 assert(oversizedPicture, 'Oversized decoded dimensions must be rejected');
-const withIcon = fakeDrop({'text/x-moz-url': payload, 'image/png': png.get_data()});
-const withIconSession = startSession(withIcon);
-await withIconSession._createContentsReader()._readExternalDropContents();
-const icon = await withIconSession._createContentsReader()
+const withCustomIcon = fakeDrop({
+    'text/x-moz-url': payload,
+    'image/png': png.get_data(),
+});
+const withCustomIconSession = startSession(withCustomIcon);
+await withCustomIconSession._createContentsReader()
+    ._readExternalDropContents();
+const customIcon = await withCustomIconSession._createContentsReader()
     .readOptionalWebLinkIcon();
-assert(icon?.get_size() > 0, 'Second representation should yield a usable icon');
-equal(withIcon.reads, ['text/x-moz-url', 'image/png']);
+assert(customIcon?.get_width() > 0,
+    'Second representation should yield a usable custom icon');
+equal(withCustomIcon.reads, ['text/x-moz-url', 'image/png']);
+const chromiumImageMime =
+    'application/octet-stream;name="screenshot_5263_akO6or4.png"';
+const chromiumImage = fakeDrop({
+    'text/x-moz-url': assetURL,
+    'text/html': `<img src="${assetURL}">`,
+    [chromiumImageMime]: png.get_data(),
+});
+const chromiumImageContents = await startSession(chromiumImage)
+    ._createContentsReader().readDropContents();
+assert(chromiumImageContents.customIcon?.get_width() > 0,
+    'Chromium named file contents become a custom link icon');
+equal(chromiumImage.reads,
+    ['text/x-moz-url', 'text/html', chromiumImageMime]);
 const browserPreview = GdkPixbuf.Pixbuf.new(
     GdkPixbuf.Colorspace.RGB,
     true,
@@ -346,21 +375,44 @@ const browserPreview = GdkPixbuf.Pixbuf.new(
     320
 );
 browserPreview.fill(0x22aa55ff);
-const scaledIcon = await readOptionalWebLinkIcon(fakeDrop({
+const scaledCustomIcon = await readOptionalWebLinkIcon(fakeDrop({
     'image/png': Gdk.Texture.new_for_pixbuf(browserPreview)
         .save_to_png_bytes().get_data(),
 }));
-const scaledTexture = Gdk.Texture.new_from_bytes(scaledIcon);
-equal(scaledTexture.get_width(), 512);
-equal(scaledTexture.get_height(), 273);
+equal(scaledCustomIcon.get_width() <= 256, true);
+equal(scaledCustomIcon.get_height() <= 256, true);
 equal(await readOptionalWebLinkIcon(chrome), null);
-equal(await readOptionalWebLinkIcon(fakeDrop({'image/png': encode('invalid image')})), null);
+equal(await readOptionalWebLinkIcon(
+    fakeDrop({'image/png': encode('invalid image')})), null);
 
 const directory = Gio.File.new_for_path(ARGV[0]);
 await desktopUtils.writeDroppedContentToDesktop(directory, {
     type: Enums.DropContentsType.WEB_LINKS,
+    links: [{url, title: 'Cached preview'}],
+    customIcon,
+}, null);
+const cachedPreview = directory.get_child('Cached preview.html');
+const cachedPreviewInfo = cachedPreview.query_info(
+    'metadata::custom-icon',
+    Gio.FileQueryInfoFlags.NONE,
+    null
+);
+const customIconURI = cachedPreviewInfo.get_attribute_string(
+    'metadata::custom-icon'
+);
+assert(customIconURI?.startsWith(
+    Gio.File.new_build_filenamev([
+        GLib.get_user_data_dir(),
+        testAppId,
+        'link-icons',
+    ]).get_uri()
+), 'The link writer stores custom icons in its XDG data directory');
+assert(Gio.File.new_for_uri(customIconURI).query_exists(null),
+    'The custom-icon metadata refers to a persistent generated icon');
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.WEB_LINKS,
     links: [{url, title: 'Manager link'}],
-    icon: null,
+    customIcon: null,
 }, null);
 const [, managerLink] = directory.get_child('Manager link.html').load_contents(null);
 equal(new TextDecoder().decode(managerLink), linkHTML(url, 'Manager link'));
@@ -409,49 +461,25 @@ for (const archive of archives) {
 }
 const permissions = rawCreated.query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
 equal(permissions.get_attribute_uint32('unix::mode') & 0o111, 0);
-const iconURI = await saveLinkIcon(icon);
-equal(await saveLinkIcon(icon), iconURI);
-assert(iconURI.startsWith(directory.get_uri()), 'Persistent icon uses XDG_DATA_HOME');
-const [savedIcon] = Gio.File.new_for_uri(iconURI).load_bytes(null);
-assert(savedIcon.equal(icon), 'Saved PNG must match its original bytes');
-const pixels = new Uint8Array(300 * 160 * 4);
-let seed = 12345;
-for (let i = 0; i < pixels.length; i++) {
-    seed = Math.imul(seed, 1664525) + 1013904223 | 0;
-    pixels[i] = seed >>> 24;
-}
-const largeIcon = Gdk.MemoryTexture.new(300, 160, Gdk.MemoryFormat.R8G8B8A8,
-    new GLib.Bytes(pixels), 300 * 4).save_to_png_bytes();
-const largeIconURI = await saveLinkIcon(largeIcon);
-const largeIconFile = Gio.File.new_for_uri(largeIconURI);
-const [savedLargeIcon] = largeIconFile.load_bytes(null);
-assert(savedLargeIcon.equal(largeIcon), 'Large PNG must survive asynchronous writing byte-for-byte');
-equal(Gdk.Texture.new_from_bytes(savedLargeIcon).get_width(), 300);
-largeIconFile.replace_contents(encode('corrupt cached PNG'), null, false,
-    Gio.FileCreateFlags.REPLACE_DESTINATION, null);
-equal(await saveLinkIcon(largeIcon), largeIconURI);
-const [repairedIcon] = largeIconFile.load_bytes(null);
-assert(repairedIcon.equal(largeIcon), 'A repeated drop must repair a corrupt managed icon');
 const created = await Promise.all([
-    createLinkFile(directory, {url, title}, [10, 20], iconURI),
-    createLinkFile(directory, {url, title}, null, null),
+    createLinkFile(directory, {url, title}, [10, 20]),
+    createLinkFile(directory, {url, title}, null),
 ]);
 equal(created.map(file => file.get_basename()).sort(), [`${title} 1.html`, `${title}.html`]);
+const savedCustomIconURI = await thumbnailLoader.saveCustomIcon(
+    customIcon,
+    desktopUtils.getAppUserDataDir().get_child('link-icons')
+);
+assert(Gio.File.new_for_uri(savedCustomIconURI).query_exists(null),
+    'ThumbnailLoader persists the generated custom icon');
 const descriptiveLinks = await Promise.all([
-    createLinkFile(directory, {url: assetURL, title: assetURL}, null, null),
-    createLinkFile(directory, {url: assetURL, title: assetURL}, null, null),
+    createLinkFile(directory, {url: assetURL, title: assetURL}, null),
+    createLinkFile(directory, {url: assetURL, title: assetURL}, null),
 ]);
 equal(descriptiveLinks.map(file => file.get_basename()).sort(),
     ['agnar_stands.svg 1.html', 'agnar_stands.svg.html']);
 const [, contents] = created[0].load_contents(null);
 equal(new TextDecoder().decode(contents), linkHTML(url, title));
-assert(Gio.File.new_for_uri(iconURI).query_exists(null), 'Icon remains after creation');
-const linkInfo = created[0].query_info(
-    'metadata::custom-icon',
-    Gio.FileQueryInfoFlags.NONE,
-    null
-);
-equal(linkInfo.get_attribute_string('metadata::custom-icon'), iconURI);
 const unsupported = directory.get_child('unsupported.html');
 const originalChild = directory.get_child.bind(directory);
 directory.get_child = name => {
@@ -459,12 +487,12 @@ directory.get_child = name => {
     file.set_attributes_async = () => Promise.reject(new Error('Metadata unsupported'));
     return file;
 };
-await createLinkFile(directory, {url, title: 'unsupported'}, [0, 0], iconURI);
-assert(unsupported.query_exists(null), 'Metadata failure must preserve link');
+await createLinkFile(directory, {url, title: 'unsupported'}, [0, 0]);
+assert(unsupported.query_exists(null), 'Position metadata failure must preserve link');
 
 const events = [];
 const completion = fakeDrop({});
-const completionSession = new DropSession();
+const completionSession = new DropSession(null, () => true, thumbnailLoader);
 completionSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
 });
@@ -482,7 +510,7 @@ events.push('cleanup');
 equal(completion.finishes, [Gdk.DragAction.COPY]);
 equal(events, ['created', 'cleanup']);
 const failed = fakeDrop({});
-const failedSession = new DropSession();
+const failedSession = new DropSession(null, () => true, thumbnailLoader);
 failedSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
 });

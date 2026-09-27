@@ -27,6 +27,7 @@ const DesktopIconsUtil = class {
         this.mainApp = Data.mainApp;
         this.Enums = Data.Enums;
         this.FileUtils = Utils.FileUtils;
+        this.ThumbnailLoader = Utils.ThumbnailLoader;
         this.Prefs = Utils.Preferences;
     }
 
@@ -1011,44 +1012,6 @@ const DesktopIconsUtil = class {
     }
 
     /**
-     * Persist a normalized image once per digest, outside temporary/cache folders.
-     *
-     * @param {?GLib.Bytes} bytes normalized PNG
-     * @returns {Promise<?string>} persistent icon URI
-     */
-    async saveLinkIcon(bytes) {
-        if (!bytes)
-            return null;
-        try {
-            const directory = Gio.File.new_for_path(GLib.build_filenamev([
-                GLib.get_user_data_dir(), 'adw-ding', 'link-icons',
-            ]));
-            try {
-                await this.FileUtils.recursivelyMakeDir(directory);
-            } catch (e) {
-                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
-                    throw e;
-            }
-            const digest = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, bytes);
-            const file = directory.get_child(`${digest}.png`);
-            try {
-                await this.FileUtils.writeExclusive(file, bytes);
-            } catch (e) {
-                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
-                    throw e;
-                const [existing, etag] = await file.load_bytes_async(null);
-                if (GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, existing) !== digest) {
-                    await file.replace_contents_bytes_async(
-                        bytes, etag, false, Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
-                }
-            }
-            return file.get_uri();
-        } catch (_e) {
-            return null;
-        }
-    }
-
-    /**
      * Save supplied file contents without overwriting or trusting executable data.
      *
      * @param {Gio.File} directory desktop directory
@@ -1098,7 +1061,16 @@ const DesktopIconsUtil = class {
         }
 
         if (contents.type === types.WEB_LINKS) {
-            const iconURI = await this.saveLinkIcon(contents.icon);
+            let customIconURI = null;
+            if (contents.customIcon && this.ThumbnailLoader) {
+                const customIconsDirectory = this.getAppUserDataDir()
+                    .get_child('link-icons');
+                customIconURI = await this.ThumbnailLoader.saveCustomIcon(
+                    contents.customIcon,
+                    customIconsDirectory
+                ).catch(() => null);
+            }
+
             for (const link of contents.links) {
                 // Serialize writes so duplicate titles get predictable suffixes.
                 // eslint-disable-next-line no-await-in-loop
@@ -1106,7 +1078,7 @@ const DesktopIconsUtil = class {
                     directory,
                     link,
                     coordinates,
-                    iconURI
+                    customIconURI
                 );
             }
             return true;
@@ -1130,20 +1102,22 @@ const DesktopIconsUtil = class {
      * @param {Gio.File} directory target desktop directory
      * @param {object} link validated URL and title
      * @param {?number[]} coordinates drop position
-     * @param {?string} iconURI persistent icon URI
+     * @param {?string} customIconURI persistent custom-icon URI
      * @returns {Promise<Gio.File>} created file
      */
-    async createLinkFile(directory, link, coordinates, iconURI) {
+    async createLinkFile(directory, link, coordinates, customIconURI = null) {
         const basename = this.linkBasename(link.title, link.url);
         const bytes = new GLib.Bytes(new TextEncoder().encode(WebUtils.linkHTML(link.url, link.title)));
         const file = await this.FileUtils.createUniqueFile(directory, `${basename}.html`, bytes);
+        if (customIconURI) {
+            await this.FileUtils.setStringAttribute(
+                file,
+                'metadata::custom-icon',
+                customIconURI
+            ).catch(() => {});
+        }
         await this.FileUtils.setDropPosition(file, coordinates)
             .catch(() => {});
-        if (iconURI) {
-            try {
-                await this.FileUtils.setStringAttribute(file, 'metadata::custom-icon', iconURI);
-            } catch (_e) {}
-        }
         return file;
     }
 };

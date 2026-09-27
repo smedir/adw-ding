@@ -152,12 +152,11 @@ const DragManager = class {
     }
 
 
-    _writeHTMLTypeLink(filename, link, dropCoordinates, iconURI = null) {
+    _writeHTMLTypeLink(filename, link, dropCoordinates) {
         return this._DesktopIconsUtil.createLinkFile(
             this._desktopDir,
             {url: link, title: filename},
-            dropCoordinates,
-            iconURI
+            dropCoordinates
         );
     }
 

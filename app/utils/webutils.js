@@ -224,6 +224,16 @@ export function htmlFormats(mimes) {
 }
 
 /**
+ * Return every offered representation advertised as image content.
+ *
+ * @param {string[]} mimes advertised formats
+ * @returns {string[]} image representation tokens
+ */
+export function imageFormats(mimes) {
+    return mimes.filter(mime => parseMime(mime)?.type.startsWith('image/'));
+}
+
+/**
  * Return an explicitly supplied file-content name, never a download URL.
  *
  * @param {string} mime advertised format

@@ -16,7 +16,7 @@ export {DropSession};
  * @typedef {{
  *   type: 'web-links',
  *   links: Array<{url: string, title: string}>,
- *   icon: ?GLib.Bytes
+ *   customIcon: ?GdkPixbuf.Pixbuf
  * }} WebLinkContents
  *
  * @typedef {{type: 'text', text: string}} TextContents
@@ -33,16 +33,32 @@ export {DropSession};
  *   NewFileContents|UnsupportedDropContents} DropContents
  */
 
-/** Read and decode every representation belonging to one accepted drop. */
+/**
+ * Read the minimum representations needed for one accepted drop.
+ *
+ * File routes read typed or textual file references. Browser text routes
+ * prefer explicit URL metadata, then matching descriptions and HTML, then
+ * URI-list and plain-text fallbacks. Standalone image or named binary
+ * representations become file contents.
+ *
+ * After web links are identified, an offered image may separately provide
+ * their optional custom icon.
+ */
 const DropContentsReader = class {
-    constructor(dropContext) {
+    constructor(dropContext, thumbnailLoader) {
         this._dropContext = dropContext;
+        this._thumbnailLoader = thumbnailLoader;
         this._textByMimeType = new Map();
     }
 
     async readDropContents() {
-        const {drop, cancellable, formats, route, resolvedContents} =
-            this._dropContext;
+        const {
+            drop,
+            cancellable,
+            formats,
+            route,
+            classifiedURIListContents,
+        } = this._dropContext;
         const targets = Enums.DndTargetInfo;
         const routes = Enums.DndOfferRoute;
         const types = Enums.DropContentsType;
@@ -72,7 +88,7 @@ const DropContentsReader = class {
             };
         }
 
-        if (route === routes.FILE_OPERATION && !resolvedContents) {
+        if (route === routes.FILE_OPERATION && !classifiedURIListContents) {
             const type = formats.contain_gtype(Gdk.FileList.$gtype)
                 ? Gdk.FileList.$gtype
                 : Gio.File.$gtype;
@@ -91,37 +107,47 @@ const DropContentsReader = class {
             };
         }
 
-        const contents = resolvedContents ??
+        const contents = classifiedURIListContents ??
             await this._readExternalDropContents();
         if (contents.type !== types.WEB_LINKS)
             return contents;
 
-        let icon = null;
+        let customIcon = null;
         try {
-            icon = await this.readOptionalWebLinkIcon();
+            customIcon = await this.readOptionalWebLinkIcon();
         } catch (e) {
             this._rethrowIfCancelled(e);
-            // A missing optional image must not prevent link creation.
+            // A missing optional icon must not prevent link creation.
         }
 
-        return {...contents, icon};
+        return {...contents, customIcon};
     }
 
-    async readURIList() {
+    async readAndClassifyURIList() {
         const text = await this._readText(Enums.DndTargetInfo.URI_LIST);
-        return this._decodeURIList(text);
+        return this._classifyURIListText(text);
     }
 
     async readOptionalWebLinkIcon() {
-        const offeredImages = Enums.DndTargetInfo.IMAGE_FORMATS
-            .filter(mime => this._offersMime(mime));
+        const offeredImages = WebUtils.imageFormats(
+            this._dropContext.mimeTypes
+        );
+        const namedContents = this._dropContext.mimeTypes.filter(mime =>
+            WebUtils.contentName(mime));
 
-        for (const mime of offeredImages) {
+        for (const mime of [...offeredImages, ...namedContents]) {
             try {
                 const bytes = await this._readBytes(mime, 4 * 1024 * 1024);
-                const icon = this._createWebLinkIcon(mime, bytes);
-                if (icon)
-                    return icon;
+                const contentType = WebUtils.parseMime(mime)?.type ?? null;
+                const customIcon = await this._thumbnailLoader
+                    .createThumbnailForDroppedBytes(
+                        new GLib.Bytes(bytes),
+                        WebUtils.contentName(mime),
+                        contentType,
+                        this._dropContext.cancellable
+                    );
+                if (customIcon)
+                    return customIcon;
             } catch (e) {
                 this._rethrowIfCancelled(e);
             }
@@ -143,7 +169,7 @@ const DropContentsReader = class {
         let uriListInspected = false;
 
         if (route === routes.INSPECT_URI_LIST) {
-            uriListContents = await this.readURIList();
+            uriListContents = await this.readAndClassifyURIList();
             uriListInspected = true;
             if (uriListContents?.type !== types.WEB_LINKS)
                 return uriListContents ?? this._unsupportedContents();
@@ -163,7 +189,7 @@ const DropContentsReader = class {
 
         if (!link) {
             if (!uriListInspected)
-                uriListContents = await this.readURIList();
+                uriListContents = await this.readAndClassifyURIList();
 
             if (uriListContents?.type === types.FILE_REFERENCES ||
                 uriListContents?.type === types.UNSUPPORTED)
@@ -184,12 +210,12 @@ const DropContentsReader = class {
             return {
                 type: types.WEB_LINKS,
                 links: links?.length > 1 ? links : [link],
-                icon: null,
+                customIcon: null,
             };
         }
 
         if (!plainText &&
-            this._offersAnyMime(Enums.DndTargetInfo.IMAGE_FORMATS))
+            WebUtils.imageFormats(this._dropContext.mimeTypes).length)
             return this._readOfferedFileContents();
 
         return plainText
@@ -276,8 +302,7 @@ const DropContentsReader = class {
     async _readOfferedFileContents() {
         const named = this._dropContext.mimeTypes.filter(mime =>
             WebUtils.contentName(mime));
-        const images = Enums.DndTargetInfo.IMAGE_FORMATS.filter(mime =>
-            this._offersMime(mime));
+        const images = WebUtils.imageFormats(this._dropContext.mimeTypes);
 
         for (const mime of [...named, ...images]) {
             try {
@@ -354,8 +379,9 @@ const DropContentsReader = class {
         }
     }
 
-    // Convert transferred representations into the small DropContents shapes.
-    _decodeURIList(text) {
+    // Classify the decoded representation for routing. Whether a filesystem
+    // action can actually be performed is decided by its downstream handler.
+    _classifyURIListText(text) {
         const types = Enums.DropContentsType;
         const targets = Enums.DndTargetInfo;
         const uris = text.split(/\r\n|\n|\r/).map(line => line.trim())
@@ -376,7 +402,7 @@ const DropContentsReader = class {
             return {
                 type: types.WEB_LINKS,
                 links: webURLs.map(url => ({url, title: ''})),
-                icon: null,
+                customIcon: null,
             };
         }
 
@@ -405,8 +431,9 @@ const DropContentsReader = class {
     }
 
     _createImageFileContents(mime, bytes) {
+        const contentType = WebUtils.parseMime(mime)?.type;
         const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(
-            mime === 'image/jpg' ? 'image/jpeg' : mime
+            contentType === 'image/jpg' ? 'image/jpeg' : contentType
         );
         let suitable = false;
         loader.connect('size-prepared', (_loader, width, height) => {
@@ -423,17 +450,18 @@ const DropContentsReader = class {
             loader.close();
         }
 
-        const extensions = {
-            png: 'png',
+        const format = loader.get_format();
+        const extensions = format?.get_extensions() ?? [];
+        const subtype = contentType.split('/')[1];
+        const preferredExtension = {
             jpeg: 'jpg',
-            gif: 'gif',
-            webp: 'webp',
-            tiff: 'tiff',
-            bmp: 'bmp',
-        };
-        const extension = extensions[loader.get_format().get_name()];
+            'svg+xml': 'svg',
+        }[subtype] ?? subtype;
+        const extension = extensions.includes(preferredExtension)
+            ? preferredExtension
+            : extensions[0];
         if (!suitable || !extension)
-            throw new Error('Unsupported or oversized raster image');
+            throw new Error('Unsupported or oversized image');
 
         return {
             type: Enums.DropContentsType.FILE_CONTENT,
@@ -441,44 +469,6 @@ const DropContentsReader = class {
             // Preserve the source encoding and animation.
             bytes: new GLib.Bytes(bytes),
         };
-    }
-
-    _createWebLinkIcon(mime, bytes) {
-        const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(
-            mime === 'image/jpg' ? 'image/jpeg' : mime
-        );
-        let suitable = false;
-        loader.connect('size-prepared', (_loader, width, height) => {
-            suitable = width >= 8 && height >= 8 &&
-                width <= 16384 && height <= 16384 &&
-                width * height <= 16 * 1024 * 1024 &&
-                width / height >= 0.5 && width / height <= 2;
-
-            if (!suitable) {
-                loader.set_size(1, 1);
-                return;
-            }
-
-            const scale = Math.min(1, 512 / width, 512 / height);
-            if (scale < 1) {
-                loader.set_size(
-                    Math.max(1, Math.round(width * scale)),
-                    Math.max(1, Math.round(height * scale))
-                );
-            }
-        });
-
-        try {
-            loader.write(bytes);
-        } finally {
-            loader.close();
-        }
-
-        if (!suitable)
-            return null;
-
-        return Gdk.Texture.new_for_pixbuf(loader.get_pixbuf())
-            .save_to_png_bytes();
     }
 
     _unsupportedContents() {
@@ -502,19 +492,32 @@ const DropContentsReader = class {
     }
 };
 
-/** Keep current drop state and capture stable state for accepted drops. */
+/**
+ * Negotiate one drop without reading unnecessary representations.
+ *
+ * 1. Choose an initial route from the advertised formats.
+ * 2. If text/uri-list is the only decisive format, read and classify it
+ *    during hover as web links, file references, or unsupported.
+ * 3. Apply destination policy and advertise the selected action.
+ * 4. Capture stable drop state when the drop is accepted.
+ *
+ * The hover-time URI-list result is retained so accepted-drop processing
+ * does not transfer the same representation again.
+ */
 const DropSession = class {
-    constructor(gtkDropController = null,
-        getSelectionCanBeRepositioned = () => true) {
+    constructor(gtkDropController,
+        getSelectionCanBeRepositioned,
+        thumbnailLoader) {
         this._gtkDropController = gtkDropController;
         this._getSelectionCanBeRepositioned =
             getSelectionCanBeRepositioned;
+        this._thumbnailLoader = thumbnailLoader;
         this._drop = null;
         this._formats = null;
         this._mimeTypes = [];
         this._mimeTypeSet = new Set();
         this._route = null;
-        this._resolvedContents = null;
+        this._classifiedURIListContents = null;
         this._cancellable = null;
         this._cancellableSignalId = 0;
         this._effectiveDestination = null;
@@ -616,6 +619,7 @@ const DropSession = class {
         this._releaseCurrentDrop();
         this._gtkDropController = null;
         this._getSelectionCanBeRepositioned = null;
+        this._thumbnailLoader = null;
         this._destroyed = true;
     }
 
@@ -639,7 +643,7 @@ const DropSession = class {
         this._cancellableSignalId = cancellable.connect(() =>
             this._cancelDrop(drop, cancellable));
         this._cancellable = cancellable;
-        this._resolveURIList(drop);
+        this._classifyURIListForRouting(drop);
     }
 
     // Context capture freezes the decisions and values used after GTK's drop
@@ -651,8 +655,9 @@ const DropSession = class {
             route: this._route,
             formats: this._formats,
             mimeTypes: Object.freeze([...this._mimeTypes]),
-            resolvedContents:
-                this._snapshotDropContents(this._resolvedContents),
+            classifiedURIListContents: this._snapshotDropContents(
+                this._classifiedURIListContents
+            ),
         });
     }
 
@@ -758,7 +763,7 @@ const DropSession = class {
 
     _offersFileContents() {
         return this._mimeTypes.some(mime => WebUtils.contentName(mime)) ||
-            this._offersAnyMime(Enums.DndTargetInfo.IMAGE_FORMATS);
+            WebUtils.imageFormats(this._mimeTypes).length > 0;
     }
 
     _applyDestinationPolicy(pointerDestination) {
@@ -808,12 +813,12 @@ const DropSession = class {
         this._drop.status(this.supportedDropActions, action);
     }
 
-    _resolveURIList(drop) {
+    _classifyURIListForRouting(drop) {
         if (this._route !== Enums.DndOfferRoute.INSPECT_URI_LIST)
             return;
 
         const context = this._captureReadContext();
-        void this._readURIListContents(context)
+        void this._readAndClassifyURIListContents(context)
             .catch(() => ({
                 type: Enums.DropContentsType.UNSUPPORTED,
                 reason: 'Unable to read URI list',
@@ -822,7 +827,7 @@ const DropSession = class {
                 if (this._destroyed || this._drop !== drop)
                     return contents;
 
-                this._resolvedContents = contents;
+                this._classifiedURIListContents = contents;
                 this._route = this._chooseResolvedDropRoute(contents);
 
                 if (this._route === Enums.DndOfferRoute.UNSUPPORTED)
@@ -846,12 +851,12 @@ const DropSession = class {
         return this._createContentsReader(context).readDropContents();
     }
 
-    _readURIListContents(context) {
-        return this._createContentsReader(context).readURIList();
+    _readAndClassifyURIListContents(context) {
+        return this._createContentsReader(context).readAndClassifyURIList();
     }
 
     _createContentsReader(context = this._captureReadContext()) {
-        return new DropContentsReader(context);
+        return new DropContentsReader(context, this._thumbnailLoader);
     }
 
     // Cleanup disconnects cancellation before cancelling I/O, then clears every
@@ -885,7 +890,7 @@ const DropSession = class {
         this._mimeTypes = [];
         this._mimeTypeSet.clear();
         this._route = null;
-        this._resolvedContents = null;
+        this._classifiedURIListContents = null;
         this._cancellable = null;
         this._cancellableSignalId = 0;
         this._effectiveDestination = null;

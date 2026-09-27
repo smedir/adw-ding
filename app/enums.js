@@ -125,12 +125,6 @@ export const DropContentsType = {
     UNSUPPORTED: 'unsupported',
 };
 
-// Ordered by read preference: try lossless PNG before other raster formats.
-DndTargetInfo.IMAGE_FORMATS = [
-    'image/png', 'image/jpeg', 'image/jpg', 'image/gif',
-    'image/webp', 'image/tiff', 'image/bmp',
-];
-
 // Ordered by read preference: try the first advertised format, then fall back
 // to later entries if it does not provide usable URL/title data.
 DndTargetInfo.URL_FORMATS = [

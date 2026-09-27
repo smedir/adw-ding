@@ -1582,7 +1582,8 @@ const ControlGrid = class extends DrawGrid {
         this.gridDropController = new Gtk.DropTargetAsync();
         this._dropSession = new DropSession(
             this.gridDropController,
-            () => this.selectionCanBeRepositioned
+            this.selectionCanBeRepositioned.bind(this),
+            this._desktopManager.ThumbnailLoader
         );
         this.gridDropController.set_actions(
             this._dropSession.supportedDropActions
@@ -1665,7 +1666,7 @@ const ControlGrid = class extends DrawGrid {
         };
     }
 
-    get selectionCanBeRepositioned() {
+    selectionCanBeRepositioned() {
         if (!this.Prefs.keepArranged && !this.Prefs.keepStacked)
             return true;
         if (this.Prefs.sortSpecialFolders)
@@ -1703,7 +1704,8 @@ const ControlGrid = class extends DrawGrid {
         const dropContext = session.dropContext;
 
         // Start the asynchronous read → selected action → native finish chain.
-        // `void` deliberately leaves it running while this GTK handler returns.
+        // `void` explicitly discards the returned Promise; the GTK handler
+        // returns without awaiting its completion.
         void this._completeAcceptedDrop(dropContext);
 
         // True means that we accepted responsibility for finishing the drop;
