@@ -310,6 +310,40 @@ export async function createUniqueFile(
 }
 
 /**
+ * Create a symbolic link without overwriting, retrying atomic collisions.
+ *
+ * @param directory destination directory
+ * @param source source Gio.File
+ * @param cancellable
+ * @param creationObserver optional callbacks matching createUniqueFile()
+ * @returns {Gio.File} created symbolic link
+ */
+export function createUniqueSymbolicLink(
+    directory,
+    source,
+    cancellable = null,
+    creationObserver = null
+) {
+    const sourcePath = source.get_path();
+    if (!sourcePath)
+        throw new Error('Symbolic links require a local source file');
+
+    const filename = source.get_basename();
+    for (let index = 0; ; index++) {
+        const file = directory.get_child(collisionName(filename, index));
+        const creationRegistration = creationObserver?.beforeCreate(file);
+        try {
+            file.make_symbolic_link(sourcePath, cancellable);
+            return file;
+        } catch (error) {
+            creationObserver?.creationFailed(file, creationRegistration);
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                throw error;
+        }
+    }
+}
+
+/**
  * Write a string attribute and verify its per-attribute result.
  *
  * @param file

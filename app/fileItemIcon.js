@@ -451,7 +451,7 @@ const FileItemIcon = class extends DesktopIconItem {
             return false;
 
         const fileList =
-            this._dragManager.makeFileListFromReferences(
+            this._dropOperations.fileURIsFromReferences(
                 fileReferences,
                 referenceFormat
             );
@@ -467,8 +467,8 @@ const FileItemIcon = class extends DesktopIconItem {
         }
 
         const dropReturnValue = await this._handleDroppedUris(
-            X, Y,
-            x, y,
+            X,
+            Y,
             fileList,
             gdkDropAction,
             isInAppDrag,
@@ -479,8 +479,8 @@ const FileItemIcon = class extends DesktopIconItem {
     }
 
     async _handleDroppedUris(
-        X, Y,
-        x, y,
+        X,
+        Y,
         fileList,
         gdkDropAction,
         isInAppDrag,
@@ -493,10 +493,10 @@ const FileItemIcon = class extends DesktopIconItem {
             gdkDropAction === Gdk.DragAction.COPY
         ) {
             if (isInAppDrag)
-                this._dragManager.saveCurrentFileCoordinatesForUndo();
+                this._dropOperations.rememberFilePositionsForUndo();
             try {
                 returnAction =
-                    await this._dragManager.copyOrMoveUris(
+                    await this._dropOperations.copyOrMoveUris(
                         fileList, this._file.get_uri(), event, {forceCopy}
                     );
             } catch (e) {
@@ -509,11 +509,11 @@ const FileItemIcon = class extends DesktopIconItem {
             else
                 returnAction = Gdk.DragAction.COPY;
 
-            this._dragManager.askWhatToDoWithFiles(
+            this._dropOperations.askWhatToDoWithFiles(
                 fileList,
                 this._file.get_uri(),
-                X, Y,
-                x, y,
+                X,
+                Y,
                 event,
                 {desktopActions: false}
             );

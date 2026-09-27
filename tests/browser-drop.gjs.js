@@ -461,6 +461,50 @@ for (const archive of archives) {
 }
 const permissions = rawCreated.query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
 equal(permissions.get_attribute_uint32('unix::mode') & 0o111, 0);
+const symbolicLinksDirectory = directory.get_child('symbolic-links');
+await FileUtils.recursivelyMakeDir(symbolicLinksDirectory);
+const pendingSymbolicLinks = new Set();
+const symbolicLinkPlacement = {
+    beforeCreate(file) {
+        const basename = file.get_basename();
+        if (pendingSymbolicLinks.has(basename))
+            return false;
+        pendingSymbolicLinks.add(basename);
+        return true;
+    },
+    creationFailed(file, wasRegistered) {
+        if (wasRegistered)
+            pendingSymbolicLinks.delete(file.get_basename());
+    },
+};
+const symbolicLinks = [
+    FileUtils.createUniqueSymbolicLink(
+        symbolicLinksDirectory,
+        rawCreated,
+        null,
+        symbolicLinkPlacement
+    ),
+    FileUtils.createUniqueSymbolicLink(
+        symbolicLinksDirectory,
+        rawCreated,
+        null,
+        symbolicLinkPlacement
+    ),
+];
+equal(symbolicLinks.map(file => file.get_basename()), [
+    rawCreated.get_basename(),
+    FileUtils.collisionName(rawCreated.get_basename(), 1),
+]);
+equal([...pendingSymbolicLinks].sort(),
+    symbolicLinks.map(file => file.get_basename()).sort());
+for (const symbolicLink of symbolicLinks) {
+    const info = symbolicLink.query_info(
+        Gio.FILE_ATTRIBUTE_STANDARD_TYPE,
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        null
+    );
+    equal(info.get_file_type(), Gio.FileType.SYMBOLIC_LINK);
+}
 const created = await Promise.all([
     createLinkFile(directory, {url, title}, null),
     createLinkFile(directory, {url, title}, null),

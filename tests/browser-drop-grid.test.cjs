@@ -114,7 +114,14 @@ const DragManager = vm.runInNewContext(
         Gdk, Gio,
         console: {log() {}, error() {}},
     });
+const DesktopDropOperations = vm.runInNewContext(
+    `${readSource('desktopDropOperations.js')}\nDesktopDropOperations`, {
+        Gdk, Gio, GLib: {}, Gtk: {},
+        _: text => text,
+        console: {log() {}, error() {}},
+    });
 const dragManager = new DragManager({Enums});
+const dropOperations = new DesktopDropOperations({Enums});
 const gridSource = readSource('desktopGrid.js');
 const controlSource = gridSource.slice(gridSource.indexOf('const ControlGrid ='), gridSource.indexOf('const OffsetPicture ='));
 const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
@@ -159,7 +166,11 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     ];
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
-    grid._desktopManager = {desktopDir: {}, _desktops: [grid]};
+    grid._desktopManager = {
+        desktopDir: {},
+        _desktops: [grid],
+        currentWorkingList: [],
+    };
     grid.DesktopIconsUtil = {
         writeDroppedContentToDesktop: (_directory, contents) => {
             const event = {
@@ -175,11 +186,17 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     };
     grid._dragManager = Object.assign(Object.create(dragManager), {
         _desktopManager: grid._desktopManager,
-        _DesktopIconsUtil: grid.DesktopIconsUtil,
         _Prefs: grid.Prefs,
         dragItem: {getCoordinates: () => [0, 0, 0]},
         doMoveWithDragAndDrop: () => results.push('reposition'),
     });
+    grid._dropOperations = Object.assign(Object.create(dropOperations), {
+        _desktopManager: grid._desktopManager,
+        _DesktopIconsUtil: grid.DesktopIconsUtil,
+        _Prefs: grid.Prefs,
+    });
+    grid._desktopManager.dragManager = grid._dragManager;
+    grid._desktopManager.dropOperations = grid._dropOperations;
     grid._routeFileReferences = (_drop, _references, destination, action) => {
         results.push({
             operation: 'files',
@@ -597,14 +614,14 @@ test('all files created by one drop share its policy-adjusted anchor', async () 
         assert.equal(f.emit('drop', 149, 249), true);
         await settle();
         assert.deepEqual(
-            Array.from(f.grid._dragManager.pendingDropFiles.First),
+            Array.from(f.grid._dropOperations.pendingDropFiles.First),
             expectedPosition
         );
         assert.deepEqual(
-            Array.from(f.grid._dragManager.pendingDropFiles.Second),
+            Array.from(f.grid._dropOperations.pendingDropFiles.Second),
             expectedPosition
         );
-        assert.equal('Failed' in f.grid._dragManager.pendingDropFiles, false);
+        assert.equal('Failed' in f.grid._dropOperations.pendingDropFiles, false);
     }
 });
 
@@ -616,21 +633,21 @@ test('external file batches retain the shared anchor for every basename', () => 
     });
     const dropPosition = [120, 240];
     f.grid._desktopManager.currentWorkingList = [];
-    f.grid._dragManager._clearPendingDropFiles();
+    f.grid._dropOperations._clearPendingDropFiles();
 
     for (const basename of ['First', 'Second']) {
-        f.grid._dragManager._registerPendingDropCoordinates(
+        f.grid._dropOperations._registerPendingDropCoordinates(
             {get_basename: () => basename},
             dropPosition
         );
     }
 
     assert.deepEqual(
-        Array.from(f.grid._dragManager.pendingDropFiles.First),
+        Array.from(f.grid._dropOperations.pendingDropFiles.First),
         dropPosition
     );
     assert.deepEqual(
-        Array.from(f.grid._dragManager.pendingDropFiles.Second),
+        Array.from(f.grid._dropOperations.pendingDropFiles.Second),
         dropPosition
     );
 });

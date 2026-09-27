@@ -1,0 +1,497 @@
+/* DING: Desktop Icons New Generation for GNOME Shell
+ *
+ * Adw/Gtk4 Port Copyright (C) 2026 Sundeep Mediratta (smedius@gmail.com)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import {Gtk, Gdk, Gio, GLib} from '../dependencies/gi.js';
+import {_} from '../dependencies/gettext.js';
+
+export {DesktopDropOperations};
+
+/**
+ * Performs the desktop and filesystem effects selected for an accepted drop.
+ * DropSession owns negotiation; DragManager owns active local-drag movement.
+ */
+const DesktopDropOperations = class {
+    constructor(desktopManager) {
+        this._desktopManager = desktopManager;
+        this._mainApp = desktopManager.mainApp;
+        this._DesktopIconsUtil = desktopManager.DesktopIconsUtil;
+        this._DBusUtils = desktopManager.DBusUtils;
+        this._Prefs = desktopManager.Prefs;
+        this._Enums = desktopManager.Enums;
+        this._dbusManager = desktopManager.dbusManager;
+        this._clearPendingDropFiles();
+    }
+
+    // Desktop placement policy and pending folder-monitor state.
+
+    _gridCellCenterForDrop(xGlobalDestination, yGlobalDestination) {
+        for (const desktop of this._desktops) {
+            if (!desktop.coordinatesBelongToThisGrid(
+                xGlobalDestination,
+                yGlobalDestination
+            ))
+                continue;
+
+            const [X, Y] = desktop.getCoordinatesOfGridContaining(
+                xGlobalDestination,
+                yGlobalDestination,
+                true
+            );
+            return [
+                X + desktop._elementWidth / 2,
+                Y + desktop._elementHeight / 2,
+            ];
+        }
+
+        return [xGlobalDestination, yGlobalDestination];
+    }
+
+    desktopPositionForDrop([X, Y]) {
+        return this._Prefs.freePositionIcons
+            ? [X, Y]
+            : this._gridCellCenterForDrop(X, Y);
+    }
+
+    _beginPendingPlacement(dropPosition) {
+        this._clearPendingDropFiles();
+
+        // Register each candidate before creation so the folder monitor can
+        // place it. A failed attempt removes only the entry that it registered.
+        return {
+            beforeCreate: this._registerPendingDropFile.bind(
+                this,
+                [...dropPosition]
+            ),
+            creationFailed: this._removePendingDropFile.bind(this),
+        };
+    }
+
+    writeDroppedContent(dropContents, dropPosition) {
+        const pendingPlacement = this._beginPendingPlacement(dropPosition);
+        return this._DesktopIconsUtil.writeDroppedContentToDesktop(
+            this._desktopDir,
+            dropContents,
+            pendingPlacement
+        );
+    }
+
+    _clearPendingDropFiles() {
+        // A null prototype keeps every valid basename safe as a lookup key.
+        this._pendingDropFiles = Object.create(null);
+        this._pendingSelfCopyFiles = Object.create(null);
+    }
+
+    _registerPendingDropFile(dropPosition, file) {
+        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
+            return false;
+
+        const basename = file.get_basename();
+        if (Object.hasOwn(this._pendingDropFiles, basename))
+            return false;
+
+        this._pendingDropFiles[basename] = dropPosition;
+        return true;
+    }
+
+    _removePendingDropFile(file, wasRegistered) {
+        if (wasRegistered)
+            delete this._pendingDropFiles[file.get_basename()];
+    }
+
+    rememberFilePositionsForUndo(fileList = null) {
+        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
+            return;
+
+        this._clearPendingDropFiles();
+        fileList = fileList ?? this.currentSelection;
+        if (!fileList)
+            return;
+
+        for (const fileItem of fileList) {
+            this._pendingSelfCopyFiles[fileItem.fileName] = [
+                ...fileItem.savedCoordinates,
+                ...fileItem.normalCoordinates,
+                fileItem.monitorIndex,
+            ];
+        }
+    }
+
+    // Normalize the representations accepted by file drop routes.
+
+    fileURIsFromReferences(fileReferences, referenceFormat) {
+        if (!fileReferences)
+            return null;
+
+        let fileList;
+        if (referenceFormat === this._Enums.DndTargetInfo.GNOME_ICON_LIST) {
+            fileList = GLib.Uri.list_extract_uris(fileReferences);
+        } else if (referenceFormat ===
+            this._Enums.DndTargetInfo.DING_ICON_LIST) {
+            fileList = fileReferences.get_files().map(file => file.get_uri());
+        } else if (referenceFormat === this._Enums.DndTargetInfo.URI_LIST) {
+            fileList = GLib.Uri.list_extract_uris(fileReferences);
+        } else {
+            fileList = fileReferences.split('\n').map(reference => {
+                if (GLib.Uri.peek_scheme(reference))
+                    return reference;
+                return GLib.filename_to_uri(reference, null);
+            });
+        }
+
+        fileList = fileList.filter(Boolean);
+        return fileList.length ? fileList : null;
+    }
+
+    async prepareFilePlacement(
+        fileList,
+        dropCoordinates,
+        {filesWillBeCopied = false} = {}
+    ) {
+        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
+            return;
+
+        this._clearPendingDropFiles();
+        await Promise.all(fileList.map(async reference => {
+            const file = Gio.File.new_for_uri(reference);
+
+            if (!file.is_native()) {
+                this._registerPendingDropCoordinates(file, dropCoordinates);
+                return;
+            }
+
+            const info = new Gio.FileInfo();
+            info.set_attribute_string('metadata::desktop-icon-position', '');
+
+            if (dropCoordinates !== null) {
+                if (filesWillBeCopied) {
+                    this._registerPendingDropCoordinates(
+                        file,
+                        dropCoordinates
+                    );
+                    return;
+                }
+
+                info.set_attribute_string(
+                    'metadata::nautilus-drop-position',
+                    `${dropCoordinates[0]},${dropCoordinates[1]}`
+                );
+            }
+
+            try {
+                await file.set_attributes_async(
+                    info,
+                    Gio.FileQueryInfoFlags.NONE,
+                    GLib.PRIORITY_LOW,
+                    null
+                );
+            } catch (error) {
+                if (error.matches(
+                    Gio.IOErrorEnum,
+                    Gio.IOErrorEnum.NOT_FOUND
+                )) {
+                    this._registerPendingDropCoordinates(
+                        file,
+                        dropCoordinates
+                    );
+                }
+            }
+        }));
+    }
+
+    setPendingDropCoordinates(file, dropCoordinates) {
+        this._clearPendingDropFiles();
+        this._registerPendingDropCoordinates(file, dropCoordinates);
+    }
+
+    _registerPendingDropCoordinates(file, dropCoordinates) {
+        if (!dropCoordinates)
+            return;
+
+        const basename = file.get_basename();
+        let selfCopy = false;
+        for (const fileItem of this.currentWorkingList) {
+            if (fileItem.fileName !== basename)
+                continue;
+
+            this._pendingDropFiles[`${basename}COPYEXPECTED`] =
+                dropCoordinates;
+            this._pendingSelfCopyFiles[basename] = fileItem.savedCoordinates;
+            selfCopy = true;
+        }
+
+        if (!selfCopy)
+            this._pendingDropFiles[basename] = dropCoordinates;
+    }
+
+    async _getFsId(file) {
+        const info = await file.query_info_async(
+            'id::filesystem',
+            Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT,
+            null
+        ).catch(error => {
+            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                return null;
+            throw error;
+        });
+
+        return info?.get_attribute_string('id::filesystem') ?? null;
+    }
+
+    _desktopFsId() {
+        return this._getFsId(this._desktopDir);
+    }
+
+    async _fileIsOnDesktopFileSystem(file) {
+        const [fileFsId, desktopFsId] = await Promise.all([
+            this._getFsId(file),
+            this._desktopFsId(),
+        ]);
+
+        if (fileFsId === null)
+            return null;
+        if (fileFsId.startsWith('trash'))
+            return true;
+        return fileFsId === desktopFsId;
+    }
+
+    async handleFileDrop(
+        globalPosition,
+        fileReferences,
+        referenceFormat,
+        selectedAction,
+        isInAppDrag,
+        event
+    ) {
+        const forceCopy = selectedAction === Gdk.DragAction.COPY;
+        const fileList = this.fileURIsFromReferences(
+            fileReferences,
+            referenceFormat
+        );
+        const [X, Y] = this.desktopPositionForDrop(globalPosition);
+
+        if (!fileList)
+            return undefined;
+
+        if (selectedAction === Gdk.DragAction.MOVE || forceCopy) {
+            if (!isInAppDrag) {
+                await this.prepareFilePlacement(
+                    fileList,
+                    [X, Y],
+                    {filesWillBeCopied: forceCopy}
+                );
+            }
+
+            return this.copyOrMoveUris(
+                fileList,
+                this._desktopDir.get_uri(),
+                event,
+                {forceCopy}
+            );
+        }
+
+        const returnAction = selectedAction >= Gdk.DragAction.LINK
+            ? Gdk.DragAction.LINK
+            : Gdk.DragAction.COPY;
+        void this.askWhatToDoWithFiles(
+            fileList,
+            this._desktopDir.get_uri(),
+            X,
+            Y,
+            event
+        ).catch(error => logError(error));
+        return returnAction;
+    }
+
+    async copyOrMoveUris(uriList, destinationUri, event, {forceCopy = false} = {}) {
+        if (forceCopy) {
+            this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
+                uriList,
+                destinationUri,
+                event
+            );
+            return Gdk.DragAction.COPY;
+        }
+
+        const moveFiles = [];
+        const copyFiles = [];
+        await Promise.all(uriList.map(async uri => {
+            const file = Gio.File.new_for_uri(uri);
+            const onDesktopFileSystem =
+                await this._fileIsOnDesktopFileSystem(file);
+
+            if (onDesktopFileSystem === null) {
+                console.error(`Cannot Copy/Move, ${uri} does not exist`);
+                const header = _('Copy/Move Failed');
+                const text = _('{0} Does not exist').replace('{0}', uri);
+                this._dbusManager.doNotify(header, text);
+            } else if (onDesktopFileSystem) {
+                moveFiles.push(uri);
+            } else {
+                copyFiles.push(uri);
+            }
+        }));
+
+        if (moveFiles.length) {
+            this._DBusUtils.RemoteFileOperations.MoveURIsRemote(
+                moveFiles,
+                destinationUri,
+                event
+            );
+        }
+
+        if (copyFiles.length) {
+            this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
+                copyFiles,
+                destinationUri,
+                event
+            );
+        }
+
+        return moveFiles.length ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY;
+    }
+
+    async askWhatToDoWithFiles(
+        fileList,
+        destinationUri,
+        X,
+        Y,
+        event,
+        {desktopActions = true} = {}
+    ) {
+        const window = this._desktopManager.getDialogParentWindow();
+        this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+        const chooser = new Gtk.AlertDialog();
+        chooser.set_message(_('Choose Action for Files'));
+        chooser.buttons = [_('Move'), _('Copy'), _('Link'), _('Cancel')];
+        chooser.set_modal(false);
+        chooser.set_cancel_button(3);
+        chooser.set_default_button(3);
+
+        const cancellable = Gio.Cancellable.new();
+        this.dialogCancellable?.cancel();
+        this.dialogCancellable = cancellable;
+
+        const selectedAction = await new Promise(resolve => {
+            chooser.choose(window, cancellable, async (actor, result) => {
+                let action = Gtk.ResponseType.CANCEL;
+                try {
+                    const selectedButton = actor.choose_finish(result);
+                    if (selectedButton === 0) {
+                        action = Gdk.DragAction.MOVE;
+                        if (desktopActions)
+                            await this.prepareFilePlacement(fileList, [X, Y]);
+                        await this.copyOrMoveUris(
+                            fileList,
+                            destinationUri,
+                            event
+                        );
+                    } else if (selectedButton === 1) {
+                        action = Gdk.DragAction.COPY;
+                        if (desktopActions) {
+                            await this.prepareFilePlacement(
+                                fileList,
+                                [X, Y],
+                                {filesWillBeCopied: true}
+                            );
+                        }
+                        await this.copyOrMoveUris(
+                            fileList,
+                            destinationUri,
+                            event,
+                            {forceCopy: true}
+                        );
+                    } else if (selectedButton === 2) {
+                        action = Gdk.DragAction.LINK;
+                        await this.createSymbolicLinks(
+                            fileList,
+                            destinationUri,
+                            desktopActions ? [X, Y] : null
+                        );
+                    }
+                } catch (error) {
+                    if (!error.matches(
+                        Gio.IOErrorEnum,
+                        Gio.IOErrorEnum.CANCELLED
+                    )) {
+                        console.error(
+                            error,
+                            'Error choosing what to do with dropped files'
+                        );
+                    }
+                }
+                resolve(action);
+            });
+        });
+
+        this.dialogCancellable = null;
+        this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+        return selectedAction;
+    }
+
+    async createSymbolicLinks(fileList, destinationUri, dropPosition = null) {
+        const destination = Gio.File.new_for_uri(destinationUri);
+        const pendingPlacement = dropPosition
+            ? this._beginPendingPlacement(dropPosition)
+            : null;
+
+        try {
+            await this._DesktopIconsUtil.createSymbolicLinks(
+                destination,
+                fileList,
+                pendingPlacement
+            );
+        } catch (error) {
+            console.error(error, 'Error making symbolic links');
+            const header = _('Making SymLink Failed');
+            const text = _('Could not create symbolic link');
+            this._dbusManager.doNotify(header, text);
+        }
+    }
+
+    get pendingDropFiles() {
+        return this._pendingDropFiles;
+    }
+
+    set pendingDropFiles(files) {
+        this._pendingDropFiles = files;
+    }
+
+    get pendingSelfCopyFiles() {
+        return this._pendingSelfCopyFiles;
+    }
+
+    set pendingSelfCopyFiles(files) {
+        this._pendingSelfCopyFiles = files;
+    }
+
+    get currentSelection() {
+        return this._desktopManager.getCurrentSelection();
+    }
+
+    get currentWorkingList() {
+        return this._desktopManager.currentWorkingList;
+    }
+
+    get _desktops() {
+        return this._desktopManager._desktops;
+    }
+
+    get _desktopDir() {
+        return this._desktopManager.desktopDir;
+    }
+};

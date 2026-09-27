@@ -49,6 +49,7 @@ const DesktopIconItem = class {
     constructor(desktopManager, fileTypeEnum) {
         this._desktopManager = desktopManager;
         this._dragManager = desktopManager.dragManager;
+        this._dropOperations = desktopManager.dropOperations;
         this.DesktopIconsUtil = desktopManager.DesktopIconsUtil;
         this.FileUtils = desktopManager.FileUtils;
         this.Prefs = desktopManager.Prefs;
@@ -386,6 +387,12 @@ const DesktopIconItem = class {
 
     readSavedCoordinates() {
         this._parseSavedCoordinates([]);
+    }
+
+    forgetSavedCoordinates() {
+        // Update only the in-memory state. Drop placement will immediately
+        // replace it and persist the resulting desktop position.
+        this._parseSavedCoordinates(null);
     }
 
     readDropCoordinates() {

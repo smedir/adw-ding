@@ -9,6 +9,7 @@ export * as DesktopGrid from '../app/desktopGrid.js';
 export * as DesktopIconsUtil from '../app/utils/desktopIconsUtil.js';
 export * as DesktopManager from '../app/desktopManager.js';
 export * as DesktopMonitor from '../app/desktopFolderMonitor.js';
+export * as DesktopDropOperations from '../app/desktopDropOperations.js';
 export * as Enums from '../app/enums.js';
 export * as FileItemMenu from '../app/fileItemMenu.js';
 export * as FileUtils from '../utils/fileUtils.js';

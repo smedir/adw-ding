@@ -20,6 +20,7 @@ import {
     AppChooser,
     AskRenamePopup,
     AutoAr,
+    DesktopDropOperations,
     DesktopMenu,
     DesktopMonitor,
     DragManager,
@@ -68,6 +69,8 @@ const DesktopManager = class {
         this.ThumbnailLoader = Utils.ThumbnailLoader;
 
         // init methods
+        this.dropOperations =
+            new DesktopDropOperations.DesktopDropOperations(this);
         this.dragManager = new DragManager.DragManager(this);
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
@@ -1684,7 +1687,9 @@ const DesktopManager = class {
                         this.newItemDoRename.delete(fileItem.fileName);
                     this._renameWindow = null;
                 },
-                this.dragManager.setPendingDropCoordinates.bind(this),
+                this.dropOperations.setPendingDropCoordinates.bind(
+                    this.dropOperations
+                ),
                 {
                     FileUtils: this.FileUtils,
                     DesktopIconsUtil: this.DesktopIconsUtil,
@@ -1935,19 +1940,19 @@ const DesktopManager = class {
     }
 
     get pendingDropFiles() {
-        return this.dragManager.pendingDropFiles;
+        return this.dropOperations.pendingDropFiles;
     }
 
     set pendingDropFiles(object) {
-        this.dragManager.pendingDropFiles = object;
+        this.dropOperations.pendingDropFiles = object;
     }
 
     get pendingSelfCopyFiles() {
-        return this.dragManager.pendingSelfCopyFiles;
+        return this.dropOperations.pendingSelfCopyFiles;
     }
 
     set pendingSelfCopyFiles(object) {
-        this.dragManager.pendingSelfCopyFiles = object;
+        this.dropOperations.pendingSelfCopyFiles = object;
     }
 
     get writableByOthers() {

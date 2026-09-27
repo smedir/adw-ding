@@ -37,6 +37,7 @@ const DisplayGrid = class {
         this._desktopManager = desktopManager;
         this._mainapp = desktopManager.mainApp;
         this._dragManager = desktopManager.dragManager;
+        this._dropOperations = desktopManager.dropOperations;
         this.Prefs = this._desktopManager.Prefs;
         this.DesktopIconsUtil = this._desktopManager.DesktopIconsUtil;
         this.DBusUtils = this._desktopManager.DBusUtils;
@@ -1751,10 +1752,10 @@ const ControlGrid = class extends DrawGrid {
     }
 
     async _createDroppedContent(dropContents, destination) {
-        const dropPosition = this._dragManager.desktopPositionForDrop(
+        const dropPosition = this._dropOperations.desktopPositionForDrop(
             destination.globalPosition
         );
-        const contentWasWritten = await this._dragManager.writeDroppedContent(
+        const contentWasWritten = await this._dropOperations.writeDroppedContent(
             dropContents,
             dropPosition
         );
@@ -1772,7 +1773,7 @@ const ControlGrid = class extends DrawGrid {
     _moveDroppedDesktopIcons(drop, destination, selectedAction) {
         const [xOrigin, yOrigin] =
             this._dragManager.dragItem.getCoordinates().slice(0, 3);
-        const [X, Y] = this._dragManager.desktopPositionForDrop(
+        const [X, Y] = this._dropOperations.desktopPositionForDrop(
             destination.globalPosition
         );
 
@@ -1858,6 +1859,7 @@ const ControlGrid = class extends DrawGrid {
 
         widgetDragController.connect('drag-begin', () => {
             this._dragManager.onReleaseButton(this);
+            this._dropOperations.rememberFilePositionsForUndo();
             this._dragManager.onDragBegin(clickItem);
         });
 
@@ -2093,17 +2095,31 @@ const ControlGrid = class extends DrawGrid {
         dragItem
     ) {
         const [X, Y] = this.coordinatesLocalToGlobal(x, y);
+        this._dragManager.onDragLeave();
+
+        if (referenceFormat === this.Enums.DndTargetInfo.DING_ICON_LIST &&
+            gdkDropAction === Gdk.DragAction.MOVE) {
+            const [originX, originY] = dragItem.getCoordinates().slice(0, 3);
+            const [dropX, dropY] =
+                this._dropOperations.desktopPositionForDrop([X, Y]);
+            this._dragManager.doMoveWithDragAndDrop(
+                originX,
+                originY,
+                dropX,
+                dropY
+            );
+            return Gdk.DragAction.MOVE;
+        }
+
         const returnAction =
-            await this._dragManager
-                .onDragDataReceived(
-                    X, Y,
-                    x, y,
+            await this._dropOperations
+                .handleFileDrop(
+                    [X, Y],
                     fileReferences,
                     referenceFormat,
                     gdkDropAction,
                     isInAppDrag,
-                    event,
-                    dragItem
+                    event
                 )
                 .catch(e => console.error(e));
         return returnAction;

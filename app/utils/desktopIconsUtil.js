@@ -1110,6 +1110,30 @@ const DesktopIconsUtil = class {
     }
 
     /**
+     * Create collision-free symbolic links for a file-reference operation.
+     *
+     * @param {Gio.File} directory destination directory
+     * @param {string[]} fileReferences source URIs
+     * @param {?object} pendingPlacement optional desktop placement callbacks
+     * @returns {Promise<Gio.File[]>} created symbolic links
+     */
+    createSymbolicLinks(
+        directory,
+        fileReferences,
+        pendingPlacement = null
+    ) {
+        return Promise.all(fileReferences.map(reference => {
+            const source = Gio.File.new_for_uri(reference);
+            return this.FileUtils.createUniqueSymbolicLink(
+                directory,
+                source,
+                null,
+                pendingPlacement
+            );
+        }));
+    }
+
+    /**
      * Create a uniquely named HTML link; optional metadata failures are nonfatal.
      *
      * @param {Gio.File} directory target desktop directory

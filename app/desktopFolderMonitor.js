@@ -563,6 +563,10 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         }
 
         if (basename in this._pendingDropFiles) {
+            // This file was created by the current drop. Copies and symbolic
+            // links can expose desktop-position metadata from their source;
+            // discard it so the current drop position takes precedence.
+            fileItem.forgetSavedCoordinates();
             fileItem.dropCoordinates = this._pendingDropFiles[basename];
             delete this._pendingDropFiles[basename];
             return;
@@ -577,6 +581,9 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             if (basenameStart) {
                 for (let fileName of Object.keys(this._pendingDropFiles)) {
                     if (fileName.startsWith(basenameStart)) {
+                        // Collision-renamed copies must also use the position
+                        // of the current drop instead of inherited metadata.
+                        fileItem.forgetSavedCoordinates();
                         fileItem.dropCoordinates =
                             this._pendingDropFiles[fileName];
 
