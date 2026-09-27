@@ -271,9 +271,19 @@ export async function writeExclusive(file, bytes, cancellable = null) {
  * @param filename
  * @param bytes
  * @param cancellable
+ * @param creationObserver optional callbacks for collision candidates.
+ * `beforeCreate(file)` runs before exclusive creation and returns an ownership
+ * marker. If that candidate fails, `creationFailed(file, marker)` receives the
+ * same marker so the caller can undo only that attempt's registration.
  * @returns {Promise<Gio.File>} created file
  */
-export async function createUniqueFile(directory, filename, bytes, cancellable = null) {
+export async function createUniqueFile(
+    directory,
+    filename,
+    bytes,
+    cancellable = null,
+    creationObserver = null
+) {
     if (!filename || filename === '.' || filename === '..' || filename.includes('/') || filename.includes('\0'))
         throw new Error('Expected a single filename');
     try {
@@ -284,11 +294,15 @@ export async function createUniqueFile(directory, filename, bytes, cancellable =
     }
     for (let index = 0; ; index++) {
         const file = directory.get_child(collisionName(filename, index));
+        const creationRegistration = creationObserver?.beforeCreate(file);
         try {
             // eslint-disable-next-line no-await-in-loop
             await writeExclusive(file, bytes, cancellable);
             return file;
         } catch (e) {
+            // A collision may be a basename already registered by an earlier
+            // file in this batch. Only undo what this attempt registered.
+            creationObserver?.creationFailed(file, creationRegistration);
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
                 throw e;
         }

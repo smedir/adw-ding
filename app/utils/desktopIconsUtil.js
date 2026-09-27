@@ -1016,15 +1016,19 @@ const DesktopIconsUtil = class {
      *
      * @param {Gio.File} directory desktop directory
      * @param {object} data suggested name and owned bytes
-     * @param {?number[]} coordinates drop position
+     * @param {?object} pendingPlacement callbacks that register the candidate
+     * basename with its pending desktop position
      * @returns {Promise<Gio.File>} created file
      */
-    async createContentFile(directory, data, coordinates) {
+    createContentFile(directory, data, pendingPlacement = null) {
         const name = this.linkBasename(data.name, null);
-        const file = await this.FileUtils.createUniqueFile(directory, name, data.bytes);
-        await this.FileUtils.setDropPosition(file, coordinates)
-            .catch(() => {});
-        return file;
+        return this.FileUtils.createUniqueFile(
+            directory,
+            name,
+            data.bytes,
+            null,
+            pendingPlacement
+        );
     }
 
     droppedTextFilename(text) {
@@ -1035,13 +1039,16 @@ const DesktopIconsUtil = class {
         return this.FileUtils.sanitizeFilename(firstWords, 'Dragged Text');
     }
 
-    async createDroppedTextFile(directory, text, coordinates) {
+    createDroppedTextFile(directory, text, pendingPlacement = null) {
         const filename = this.droppedTextFilename(text);
         const bytes = new GLib.Bytes(new TextEncoder().encode(text));
-        const file = await this.FileUtils.createUniqueFile(directory, filename, bytes);
-        await this.FileUtils.setDropPosition(file, coordinates)
-            .catch(() => {});
-        return file;
+        return this.FileUtils.createUniqueFile(
+            directory,
+            filename,
+            bytes,
+            null,
+            pendingPlacement
+        );
     }
 
     /**
@@ -1049,14 +1056,20 @@ const DesktopIconsUtil = class {
      *
      * @param {Gio.File} directory target desktop directory
      * @param {DropContents} contents decoded drop contents
-     * @param {?number[]} coordinates global desktop coordinates
+     * @param {object} pendingPlacement callbacks that register each candidate
+     * basename with its pending desktop position before the folder monitor can
+     * observe the created file
      * @returns {Promise<boolean>} whether supported contents were written
      */
-    async writeDroppedContentToDesktop(directory, contents, coordinates) {
+    async writeDroppedContentToDesktop(directory, contents, pendingPlacement) {
         const types = this.Enums.DropContentsType;
 
         if (contents.type === types.FILE_CONTENT) {
-            await this.createContentFile(directory, contents, coordinates);
+            await this.createContentFile(
+                directory,
+                contents,
+                pendingPlacement
+            );
             return true;
         }
 
@@ -1077,7 +1090,7 @@ const DesktopIconsUtil = class {
                 await this.createLinkFile(
                     directory,
                     link,
-                    coordinates,
+                    pendingPlacement,
                     customIconURI
                 );
             }
@@ -1088,7 +1101,7 @@ const DesktopIconsUtil = class {
             await this.createDroppedTextFile(
                 directory,
                 contents.text,
-                coordinates
+                pendingPlacement
             );
             return true;
         }
@@ -1101,14 +1114,26 @@ const DesktopIconsUtil = class {
      *
      * @param {Gio.File} directory target desktop directory
      * @param {object} link validated URL and title
-     * @param {?number[]} coordinates drop position
+     * @param {?object} pendingPlacement callbacks that register the candidate
+     * basename with its pending desktop position
      * @param {?string} customIconURI persistent custom-icon URI
      * @returns {Promise<Gio.File>} created file
      */
-    async createLinkFile(directory, link, coordinates, customIconURI = null) {
+    async createLinkFile(
+        directory,
+        link,
+        pendingPlacement = null,
+        customIconURI = null
+    ) {
         const basename = this.linkBasename(link.title, link.url);
         const bytes = new GLib.Bytes(new TextEncoder().encode(WebUtils.linkHTML(link.url, link.title)));
-        const file = await this.FileUtils.createUniqueFile(directory, `${basename}.html`, bytes);
+        const file = await this.FileUtils.createUniqueFile(
+            directory,
+            `${basename}.html`,
+            bytes,
+            null,
+            pendingPlacement
+        );
         if (customIconURI) {
             await this.FileUtils.setStringAttribute(
                 file,
@@ -1116,8 +1141,6 @@ const DesktopIconsUtil = class {
                 customIconURI
             ).catch(() => {});
         }
-        await this.FileUtils.setDropPosition(file, coordinates)
-            .catch(() => {});
         return file;
     }
 };

@@ -446,7 +446,7 @@ assert(!rawCreated.get_basename().startsWith('.'), 'Supplied names must be visib
 const [rawBytes] = rawCreated.load_bytes(null);
 assert(rawBytes.equal(rawFile.bytes), 'Raw contents survive unchanged');
 const imageFiles = await Promise.all([
-    desktopUtils.createContentFile(directory, picture, [10, 20]),
+    desktopUtils.createContentFile(directory, picture, null),
     desktopUtils.createContentFile(directory, picture, null),
 ]);
 equal(imageFiles.map(file => file.get_basename()).sort(), ['Image 1.png', 'Image.png']);
@@ -462,7 +462,7 @@ for (const archive of archives) {
 const permissions = rawCreated.query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
 equal(permissions.get_attribute_uint32('unix::mode') & 0o111, 0);
 const created = await Promise.all([
-    createLinkFile(directory, {url, title}, [10, 20]),
+    createLinkFile(directory, {url, title}, null),
     createLinkFile(directory, {url, title}, null),
 ]);
 equal(created.map(file => file.get_basename()).sort(), [`${title} 1.html`, `${title}.html`]);
@@ -480,15 +480,39 @@ equal(descriptiveLinks.map(file => file.get_basename()).sort(),
     ['agnar_stands.svg 1.html', 'agnar_stands.svg.html']);
 const [, contents] = created[0].load_contents(null);
 equal(new TextDecoder().decode(contents), linkHTML(url, title));
-const unsupported = directory.get_child('unsupported.html');
-const originalChild = directory.get_child.bind(directory);
-directory.get_child = name => {
-    const file = originalChild(name);
-    file.set_attributes_async = () => Promise.reject(new Error('Metadata unsupported'));
-    return file;
+const creationAttempts = [];
+const pendingFiles = new Set();
+const pendingPlacement = {
+    beforeCreate(file) {
+        const basename = file.get_basename();
+        creationAttempts.push(basename);
+        if (pendingFiles.has(basename))
+            return false;
+        pendingFiles.add(basename);
+        return true;
+    },
+    creationFailed(file, wasRegistered) {
+        if (wasRegistered)
+            pendingFiles.delete(file.get_basename());
+    },
 };
-await createLinkFile(directory, {url, title: 'unsupported'}, [0, 0]);
-assert(unsupported.query_exists(null), 'Position metadata failure must preserve link');
+await desktopUtils.writeDroppedContentToDesktop(directory, {
+    type: Enums.DropContentsType.WEB_LINKS,
+    links: [
+        {url, title: 'Placed link'},
+        {url, title: 'Placed link'},
+    ],
+    customIcon: null,
+}, pendingPlacement);
+equal(creationAttempts, [
+    'Placed link.html',
+    'Placed link.html',
+    'Placed link 1.html',
+]);
+equal([...pendingFiles].sort(), [
+    'Placed link 1.html',
+    'Placed link.html',
+]);
 
 const events = [];
 const completion = fakeDrop({});

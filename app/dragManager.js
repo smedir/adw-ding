@@ -32,8 +32,7 @@ const DragManager = class {
         this._GnomeShellDragDrop = this._desktopManager.GnomeShellDragDrop;
         this._Enums = this._desktopManager.Enums;
         this._dbusManager = this._desktopManager.dbusManager;
-        this._pendingDropFiles = {};
-        this._pendingSelfCopyFiles = {};
+        this._clearPendingDropFiles();
         this.pointerX = 0;
         this.pointerY = 0;
         this._dragList = null;
@@ -48,8 +47,7 @@ const DragManager = class {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
-        this._pendingDropFiles = {};
-        this._pendingSelfCopyFiles = {};
+        this._clearPendingDropFiles();
 
         fileList = fileList ? fileList : this.currentSelection;
 
@@ -152,11 +150,45 @@ const DragManager = class {
     }
 
     writeDroppedContent(dropContents, dropPosition) {
+        this._clearPendingDropFiles();
+        // Register each candidate before creation so the folder monitor can
+        // place it. A failed attempt removes only the entry that it registered.
+        const pendingPlacement = {
+            beforeCreate: this._registerPendingDropFile.bind(
+                this,
+                [...dropPosition]
+            ),
+            creationFailed: this._removePendingDropFile.bind(this),
+        };
+
         return this._DesktopIconsUtil.writeDroppedContentToDesktop(
             this._desktopDir,
             dropContents,
-            dropPosition
+            pendingPlacement
         );
+    }
+
+    _clearPendingDropFiles() {
+        // A null prototype keeps every valid basename safe as a lookup key.
+        this._pendingDropFiles = Object.create(null);
+        this._pendingSelfCopyFiles = Object.create(null);
+    }
+
+    _registerPendingDropFile(dropPosition, file) {
+        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
+            return false;
+
+        const basename = file.get_basename();
+        if (Object.hasOwn(this._pendingDropFiles, basename))
+            return false;
+
+        this._pendingDropFiles[basename] = dropPosition;
+        return true;
+    }
+
+    _removePendingDropFile(file, wasRegistered) {
+        if (wasRegistered)
+            delete this._pendingDropFiles[file.get_basename()];
     }
 
     async _getFsId(file) {
@@ -303,14 +335,13 @@ const DragManager = class {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
-        this.pendingDropFiles = {};
-        this.pendingSelfCopyFiles = {};
+        this._clearPendingDropFiles();
 
         await Promise.all(fileList.map(async element => {
             const file = Gio.File.new_for_uri(element);
 
             if (!file.is_native()) {
-                this.setPendingDropCoordinates(file, dropCoordinates);
+                this._registerPendingDropCoordinates(file, dropCoordinates);
                 return;
             }
 
@@ -324,7 +355,10 @@ const DragManager = class {
                         `${dropCoordinates[0]},${dropCoordinates[1]}`
                     );
                 } else {
-                    this.setPendingDropCoordinates(file, dropCoordinates);
+                    this._registerPendingDropCoordinates(
+                        file,
+                        dropCoordinates
+                    );
                     return;
                 }
             }
@@ -335,19 +369,25 @@ const DragManager = class {
                     GLib.PRIORITY_LOW,
                     null);
             } catch (e) {
-                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                    this.setPendingDropCoordinates(file, dropCoordinates);
+                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                    this._registerPendingDropCoordinates(
+                        file,
+                        dropCoordinates
+                    );
+                }
             }
         }));
     }
 
     setPendingDropCoordinates(file, dropCoordinates) {
+        this._clearPendingDropFiles();
+        this._registerPendingDropCoordinates(file, dropCoordinates);
+    }
+
+    _registerPendingDropCoordinates(file, dropCoordinates) {
         if (!dropCoordinates)
             return;
         const basename = file.get_basename();
-
-        this._pendingDropFiles = {};
-        this._pendingSelfCopyFiles = {};
 
         let selfCopy = false;
         this.currentWorkingList.forEach(fileItem => {

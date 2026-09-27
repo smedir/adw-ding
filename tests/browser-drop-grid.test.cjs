@@ -570,24 +570,69 @@ test('text completion is awaited; failed creation finishes with zero', async () 
     assert.deepEqual(f.results, [{finish: 0}, 'cleanup']);
 });
 
-test('created content retains the existing grid placement policy', async () => {
+test('all files created by one drop share its policy-adjusted anchor', async () => {
     for (const [freePositionIcons, expectedPosition] of [
         [false, [150, 250]],
         [true, [149, 249]],
     ]) {
         const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
         f.grid.Prefs.freePositionIcons = freePositionIcons;
-        let writtenPosition;
+        const createdFiles = [
+            {get_basename: () => 'First'},
+            {get_basename: () => 'Second'},
+            {get_basename: () => 'Failed'},
+        ];
         f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
-        (_directory, _contents, position) => {
-            writtenPosition = position;
+        (_directory, _contents, pendingPlacement) => {
+            let failedRegistration;
+            for (const file of createdFiles)
+                failedRegistration = pendingPlacement.beforeCreate(file);
+            pendingPlacement.creationFailed(
+                createdFiles[2],
+                failedRegistration
+            );
             return Promise.resolve(true);
         };
 
         assert.equal(f.emit('drop', 149, 249), true);
         await settle();
-        assert.deepEqual(Array.from(writtenPosition), expectedPosition);
+        assert.deepEqual(
+            Array.from(f.grid._dragManager.pendingDropFiles.First),
+            expectedPosition
+        );
+        assert.deepEqual(
+            Array.from(f.grid._dragManager.pendingDropFiles.Second),
+            expectedPosition
+        );
+        assert.equal('Failed' in f.grid._dragManager.pendingDropFiles, false);
     }
+});
+
+test('external file batches retain the shared anchor for every basename', () => {
+    const f = fixture(['text/uri-list'], {
+        type: 'file-references',
+        references: 'file:///tmp/First\nfile:///tmp/Second',
+        format: 'text/uri-list',
+    });
+    const dropPosition = [120, 240];
+    f.grid._desktopManager.currentWorkingList = [];
+    f.grid._dragManager._clearPendingDropFiles();
+
+    for (const basename of ['First', 'Second']) {
+        f.grid._dragManager._registerPendingDropCoordinates(
+            {get_basename: () => basename},
+            dropPosition
+        );
+    }
+
+    assert.deepEqual(
+        Array.from(f.grid._dragManager.pendingDropFiles.First),
+        dropPosition
+    );
+    assert.deepEqual(
+        Array.from(f.grid._dragManager.pendingDropFiles.Second),
+        dropPosition
+    );
 });
 
 test('browser links reject item targets and sources that cannot COPY', () => {
