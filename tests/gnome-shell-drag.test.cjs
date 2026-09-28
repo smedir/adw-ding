@@ -95,13 +95,24 @@ function fixture({coordinates, target} = {}) {
     };
 }
 
-test('destroy always restores the default shell cursor', () => {
+test('destroy leaves the native cursor untouched when Shell did not own it', () => {
     const {shellDrag, cursors} = fixture();
     shellDrag._dockUriSpringTimerID = 0;
 
     shellDrag.destroy();
 
-    assert.deepEqual(cursors, ['default']);
+    assert.deepEqual(cursors, []);
+});
+
+test('destroy restores a cursor previously set for a Shell target', () => {
+    const {shellDrag, cursors} = fixture();
+    shellDrag._dockUriSpringTimerID = 0;
+    shellDrag._currentDesktopFileAppPath = 'file:///destination';
+    shellDrag._setShellDropCursor();
+
+    shellDrag.destroy();
+
+    assert.deepEqual(cursors, ['move', 'default']);
 });
 
 test('a late shell-target reply cannot change the cursor after destroy', async () => {
@@ -114,19 +125,51 @@ test('a late shell-target reply cannot change the cursor after destroy', async (
     target.resolve('file:///destination');
     await poll;
 
-    assert.deepEqual(cursors, ['default']);
+    assert.deepEqual(cursors, []);
     assert.equal(shellDrag._currentDesktopFileAppPath, null);
+});
+
+test('no Shell target leaves native GTK cursor negotiation untouched', async () => {
+    const {shellDrag, cursors} = fixture();
+
+    await shellDrag._lookOffLeftEdgeForDrop([100, 100]);
+
+    assert.deepEqual(cursors, []);
+    assert.equal(shellDrag._currentDesktopFileAppPath, null);
+});
+
+test('the DBus null sentinel does not claim the Shell cursor', async () => {
+    const target = {promise: Promise.resolve('null')};
+    const {shellDrag, cursors} = fixture({target});
+
+    await shellDrag._lookOffLeftEdgeForDrop([100, 100]);
+
+    assert.deepEqual(cursors, []);
+    assert.equal(shellDrag._currentDesktopFileAppPath, null);
+});
+
+test('leaving a recognized Shell target releases its cursor once', () => {
+    const {shellDrag, cursors} = fixture();
+    shellDrag._currentDesktopFileAppPath = 'file:///destination';
+    shellDrag._setShellDropCursor();
+    shellDrag._currentDesktopFileAppPath = null;
+
+    shellDrag._setShellDropCursor();
+    shellDrag._setShellDropCursor();
+
+    assert.deepEqual(cursors, ['move', 'default']);
 });
 
 test('a recognized shell drop returns true synchronously and resets its cursor', () => {
     const {shellDrag, cursors, copies} = fixture();
     shellDrag._currentDesktopFileAppPath = 'file:///destination';
+    shellDrag._setShellDropCursor();
 
     const handled = shellDrag.completeGnomeShellDrop();
 
     assert.equal(handled, true);
     assert.equal(handled instanceof Promise, false);
-    assert.deepEqual(cursors, ['default']);
+    assert.deepEqual(cursors, ['move', 'default']);
     assert.equal(copies.length, 1);
     assert.equal(copies[0][1], 'file:///destination');
 });

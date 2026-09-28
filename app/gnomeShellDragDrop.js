@@ -23,6 +23,7 @@ const GnomeShellDrag = class {
     constructor(desktopManager) {
         this._DBusUtils = desktopManager.DBusUtils;
         this._destroyed = false;
+        this._ownsShellCursor = false;
 
         if (!this._DBusUtils.RemoteExtensionControl.isAvailable)
             return;
@@ -48,7 +49,7 @@ const GnomeShellDrag = class {
 
         this._destroyed = true;
         this._stopMonitoringDockUriNavigation();
-        this._setShellDropCursor(this._Enums.ShellDropCursor.DEFAULT);
+        this._releaseShellDropCursor();
     }
 
     _startMonitoringDockUriNavigation() {
@@ -86,6 +87,9 @@ const GnomeShellDrag = class {
                     .getDropTargetAppInfoDesktopFile(leftEdge)
                     .catch(e => console.error(e));
 
+            if (shellDropTarget === 'null')
+                shellDropTarget = null;
+
             if (this._destroyed)
                 return;
 
@@ -112,7 +116,7 @@ const GnomeShellDrag = class {
         ) {
             const stopID = this._dockUriSpringTimerID;
             this._dockUriSpringTimerID = 0;
-            this._setShellDropCursor(this._Enums.ShellDropCursor.DEFAULT);
+            this._releaseShellDropCursor();
 
             if (stopID)
                 GLib.Source.remove(stopID);
@@ -208,14 +212,16 @@ const GnomeShellDrag = class {
             return;
 
         if (cursor) {
-            this._DBusUtils.RemoteExtensionControl.setDragCursor(cursor);
+            if (cursor === this._Enums.ShellDropCursor.DEFAULT)
+                this._releaseShellDropCursor();
+            else
+                this._applyShellDropCursor(cursor);
 
             return;
         }
 
         if (!this._currentDesktopFileAppPath) {
-            this._DBusUtils.RemoteExtensionControl
-            .setDragCursor(this._Enums.ShellDropCursor.NODROP);
+            this._releaseShellDropCursor();
 
             return;
         }
@@ -235,8 +241,9 @@ const GnomeShellDrag = class {
                         ' cannot set shell cursor'
                     );
 
-                    this._DBusUtils.RemoteExtensionControl
-                    .setDragCursor(this._Enums.ShellDropCursor.NODROP);
+                    this._applyShellDropCursor(
+                        this._Enums.ShellDropCursor.NODROP
+                    );
 
                     return;
                 }
@@ -250,8 +257,9 @@ const GnomeShellDrag = class {
                     );
 
                 if (object.canopenFile) {
-                    this._DBusUtils.RemoteExtensionControl
-                    .setDragCursor(this._Enums.ShellDropCursor.COPY);
+                    this._applyShellDropCursor(
+                        this._Enums.ShellDropCursor.COPY
+                    );
 
                     return;
                 } else if (
@@ -259,26 +267,30 @@ const GnomeShellDrag = class {
                     .endsWith('Nautilus.desktop') &&
                     this._Prefs.openFolderOnDndHover
                 ) {
-                    this._DBusUtils.RemoteExtensionControl
-                    .setDragCursor(this._Enums.ShellDropCursor.MOVE);
+                    this._applyShellDropCursor(
+                        this._Enums.ShellDropCursor.MOVE
+                    );
 
                     return;
                 } else {
-                    this._DBusUtils.RemoteExtensionControl
-                    .setDragCursor(this._Enums.ShellDropCursor.NODROP);
+                    this._applyShellDropCursor(
+                        this._Enums.ShellDropCursor.NODROP
+                    );
                 }
             } else if (
                 this._currentDesktopFileAppPath.startsWith('file://') ||
                 this._currentDesktopFileAppPath.startsWith('davs://') ||
                 this._currentDesktopFileAppPath.startsWith('trash://')
             ) {
-                this._DBusUtils.RemoteExtensionControl
-                .setDragCursor(this._Enums.ShellDropCursor.MOVE);
+                this._applyShellDropCursor(
+                    this._Enums.ShellDropCursor.MOVE
+                );
 
                 return;
             } else {
-                this._DBusUtils.RemoteExtensionControl
-                .setDragCursor(this._Enums.ShellDropCursor.NODROP);
+                this._applyShellDropCursor(
+                    this._Enums.ShellDropCursor.NODROP
+                );
 
                 return;
             }
@@ -288,8 +300,22 @@ const GnomeShellDrag = class {
             );
         }
 
-        this._DBusUtils.RemoteExtensionControl
-        .setDragCursor(this._Enums.ShellDropCursor.NODROP);
+        this._applyShellDropCursor(this._Enums.ShellDropCursor.NODROP);
+    }
+
+    _applyShellDropCursor(cursor) {
+        this._DBusUtils.RemoteExtensionControl.setDragCursor(cursor);
+        this._ownsShellCursor = true;
+    }
+
+    _releaseShellDropCursor() {
+        if (!this._ownsShellCursor)
+            return;
+
+        this._DBusUtils.RemoteExtensionControl.setDragCursor(
+            this._Enums.ShellDropCursor.DEFAULT
+        );
+        this._ownsShellCursor = false;
     }
 
     completeGnomeShellDrop() {
