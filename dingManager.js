@@ -915,9 +915,11 @@ var DingExtensionService = class {
         this.geometryUpdate = updateDesktopGeometryCB;
         this.setWidgetLayerRaisedCB = setWidgetLayerRaisedCB;
         this.synthesizeHover = new SynthesizeHover();
+        this._shellDragCursorActor = null;
     }
 
     disable() {
+        this.setDragCursor('default');
         this.synthesizeHover.disable();
     }
 
@@ -989,23 +991,38 @@ var DingExtensionService = class {
     }
 
     setDragCursor(cursor) {
-        const actor = global.get_stage().get_grab_actor?.();
+        const currentGrabActor = global.get_stage().get_grab_actor();
         const CursorType = Clutter.CursorType;
+        let cursorType;
 
         switch (cursor) {
         case 'dndMoveCursor':
-            actor?.set_cursor_type(CursorType.MOVE);
+            cursorType = CursorType.MOVE;
             break;
         case 'dndCopyCursor':
-            actor?.set_cursor_type(CursorType.COPY);
+            cursorType = CursorType.COPY;
             break;
         case 'dndNoDropCursor':
-            actor?.set_cursor_type(CursorType.NO_DROP);
+            cursorType = CursorType.NO_DROP;
             break;
         default:
-            actor?.set_cursor_type(CursorType.DEFAULT);
-            break;
+            cursorType = CursorType.DEFAULT;
         }
+
+        if (cursorType === CursorType.DEFAULT) {
+            // The D-Bus reset can arrive after GTK releases the grab. Reset
+            // the same actor whose cursor we changed during the drag.
+            const dragActor = this._shellDragCursorActor ?? currentGrabActor;
+            dragActor?.set_cursor_type(cursorType);
+            this._shellDragCursorActor = null;
+            return;
+        }
+
+        if (!currentGrabActor)
+            return;
+
+        this._shellDragCursorActor = currentGrabActor;
+        currentGrabActor.set_cursor_type(cursorType);
     }
 
     getShellGlobalCoordinates() {

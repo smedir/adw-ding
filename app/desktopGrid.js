@@ -1865,21 +1865,22 @@ const ControlGrid = class extends DrawGrid {
 
         widgetDragController.connect(
             'drag-cancel',
-            async (actor, drag, reason) => {
+            (actor, drag, reason) => {
                 if (reason === Gdk.DragCancelReason.NO_TARGET ||
                     reason === Gdk.DragCancelReason.ERROR) {
-                    const gnomedropDetected =
-                        await this._dragManager.gnomeShellDrag
-                        ?.completeGnomeShellDrop()
-                        .catch(e => console.error(e));
+                    const shellDropHandled =
+                        this._dragManager.gnomeShellDrag
+                        ?.completeGnomeShellDrop() ?? false;
 
-                    if (gnomedropDetected)
+                    if (shellDropHandled) {
+                        // GTK accepts that we handled the failed drag, but on
+                        // Wayland the compositor has already cancelled it, so
+                        // this cannot prevent the return animation.
                         return true;
-                    else
-                        return false;
-                } else {
-                    return false;
+                    }
                 }
+
+                return false;
             }
         );
 
