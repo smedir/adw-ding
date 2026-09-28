@@ -33,7 +33,7 @@ const DesktopDropOperations = class {
         this._Prefs = desktopManager.Prefs;
         this._Enums = desktopManager.Enums;
         this._dbusManager = desktopManager.dbusManager;
-        this._clearPendingDropFiles();
+        this._resetPendingFilePositions();
     }
 
     // Desktop placement policy and pending folder-monitor state.
@@ -66,23 +66,24 @@ const DesktopDropOperations = class {
             : this._gridCellCenterForDrop(X, Y);
     }
 
-    _beginPendingPlacement(dropPosition) {
-        this._clearPendingDropFiles();
-        this._rememberExistingFilePositions();
+    _createFilePlacementCallbacks(dropPosition) {
+        this._resetPendingFilePositions();
+        this._preserveExistingFilePositions();
 
         // Register each candidate before creation so the folder monitor can
         // place it. A failed attempt removes only the entry that it registered.
         return {
-            beforeCreate: this._registerPendingDropFile.bind(
+            beforeCreate: this._registerNewFilePosition.bind(
                 this,
                 [...dropPosition]
             ),
-            creationFailed: this._removePendingDropFile.bind(this),
+            creationFailed: this._removeNewFilePosition.bind(this),
         };
     }
 
     writeDroppedContent(dropContents, dropPosition) {
-        const pendingPlacement = this._beginPendingPlacement(dropPosition);
+        const pendingPlacement =
+            this._createFilePlacementCallbacks(dropPosition);
         return this._DesktopIconsUtil.writeDroppedContentToDesktop(
             this._desktopDir,
             dropContents,
@@ -90,37 +91,37 @@ const DesktopDropOperations = class {
         );
     }
 
-    _clearPendingDropFiles() {
+    _resetPendingFilePositions() {
         // A null prototype keeps every valid basename safe as a lookup key.
-        this._pendingDropFiles = Object.create(null);
-        this._pendingSelfCopyFiles = Object.create(null);
+        this._positionsForNewFiles = Object.create(null);
+        this._positionsForExistingFiles = Object.create(null);
     }
 
-    _registerPendingDropFile(dropPosition, file) {
+    _registerNewFilePosition(dropPosition, file) {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return false;
 
         const basename = file.get_basename();
-        if (Object.hasOwn(this._pendingDropFiles, basename))
+        if (Object.hasOwn(this._positionsForNewFiles, basename))
             return false;
 
-        this._pendingDropFiles[basename] = dropPosition;
+        this._positionsForNewFiles[basename] = dropPosition;
         return true;
     }
 
-    _removePendingDropFile(file, wasRegistered) {
+    _removeNewFilePosition(file, wasRegistered) {
         if (wasRegistered)
-            delete this._pendingDropFiles[file.get_basename()];
+            delete this._positionsForNewFiles[file.get_basename()];
     }
 
-    _rememberExistingFilePositions() {
+    _preserveExistingFilePositions() {
         for (const fileItem of this.currentWorkingList) {
             if (fileItem.savedCoordinates === null) {
-                this._pendingSelfCopyFiles[fileItem.fileName] = null;
+                this._positionsForExistingFiles[fileItem.fileName] = null;
                 continue;
             }
 
-            this._pendingSelfCopyFiles[fileItem.fileName] = [
+            this._positionsForExistingFiles[fileItem.fileName] = [
                 ...fileItem.savedCoordinates,
                 ...fileItem.normalCoordinates,
                 fileItem.monitorIndex,
@@ -132,8 +133,8 @@ const DesktopDropOperations = class {
         // DING registers placement before starting copy, move, or link work.
         // Exact names cover known destinations; COPYEXPECTED covers collision
         // names that Nautilus chooses while copying.
-        if (Object.hasOwn(this._pendingSelfCopyFiles, basename) ||
-            Object.hasOwn(this._pendingDropFiles, basename))
+        if (Object.hasOwn(this._positionsForExistingFiles, basename) ||
+            Object.hasOwn(this._positionsForNewFiles, basename))
             return true;
 
         const collisionSuffix = /\(.*\)[^()]*$/;
@@ -142,23 +143,23 @@ const DesktopDropOperations = class {
             return false;
 
         const basenameStart = basename.slice(0, suffixPosition - 1);
-        return Object.keys(this._pendingDropFiles).some(fileName =>
+        return Object.keys(this._positionsForNewFiles).some(fileName =>
             fileName.endsWith('COPYEXPECTED') &&
             fileName.startsWith(basenameStart)
         );
     }
 
-    rememberFilePositionsForUndo(fileList = null) {
+    rememberSelectedFilePositionsForUndo(fileList = null) {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
-        this._clearPendingDropFiles();
+        this._resetPendingFilePositions();
         fileList = fileList ?? this.currentSelection;
         if (!fileList)
             return;
 
         for (const fileItem of fileList) {
-            this._pendingSelfCopyFiles[fileItem.fileName] = [
+            this._positionsForExistingFiles[fileItem.fileName] = [
                 ...fileItem.savedCoordinates,
                 ...fileItem.normalCoordinates,
                 fileItem.monitorIndex,
@@ -192,7 +193,7 @@ const DesktopDropOperations = class {
         return fileList.length ? fileList : null;
     }
 
-    async prepareFilePlacement(
+    async prepareIncomingFilePlacement(
         fileList,
         dropCoordinates,
         {filesWillBeCopied = false} = {}
@@ -200,13 +201,13 @@ const DesktopDropOperations = class {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
-        this._clearPendingDropFiles();
-        this._rememberExistingFilePositions();
+        this._resetPendingFilePositions();
+        this._preserveExistingFilePositions();
         await Promise.all(fileList.map(async reference => {
             const file = Gio.File.new_for_uri(reference);
 
             if (!file.is_native()) {
-                this._registerPendingDropCoordinates(file, dropCoordinates);
+                this._registerIncomingFilePosition(file, dropCoordinates);
                 return;
             }
 
@@ -215,7 +216,7 @@ const DesktopDropOperations = class {
 
             if (dropCoordinates !== null) {
                 if (filesWillBeCopied) {
-                    this._registerPendingDropCoordinates(
+                    this._registerIncomingFilePosition(
                         file,
                         dropCoordinates
                     );
@@ -240,7 +241,7 @@ const DesktopDropOperations = class {
                     Gio.IOErrorEnum,
                     Gio.IOErrorEnum.NOT_FOUND
                 )) {
-                    this._registerPendingDropCoordinates(
+                    this._registerIncomingFilePosition(
                         file,
                         dropCoordinates
                     );
@@ -249,13 +250,13 @@ const DesktopDropOperations = class {
         }));
     }
 
-    setPendingDropCoordinates(file, dropCoordinates) {
-        this._clearPendingDropFiles();
-        this._rememberExistingFilePositions();
-        this._registerPendingDropCoordinates(file, dropCoordinates);
+    setPendingFilePosition(file, dropCoordinates) {
+        this._resetPendingFilePositions();
+        this._preserveExistingFilePositions();
+        this._registerIncomingFilePosition(file, dropCoordinates);
     }
 
-    _registerPendingDropCoordinates(file, dropCoordinates) {
+    _registerIncomingFilePosition(file, dropCoordinates) {
         if (!dropCoordinates)
             return;
 
@@ -265,13 +266,13 @@ const DesktopDropOperations = class {
             if (fileItem.fileName !== basename)
                 continue;
 
-            this._pendingDropFiles[`${basename}COPYEXPECTED`] =
+            this._positionsForNewFiles[`${basename}COPYEXPECTED`] =
                 dropCoordinates;
             selfCopy = true;
         }
 
         if (!selfCopy)
-            this._pendingDropFiles[basename] = dropCoordinates;
+            this._positionsForNewFiles[basename] = dropCoordinates;
     }
 
     async _getFsId(file) {
@@ -326,7 +327,7 @@ const DesktopDropOperations = class {
 
         if (selectedAction === Gdk.DragAction.MOVE || forceCopy) {
             if (!isInAppDrag || forceCopy) {
-                await this.prepareFilePlacement(
+                await this.prepareIncomingFilePlacement(
                     fileList,
                     [X, Y],
                     {filesWillBeCopied: forceCopy}
@@ -426,8 +427,12 @@ const DesktopDropOperations = class {
                     const selectedButton = actor.choose_finish(result);
                     if (selectedButton === 0) {
                         action = Gdk.DragAction.MOVE;
-                        if (desktopActions)
-                            await this.prepareFilePlacement(fileList, [X, Y]);
+                        if (desktopActions) {
+                            await this.prepareIncomingFilePlacement(
+                                fileList,
+                                [X, Y]
+                            );
+                        }
                         await this.copyOrMoveUris(
                             fileList,
                             destinationUri,
@@ -436,7 +441,7 @@ const DesktopDropOperations = class {
                     } else if (selectedButton === 1) {
                         action = Gdk.DragAction.COPY;
                         if (desktopActions) {
-                            await this.prepareFilePlacement(
+                            await this.prepareIncomingFilePlacement(
                                 fileList,
                                 [X, Y],
                                 {filesWillBeCopied: true}
@@ -479,7 +484,7 @@ const DesktopDropOperations = class {
     async createSymbolicLinks(fileList, destinationUri, dropPosition = null) {
         const destination = Gio.File.new_for_uri(destinationUri);
         const pendingPlacement = dropPosition
-            ? this._beginPendingPlacement(dropPosition)
+            ? this._createFilePlacementCallbacks(dropPosition)
             : null;
 
         try {
@@ -496,20 +501,20 @@ const DesktopDropOperations = class {
         }
     }
 
-    get pendingDropFiles() {
-        return this._pendingDropFiles;
+    get positionsForNewFiles() {
+        return this._positionsForNewFiles;
     }
 
-    set pendingDropFiles(files) {
-        this._pendingDropFiles = files;
+    set positionsForNewFiles(files) {
+        this._positionsForNewFiles = files;
     }
 
-    get pendingSelfCopyFiles() {
-        return this._pendingSelfCopyFiles;
+    get positionsForExistingFiles() {
+        return this._positionsForExistingFiles;
     }
 
-    set pendingSelfCopyFiles(files) {
-        this._pendingSelfCopyFiles = files;
+    set positionsForExistingFiles(files) {
+        this._positionsForExistingFiles = files;
     }
 
     get currentSelection() {

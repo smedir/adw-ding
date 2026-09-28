@@ -1859,7 +1859,7 @@ const ControlGrid = class extends DrawGrid {
 
         widgetDragController.connect('drag-begin', () => {
             this._dragManager.onReleaseButton(this);
-            this._dropOperations.rememberFilePositionsForUndo();
+            this._dropOperations.rememberSelectedFilePositionsForUndo();
             this._dragManager.onDragBegin(clickItem);
         });
 

@@ -623,7 +623,7 @@ const DesktopActions = class {
             // This pops up GNOME Files error dialog, which is what we want.
             remoteOperations.MoveURIsRemote(this._clipboardFiles, desktopDir);
         } else {
-            this._dropOperations.prepareFilePlacement(
+            this._dropOperations.prepareIncomingFilePlacement(
                 this._clipboardFiles,
                 pasteCoordinates,
                 {filesWillBeCopied: true}
@@ -981,7 +981,7 @@ const DesktopActions = class {
         const X = parseInt(shortcutinfo.X);
         const Y = parseInt(shortcutinfo.Y);
 
-        await this._dropOperations.prepareFilePlacement(
+        await this._dropOperations.prepareIncomingFilePlacement(
             fileList,
             [X, Y],
             {filesWillBeCopied: true}

@@ -614,14 +614,14 @@ test('all files created by one drop share its policy-adjusted anchor', async () 
         assert.equal(f.emit('drop', 149, 249), true);
         await settle();
         assert.deepEqual(
-            Array.from(f.grid._dropOperations.pendingDropFiles.First),
+            Array.from(f.grid._dropOperations.positionsForNewFiles.First),
             expectedPosition
         );
         assert.deepEqual(
-            Array.from(f.grid._dropOperations.pendingDropFiles.Second),
+            Array.from(f.grid._dropOperations.positionsForNewFiles.Second),
             expectedPosition
         );
-        assert.equal('Failed' in f.grid._dropOperations.pendingDropFiles, false);
+        assert.equal('Failed' in f.grid._dropOperations.positionsForNewFiles, false);
     }
 });
 
@@ -643,17 +643,17 @@ test('pending creation protects every filename that already exists', () => {
     ];
 
     const pendingPlacement =
-        f.grid._dropOperations._beginPendingPlacement([120, 240]);
+        f.grid._dropOperations._createFilePlacementCallbacks([120, 240]);
     pendingPlacement.beforeCreate({get_basename: () => 'Example 1'});
 
     assert.deepEqual(Array.from(
-        f.grid._dropOperations.pendingSelfCopyFiles.Example
+        f.grid._dropOperations.positionsForExistingFiles.Example
     ), [10, 20, 10, 20, 0]);
     assert.deepEqual(Array.from(
-        f.grid._dropOperations.pendingSelfCopyFiles['Example (copy)']
+        f.grid._dropOperations.positionsForExistingFiles['Example (copy)']
     ), [30, 40, 30, 40, 0]);
     assert.deepEqual(Array.from(
-        f.grid._dropOperations.pendingDropFiles['Example 1']
+        f.grid._dropOperations.positionsForNewFiles['Example 1']
     ), [120, 240]);
     assert.equal(
         f.grid._dropOperations.isPlacementManagedFor('Example'),
@@ -671,8 +671,8 @@ test('Nautilus collision names are recognized as managed placement', () => {
         references: 'file:///tmp/Example.txt',
         format: 'text/uri-list',
     });
-    f.grid._dropOperations._clearPendingDropFiles();
-    f.grid._dropOperations.pendingDropFiles[
+    f.grid._dropOperations._resetPendingFilePositions();
+    f.grid._dropOperations.positionsForNewFiles[
         'Example.txtCOPYEXPECTED'
     ] = [120, 240];
 
@@ -694,21 +694,21 @@ test('external file batches retain the shared anchor for every basename', () => 
     });
     const dropPosition = [120, 240];
     f.grid._desktopManager.currentWorkingList = [];
-    f.grid._dropOperations._clearPendingDropFiles();
+    f.grid._dropOperations._resetPendingFilePositions();
 
     for (const basename of ['First', 'Second']) {
-        f.grid._dropOperations._registerPendingDropCoordinates(
+        f.grid._dropOperations._registerIncomingFilePosition(
             {get_basename: () => basename},
             dropPosition
         );
     }
 
     assert.deepEqual(
-        Array.from(f.grid._dropOperations.pendingDropFiles.First),
+        Array.from(f.grid._dropOperations.positionsForNewFiles.First),
         dropPosition
     );
     assert.deepEqual(
-        Array.from(f.grid._dropOperations.pendingDropFiles.Second),
+        Array.from(f.grid._dropOperations.positionsForNewFiles.Second),
         dropPosition
     );
 });
@@ -721,7 +721,7 @@ test('internal copies prepare pending placement but internal moves do not', asyn
     };
     operations.fileURIsFromReferences = () => ['file:///desktop/Example'];
     operations.desktopPositionForDrop = position => position;
-    operations.prepareFilePlacement = (...args) => {
+    operations.prepareIncomingFilePlacement = (...args) => {
         prepared.push(args);
         return Promise.resolve();
     };

@@ -497,7 +497,7 @@ const FileItemIcon = class extends DesktopIconItem {
             gdkDropAction === Gdk.DragAction.COPY
         ) {
             if (isInAppDrag)
-                this._dropOperations.rememberFilePositionsForUndo();
+                this._dropOperations.rememberSelectedFilePositionsForUndo();
             try {
                 returnAction =
                     await this._dropOperations.copyOrMoveUris(

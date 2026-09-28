@@ -1687,7 +1687,7 @@ const DesktopManager = class {
                         this.newItemDoRename.delete(fileItem.fileName);
                     this._renameWindow = null;
                 },
-                this.dropOperations.setPendingDropCoordinates.bind(
+                this.dropOperations.setPendingFilePosition.bind(
                     this.dropOperations
                 ),
                 {
@@ -1939,20 +1939,20 @@ const DesktopManager = class {
         this.fileItemMenu.activeFileItem = fileItem;
     }
 
-    get pendingDropFiles() {
-        return this.dropOperations.pendingDropFiles;
+    get positionsForNewFiles() {
+        return this.dropOperations.positionsForNewFiles;
     }
 
-    set pendingDropFiles(object) {
-        this.dropOperations.pendingDropFiles = object;
+    set positionsForNewFiles(object) {
+        this.dropOperations.positionsForNewFiles = object;
     }
 
-    get pendingSelfCopyFiles() {
-        return this.dropOperations.pendingSelfCopyFiles;
+    get positionsForExistingFiles() {
+        return this.dropOperations.positionsForExistingFiles;
     }
 
-    set pendingSelfCopyFiles(object) {
-        this.dropOperations.pendingSelfCopyFiles = object;
+    set positionsForExistingFiles(object) {
+        this.dropOperations.positionsForExistingFiles = object;
     }
 
     get writableByOthers() {

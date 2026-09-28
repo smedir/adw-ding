@@ -1301,7 +1301,7 @@ const FileItemActions = class {
             .catch(e => console.error(e));
 
         if (folder) {
-            this._dropOperations.rememberFilePositionsForUndo();
+            this._dropOperations.rememberSelectedFilePositionsForUndo();
             this._DBusUtils
                 .RemoteFileOperations
                 .MoveURIsRemote(moveList, folder.get_uri());
@@ -1338,7 +1338,7 @@ const FileItemActions = class {
             return;
 
         if (!localDrag) {
-            this._dropOperations.rememberFilePositionsForUndo(
+            this._dropOperations.rememberSelectedFilePositionsForUndo(
                 selectionItems
             );
         }
