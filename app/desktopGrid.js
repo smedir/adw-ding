@@ -1823,9 +1823,6 @@ const ControlGrid = class extends DrawGrid {
         const widgetDragController = Gtk.DragSource.new();
         let clickItem;
 
-        widgetDragController.set_actions(
-            Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.ASK);
-
         widgetDragController.connect(
             'prepare',
             // eslint-disable-next-line consistent-return
@@ -1834,6 +1831,9 @@ const ControlGrid = class extends DrawGrid {
 
                 if (draggedItem && !this._dragManager.rubberBand) {
                     clickItem = draggedItem;
+                    widgetDragController.set_actions(
+                        this._dragManager.sourceActionsForCurrentSelection
+                    );
                     const [a, b] =
                         this._coordinatesWidgetToWidget(
                             x, y,

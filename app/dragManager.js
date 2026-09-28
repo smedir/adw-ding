@@ -322,6 +322,28 @@ const DragManager = class {
         return this._desktopManager.getCurrentSelection();
     }
 
+    get sourceActionsForCurrentSelection() {
+        const selection = this.currentSelection;
+        const noAction = Gdk.DragAction.NONE ?? 0;
+
+        if (!selection?.length)
+            return noAction;
+
+        // Special icons only expose DING's private format. MOVE means
+        // repositioning those icons on the desktop, not moving their files.
+        if (selection.some(fileItem => fileItem.isSpecial))
+            return Gdk.DragAction.MOVE;
+
+        let actions = Gdk.DragAction.COPY |
+            Gdk.DragAction.LINK |
+            Gdk.DragAction.ASK;
+
+        if (selection.every(fileItem => fileItem.canDelete))
+            actions |= Gdk.DragAction.MOVE;
+
+        return actions;
+    }
+
     get _displayList() {
         return this._desktopManager._displayList;
     }

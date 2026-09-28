@@ -141,6 +141,50 @@ const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
 });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('movable file selections advertise every supported source action', () => {
+    const manager = new DragManager({
+        Enums,
+        getCurrentSelection: () => [
+            {isSpecial: false, canDelete: true},
+            {isSpecial: false, canDelete: true},
+        ],
+    });
+
+    assert.equal(
+        manager.sourceActionsForCurrentSelection,
+        actions.COPY | actions.MOVE | actions.LINK | actions.ASK
+    );
+});
+
+test('a non-deletable file removes MOVE from the source actions', () => {
+    const manager = new DragManager({
+        Enums,
+        getCurrentSelection: () => [
+            {isSpecial: false, canDelete: true},
+            {isSpecial: false, canDelete: false},
+        ],
+    });
+
+    assert.equal(
+        manager.sourceActionsForCurrentSelection,
+        actions.COPY | actions.LINK | actions.ASK
+    );
+});
+
+test('special icon selections retain internal repositioning', () => {
+    const manager = new DragManager({
+        Enums,
+        getCurrentSelection: () => [
+            {isSpecial: true, canDelete: false},
+        ],
+    });
+
+    assert.equal(
+        manager.sourceActionsForCurrentSelection,
+        actions.MOVE
+    );
+});
+
 function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     const grid = Object.create(Grid.prototype);
     const results = [];

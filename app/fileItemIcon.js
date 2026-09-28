@@ -883,6 +883,12 @@ const FileItemIcon = class extends DesktopIconItem {
             (this._fileTypeEnum === this.Enums.FileType.NONE);
     }
 
+    get canDelete() {
+        return this._fileInfo.get_attribute_boolean(
+            Gio.FILE_ATTRIBUTE_ACCESS_CAN_DELETE
+        );
+    }
+
     get displayName() {
         return this._displayName || null;
     }
