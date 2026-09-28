@@ -574,7 +574,7 @@ class DesktopIconItem {
     }
 
     _showToolTip() {
-        if (this._toolTipTimer)
+        if (this._desktopManager.tooltipsSuppressed || this._toolTipTimer)
             return;
 
         this._toolTipTimer =
@@ -582,8 +582,9 @@ class DesktopIconItem {
                 GLib.PRIORITY_DEFAULT,
                 this.Enums.TOOLTIP_HOVER_TIMEOUT,
                 () => {
-                    this._desktopManager.fileItemMenu.showToolTip(this);
                     this._toolTipTimer = 0;
+                    if (!this._desktopManager.tooltipsSuppressed)
+                        this._desktopManager.fileItemMenu.showToolTip(this);
                     return GLib.SOURCE_REMOVE;
                 }
             );
