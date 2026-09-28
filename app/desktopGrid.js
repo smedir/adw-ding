@@ -1915,6 +1915,12 @@ const ControlGrid = class extends DrawGrid {
             return;
         }
 
+        const selectedFiles = this._desktopManager.getCurrentSelection()
+            .map(fileItem => fileItem.file);
+        const fileList = Gdk.FileList.new_from_array(selectedFiles);
+        const fileListContentProvider =
+            Gdk.ContentProvider.new_for_value(fileList);
+
         const gnomeUriList =
             this._dragManager.fillDragDataGet(
                 this.Enums.DndTargetInfo.GNOME_ICON_LIST);
@@ -1957,6 +1963,7 @@ const ControlGrid = class extends DrawGrid {
             );
 
         this.contentProvider = Gdk.ContentProvider.new_union([
+            fileListContentProvider,
             dingContentProvider,
             gnomeContentProvider,
             textUriListContentProvider,

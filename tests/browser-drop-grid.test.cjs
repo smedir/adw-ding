@@ -58,7 +58,15 @@ class Controller {
 }
 const Gdk = {
     DragAction: actions,
-    FileList: {$gtype: 'GdkFileList'},
+    FileList: {
+        $gtype: 'GdkFileList',
+        new_from_array: files => ({files}),
+    },
+    ContentProvider: {
+        new_for_bytes: (mime, bytes) => ({kind: 'bytes', mime, bytes}),
+        new_for_value: value => ({kind: 'value', value}),
+        new_union: providers => ({kind: 'union', providers}),
+    },
     ContentFormats: {new: mimes => new Formats(mimes)},
     ContentFormatsBuilder: class extends Formats {
         add_mime_type(mime) {
@@ -128,7 +136,7 @@ const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
     DrawGrid: class {},
     DropSession,
     console: {log() {}, error() {}},
-    Gio,
+    Gio, TextEncoder,
     Gdk: {
         ...Gdk,
         Rectangle: class {
@@ -182,6 +190,30 @@ test('special icon selections retain internal repositioning', () => {
     assert.equal(
         manager.sourceActionsForCurrentSelection,
         actions.MOVE
+    );
+});
+
+test('ordinary outgoing drags offer a typed file list first', () => {
+    const grid = Object.create(Grid.prototype);
+    const files = [{uri: 'file:///one'}, {uri: 'file:///two'}];
+    grid.Enums = {DndTargetInfo: Enums.DndTargetInfo};
+    grid._desktopManager = {
+        checkIfSpecialFilesAreSelected: () => false,
+        getCurrentSelection: () => files.map(file => ({file})),
+    };
+    grid._dragManager = {
+        fillDragDataGet: target => target === Enums.DndTargetInfo.TEXT_PLAIN
+            ? '/one\n/two\n'
+            : 'file:///one\r\nfile:///two\r\n',
+    };
+
+    grid._loadDragData();
+
+    assert.equal(grid.contentProvider.kind, 'union');
+    assert.equal(grid.contentProvider.providers[0].kind, 'value');
+    assert.deepEqual(
+        grid.contentProvider.providers[0].value.files,
+        files
     );
 });
 
