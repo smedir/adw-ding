@@ -98,6 +98,7 @@ const DesktopManager = class {
         this._clickY = null;
         this._compositeStackList = null;
         this._displayList = [];
+        this.tooltipsSuppressed = false;
         this._desktopUpdateQueue = Promise.resolve();
         // Track last seen keyboard modifier state so accelerators can query it
         this._lastModifierState = 0;
@@ -1602,12 +1603,25 @@ const DesktopManager = class {
         this._reassignFilesToDesktop();
     }
 
+    setKeyboardSelected(fileItem = null) {
+        const suppress = fileItem !== null;
+        const wasSuppressed = this.tooltipsSuppressed;
+        this.tooltipsSuppressed = suppress;
+        this._displayList.forEach(item => {
+            if (suppress && !wasSuppressed)
+                item._destroyToolTip();
+            if (item !== fileItem)
+                item.keyboardUnSelected();
+        });
+        fileItem?.keyboardSelected();
+    }
+
     unselectAll() {
         this._displayList.forEach(f => {
             f.unsetSelected();
-            f.keyboardUnSelected();
             f.opacity = 1;
         });
+        this.setKeyboardSelected(null);
         this.desktopActions.lastAnchorSelected = null;
         this.fileItemMenu.activeFileItem = null;
     }
