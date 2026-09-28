@@ -351,12 +351,14 @@ export function createUniqueSymbolicLink(
  * @param value
  * @param cancellable
  * @param priority
+ * @param queryFlags
  */
 export async function setStringAttribute(file, attribute, value, cancellable = null,
-    priority = GLib.PRIORITY_DEFAULT) {
+    priority = GLib.PRIORITY_DEFAULT,
+    queryFlags = Gio.FileQueryInfoFlags.NONE) {
     const info = new Gio.FileInfo();
     info.set_attribute_string(attribute, value);
-    const [result] = await file.set_attributes_async(info, Gio.FileQueryInfoFlags.NONE, priority, cancellable);
+    const [result] = await file.set_attributes_async(info, queryFlags, priority, cancellable);
     if (result.get_attribute_status(attribute) !== Gio.FileAttributeStatus.SET)
         throw new Error(`Could not set ${attribute}`);
 }

@@ -625,6 +625,67 @@ test('all files created by one drop share its policy-adjusted anchor', async () 
     }
 });
 
+test('pending creation protects every filename that already exists', () => {
+    const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
+    f.grid._desktopManager.currentWorkingList = [
+        {
+            fileName: 'Example',
+            savedCoordinates: [10, 20],
+            normalCoordinates: [10, 20],
+            monitorIndex: 0,
+        },
+        {
+            fileName: 'Example (copy)',
+            savedCoordinates: [30, 40],
+            normalCoordinates: [30, 40],
+            monitorIndex: 0,
+        },
+    ];
+
+    const pendingPlacement =
+        f.grid._dropOperations._beginPendingPlacement([120, 240]);
+    pendingPlacement.beforeCreate({get_basename: () => 'Example 1'});
+
+    assert.deepEqual(Array.from(
+        f.grid._dropOperations.pendingSelfCopyFiles.Example
+    ), [10, 20, 10, 20, 0]);
+    assert.deepEqual(Array.from(
+        f.grid._dropOperations.pendingSelfCopyFiles['Example (copy)']
+    ), [30, 40, 30, 40, 0]);
+    assert.deepEqual(Array.from(
+        f.grid._dropOperations.pendingDropFiles['Example 1']
+    ), [120, 240]);
+    assert.equal(
+        f.grid._dropOperations.isPlacementManagedFor('Example'),
+        true
+    );
+    assert.equal(
+        f.grid._dropOperations.isPlacementManagedFor('Example 1'),
+        true
+    );
+});
+
+test('Nautilus collision names are recognized as managed placement', () => {
+    const f = fixture(['text/uri-list'], {
+        type: 'file-references',
+        references: 'file:///tmp/Example.txt',
+        format: 'text/uri-list',
+    });
+    f.grid._dropOperations._clearPendingDropFiles();
+    f.grid._dropOperations.pendingDropFiles[
+        'Example.txtCOPYEXPECTED'
+    ] = [120, 240];
+
+    assert.equal(
+        f.grid._dropOperations.isPlacementManagedFor('Example (copy).txt'),
+        true
+    );
+    assert.equal(
+        f.grid._dropOperations.isPlacementManagedFor('Unrelated (copy).txt'),
+        false
+    );
+});
+
 test('external file batches retain the shared anchor for every basename', () => {
     const f = fixture(['text/uri-list'], {
         type: 'file-references',
@@ -650,6 +711,63 @@ test('external file batches retain the shared anchor for every basename', () => 
         Array.from(f.grid._dropOperations.pendingDropFiles.Second),
         dropPosition
     );
+});
+
+test('internal copies prepare pending placement but internal moves do not', async () => {
+    const operations = Object.create(dropOperations);
+    const prepared = [];
+    operations._desktopManager = {
+        desktopDir: {get_uri: () => 'file:///desktop'},
+    };
+    operations.fileURIsFromReferences = () => ['file:///desktop/Example'];
+    operations.desktopPositionForDrop = position => position;
+    operations.prepareFilePlacement = (...args) => {
+        prepared.push(args);
+        return Promise.resolve();
+    };
+    operations.copyOrMoveUris = () => Promise.resolve();
+
+    await operations.handleFileDrop(
+        [120, 240], null, null, actions.COPY, true, null
+    );
+    assert.equal(prepared.length, 1);
+    assert.deepEqual(Array.from(prepared[0][0]), [
+        'file:///desktop/Example',
+    ]);
+    assert.deepEqual(Array.from(prepared[0][1]), [120, 240]);
+    assert.equal(prepared[0][2].filesWillBeCopied, true);
+
+    prepared.length = 0;
+    await operations.handleFileDrop(
+        [120, 240], null, null, actions.MOVE, true, null
+    );
+    assert.deepEqual(prepared, []);
+});
+
+test('ASK waits for and returns the action performed by the chooser', async () => {
+    const operations = Object.create(dropOperations);
+    operations._desktopManager = {
+        desktopDir: {get_uri: () => 'file:///desktop'},
+    };
+    operations.fileURIsFromReferences = () => ['file:///desktop/Example'];
+    operations.desktopPositionForDrop = position => position;
+    let choose;
+    operations.askWhatToDoWithFiles = () => new Promise(resolve => {
+        choose = resolve;
+    });
+
+    let completed = false;
+    const drop = operations.handleFileDrop(
+        [120, 240], null, null, actions.ASK, true, null
+    ).then(action => {
+        completed = true;
+        return action;
+    });
+    await settle();
+    assert.equal(completed, false);
+
+    choose(actions.COPY);
+    assert.equal(await drop, actions.COPY);
 });
 
 test('browser links reject item targets and sources that cannot COPY', () => {

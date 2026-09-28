@@ -757,7 +757,8 @@ const FileItemIcon = class extends DesktopIconItem {
             `metadata::${name}`,
             coords ? coords.join(',') : '',
             cancellable,
-            GLib.PRIORITY_LOW
+            GLib.PRIORITY_LOW,
+            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
         );
 
         if (cancellable && cancellable.is_cancelled()) {

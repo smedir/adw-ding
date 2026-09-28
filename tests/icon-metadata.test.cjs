@@ -23,7 +23,11 @@ class GioError extends Error {
     }
 }
 const Icon = vm.runInNewContext(`(class {${methods}})`, {
-    Gio: {Cancellable, IOErrorEnum: {CANCELLED: 'cancelled'}},
+    Gio: {
+        Cancellable,
+        IOErrorEnum: {CANCELLED: 'cancelled'},
+        FileQueryInfoFlags: {NOFOLLOW_SYMLINKS: 1},
+    },
     GLib: {PRIORITY_LOW: 300, Error: GioError},
     console: {error() {}},
 });
@@ -57,8 +61,8 @@ test('icon coordinates reuse the string writer, preserving clearing and low prio
     await icon._storeCoordinates('desktop-icon-position', [0, 25], cancel);
     await icon._storeCoordinates('nautilus-drop-position', null, cancel);
     assert.deepEqual(calls, [
-        [icon._file, 'metadata::desktop-icon-position', '0,25', cancel, 300],
-        [icon._file, 'metadata::nautilus-drop-position', '', cancel, 300],
+        [icon._file, 'metadata::desktop-icon-position', '0,25', cancel, 300, 1],
+        [icon._file, 'metadata::nautilus-drop-position', '', cancel, 300, 1],
     ]);
 });
 

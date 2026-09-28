@@ -68,6 +68,7 @@ const DesktopDropOperations = class {
 
     _beginPendingPlacement(dropPosition) {
         this._clearPendingDropFiles();
+        this._rememberExistingFilePositions();
 
         // Register each candidate before creation so the folder monitor can
         // place it. A failed attempt removes only the entry that it registered.
@@ -110,6 +111,41 @@ const DesktopDropOperations = class {
     _removePendingDropFile(file, wasRegistered) {
         if (wasRegistered)
             delete this._pendingDropFiles[file.get_basename()];
+    }
+
+    _rememberExistingFilePositions() {
+        for (const fileItem of this.currentWorkingList) {
+            if (fileItem.savedCoordinates === null) {
+                this._pendingSelfCopyFiles[fileItem.fileName] = null;
+                continue;
+            }
+
+            this._pendingSelfCopyFiles[fileItem.fileName] = [
+                ...fileItem.savedCoordinates,
+                ...fileItem.normalCoordinates,
+                fileItem.monitorIndex,
+            ];
+        }
+    }
+
+    isPlacementManagedFor(basename) {
+        // DING registers placement before starting copy, move, or link work.
+        // Exact names cover known destinations; COPYEXPECTED covers collision
+        // names that Nautilus chooses while copying.
+        if (Object.hasOwn(this._pendingSelfCopyFiles, basename) ||
+            Object.hasOwn(this._pendingDropFiles, basename))
+            return true;
+
+        const collisionSuffix = /\(.*\)[^()]*$/;
+        const suffixPosition = basename.search(collisionSuffix);
+        if (suffixPosition <= 1)
+            return false;
+
+        const basenameStart = basename.slice(0, suffixPosition - 1);
+        return Object.keys(this._pendingDropFiles).some(fileName =>
+            fileName.endsWith('COPYEXPECTED') &&
+            fileName.startsWith(basenameStart)
+        );
     }
 
     rememberFilePositionsForUndo(fileList = null) {
@@ -165,6 +201,7 @@ const DesktopDropOperations = class {
             return;
 
         this._clearPendingDropFiles();
+        this._rememberExistingFilePositions();
         await Promise.all(fileList.map(async reference => {
             const file = Gio.File.new_for_uri(reference);
 
@@ -194,7 +231,7 @@ const DesktopDropOperations = class {
             try {
                 await file.set_attributes_async(
                     info,
-                    Gio.FileQueryInfoFlags.NONE,
+                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
                     GLib.PRIORITY_LOW,
                     null
                 );
@@ -214,6 +251,7 @@ const DesktopDropOperations = class {
 
     setPendingDropCoordinates(file, dropCoordinates) {
         this._clearPendingDropFiles();
+        this._rememberExistingFilePositions();
         this._registerPendingDropCoordinates(file, dropCoordinates);
     }
 
@@ -229,7 +267,6 @@ const DesktopDropOperations = class {
 
             this._pendingDropFiles[`${basename}COPYEXPECTED`] =
                 dropCoordinates;
-            this._pendingSelfCopyFiles[basename] = fileItem.savedCoordinates;
             selfCopy = true;
         }
 
@@ -288,7 +325,7 @@ const DesktopDropOperations = class {
             return undefined;
 
         if (selectedAction === Gdk.DragAction.MOVE || forceCopy) {
-            if (!isInAppDrag) {
+            if (!isInAppDrag || forceCopy) {
                 await this.prepareFilePlacement(
                     fileList,
                     [X, Y],
@@ -304,17 +341,13 @@ const DesktopDropOperations = class {
             );
         }
 
-        const returnAction = selectedAction >= Gdk.DragAction.LINK
-            ? Gdk.DragAction.LINK
-            : Gdk.DragAction.COPY;
-        void this.askWhatToDoWithFiles(
+        return this.askWhatToDoWithFiles(
             fileList,
             this._desktopDir.get_uri(),
             X,
             Y,
             event
-        ).catch(error => logError(error));
-        return returnAction;
+        );
     }
 
     async copyOrMoveUris(uriList, destinationUri, event, {forceCopy = false} = {}) {
