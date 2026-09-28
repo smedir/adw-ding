@@ -577,26 +577,21 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             return;
         }
 
-        const regex = /\(.*\)[^()]*$/;
-        let basenameStart;
-        const lastParenthesisPosition = basename.search(regex);
+        const basenameBeforeCopySuffix = this.DesktopIconsUtil
+            .getBasenameBeforeCopySuffix(basename);
+        if (basenameBeforeCopySuffix === null)
+            return;
 
-        if (lastParenthesisPosition > 1) {
-            basenameStart = basename.slice(0, lastParenthesisPosition - 1);
-            if (basenameStart) {
-                for (let fileName of Object.keys(this._positionsForNewFiles)) {
-                    if (fileName.startsWith(basenameStart)) {
-                        // Collision-renamed copies must also use the position
-                        // of the current drop instead of inherited metadata.
-                        fileItem.forgetSavedCoordinates();
-                        fileItem.dropCoordinates =
-                            this._positionsForNewFiles[fileName];
+        const expectedCopyName = Object.keys(this._positionsForNewFiles)
+            .find(fileName => fileName.endsWith('COPYEXPECTED') &&
+                fileName.startsWith(basenameBeforeCopySuffix));
+        if (expectedCopyName === undefined)
+            return;
 
-                        delete this._positionsForNewFiles[fileName];
-                    }
-                }
-            }
-        }
+        fileItem.forgetSavedCoordinates();
+        fileItem.dropCoordinates =
+            this._positionsForNewFiles[expectedCopyName];
+        delete this._positionsForNewFiles[expectedCopyName];
     }
 
     _metadataChanged(proxy, nameOwner, args) {
@@ -668,12 +663,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         return this.windowManager.desktops;
     }
 
-    get _positionsForNewFiles() {
-        return this.desktopManager.positionsForNewFiles;
-    }
-
     get _positionsForExistingFiles() {
         return this.desktopManager.positionsForExistingFiles;
+    }
+
+    get _positionsForNewFiles() {
+        return this.desktopManager.positionsForNewFiles;
     }
 
     get desktopDir() {

@@ -21,6 +21,11 @@ const assert = (condition, message) => {
 const equal = (actual, expected) => assert(JSON.stringify(actual) === JSON.stringify(expected),
     `Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 const encode = text => new TextEncoder().encode(text);
+equal(
+    desktopUtils.getBasenameBeforeCopySuffix('Example (copy).txt'),
+    'Example'
+);
+equal(desktopUtils.getBasenameBeforeCopySuffix('Example.txt'), null);
 // Standalone test entry point: register the same APIs as adw-ding.js.
 Gio._promisify(Gio.File.prototype, 'make_directory_async');
 Gio._promisify(Gio.File.prototype, 'set_attributes_async');

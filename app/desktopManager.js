@@ -1943,16 +1943,8 @@ const DesktopManager = class {
         return this.dropOperations.positionsForNewFiles;
     }
 
-    set positionsForNewFiles(object) {
-        this.dropOperations.positionsForNewFiles = object;
-    }
-
     get positionsForExistingFiles() {
         return this.dropOperations.positionsForExistingFiles;
-    }
-
-    set positionsForExistingFiles(object) {
-        this.dropOperations.positionsForExistingFiles = object;
     }
 
     get writableByOthers() {

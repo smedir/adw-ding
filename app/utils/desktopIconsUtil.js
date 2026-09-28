@@ -372,6 +372,31 @@ const DesktopIconsUtil = class {
         return this.FileUtils.getFileExtensionOffset(filename, opts);
     }
 
+    /**
+     * Extracts the original basename prefix from a Nautilus collision name.
+     * Nautilus builds duplicate names from the unchanged basename, a
+     * localized parenthesized copy tag, and the original file extension:
+     * "Example" + " (copy)" + ".txt". The words and ordinal forms inside
+     * the parentheses vary by locale, so this deliberately recognizes the
+     * parenthesized structure instead of matching translated text.
+     * For example, "Example (copy).txt" returns "Example".
+     * An ordinary filename can have the same structure, so this is only a
+     * placement heuristic. A false match cannot affect file names or data;
+     * at worst, the pending drop position is lost and normal icon placement
+     * is used, as it would be when no collision name can be recognized.
+     *
+     * @param {string} basename name chosen by Nautilus for the copied file
+     * @returns {?string} basename before the copy suffix, or null when absent
+     */
+    getBasenameBeforeCopySuffix(basename) {
+        const copySuffix = /\(.*\)[^()]*$/;
+        const suffixPosition = basename.search(copySuffix);
+        if (suffixPosition <= 1)
+            return null;
+
+        return basename.slice(0, suffixPosition - 1);
+    }
+
 
     /**
      *

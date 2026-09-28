@@ -129,24 +129,27 @@ const DesktopDropOperations = class {
         }
     }
 
-    isPlacementManagedFor(basename) {
+    _findNewFilePositionKey(basename) {
         // DING registers placement before starting copy, move, or link work.
         // Exact names cover known destinations; COPYEXPECTED covers collision
         // names that Nautilus chooses while copying.
-        if (Object.hasOwn(this._positionsForExistingFiles, basename) ||
-            Object.hasOwn(this._positionsForNewFiles, basename))
-            return true;
+        if (Object.hasOwn(this._positionsForNewFiles, basename))
+            return basename;
 
-        const collisionSuffix = /\(.*\)[^()]*$/;
-        const suffixPosition = basename.search(collisionSuffix);
-        if (suffixPosition <= 1)
-            return false;
+        const basenameBeforeCopySuffix = this._DesktopIconsUtil
+            .getBasenameBeforeCopySuffix(basename);
+        if (basenameBeforeCopySuffix === null)
+            return null;
 
-        const basenameStart = basename.slice(0, suffixPosition - 1);
-        return Object.keys(this._positionsForNewFiles).some(fileName =>
+        return Object.keys(this._positionsForNewFiles).find(fileName =>
             fileName.endsWith('COPYEXPECTED') &&
-            fileName.startsWith(basenameStart)
-        );
+            fileName.startsWith(basenameBeforeCopySuffix)
+        ) ?? null;
+    }
+
+    isPlacementManagedFor(basename) {
+        return Object.hasOwn(this._positionsForExistingFiles, basename) ||
+            this._findNewFilePositionKey(basename) !== null;
     }
 
     rememberSelectedFilePositionsForUndo(fileList = null) {
@@ -505,16 +508,8 @@ const DesktopDropOperations = class {
         return this._positionsForNewFiles;
     }
 
-    set positionsForNewFiles(files) {
-        this._positionsForNewFiles = files;
-    }
-
     get positionsForExistingFiles() {
         return this._positionsForExistingFiles;
-    }
-
-    set positionsForExistingFiles(files) {
-        this._positionsForExistingFiles = files;
     }
 
     get currentSelection() {

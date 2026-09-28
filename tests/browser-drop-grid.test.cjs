@@ -172,6 +172,12 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         currentWorkingList: [],
     };
     grid.DesktopIconsUtil = {
+        getBasenameBeforeCopySuffix(basename) {
+            const suffixPosition = basename.search(/\(.*\)[^()]*$/);
+            return suffixPosition > 1
+                ? basename.slice(0, suffixPosition - 1)
+                : null;
+        },
         writeDroppedContentToDesktop: (_directory, contents) => {
             const event = {
                 'file-content': 'content-created',
