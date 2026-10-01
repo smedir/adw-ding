@@ -204,15 +204,19 @@ function shellCursorFixture() {
         NO_DROP: 'no-drop',
     };
     let currentGrabActor;
+    const main = {modalCount: 0};
+    const stage = {
+        get_grab_actor: () => currentGrabActor,
+        set_cursor_type() {
+            assert.fail('must not change the Shell stage cursor');
+        },
+    };
     const CursorService = vm.runInNewContext(
         `(class {${setCursorMethod}})`,
         {
             Clutter: {CursorType: cursorTypes},
-            global: {
-                get_stage: () => ({
-                    get_grab_actor: () => currentGrabActor,
-                }),
-            },
+            Main: main,
+            global: {stage, get_stage: () => stage},
         }
     );
     const service = new CursorService();
@@ -236,6 +240,8 @@ function shellCursorFixture() {
     return {
         service,
         createActor,
+        stage,
+        main,
         setGrab(actor) {
             currentGrabActor = actor;
         },
@@ -316,5 +322,45 @@ test('a missing grab ignores cursor overrides', () => {
     service.setDragCursor('dndCopyCursor');
     service.setDragCursor('default');
 
+    assert.equal(service._shellDragCursorActorRef, null);
+});
+
+for (const cursor of ['dndCopyCursor', 'dndNoDropCursor']) {
+    test(`workspace switch cannot put ${cursor} on the Shell stage`, () => {
+        const {service, createActor, setGrab, stage, main} = shellCursorFixture();
+        const dragActor = createActor();
+        setGrab(dragActor);
+        service.setDragCursor(cursor);
+
+        main.modalCount = 1;
+        setGrab(stage);
+        service.setDragCursor(cursor);
+        assert.equal(service._shellDragCursorActorRef.deref(), dragActor);
+
+        main.modalCount = 0;
+        setGrab(dragActor);
+        service.setDragCursor('default');
+        assert.deepEqual(dragActor.cursorChanges, [
+            cursor === 'dndCopyCursor' ? 'copy' : 'no-drop', 'default',
+        ]);
+    });
+}
+
+test('the stage is excluded even without a Shell modal count', () => {
+    const {service, setGrab, stage} = shellCursorFixture();
+    setGrab(stage);
+    service.setDragCursor('dndCopyCursor');
+    service.setDragCursor('default');
+    assert.equal(service._shellDragCursorActorRef, null);
+});
+
+test('a late cursor request cannot modify a Shell modal actor', () => {
+    const {service, createActor, setGrab, main} = shellCursorFixture();
+    const modalActor = createActor();
+    main.modalCount = 1;
+    setGrab(modalActor);
+    service.setDragCursor('dndNoDropCursor');
+    service.setDragCursor('default');
+    assert.deepEqual(modalActor.cursorChanges, []);
     assert.equal(service._shellDragCursorActorRef, null);
 });

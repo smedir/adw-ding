@@ -1021,7 +1021,11 @@ var DingExtensionService = class {
             return;
         }
 
-        if (!currentGrabActor)
+        // Workspace animations grab the persistent Shell stage. Never put a
+        // drag cursor on that actor, or on another Shell modal grab: it can
+        // outlive the drag and leave the cursor stuck across the desktop.
+        if (!currentGrabActor || currentGrabActor === global.stage ||
+            Main.modalCount > 0)
             return;
 
         this._shellDragCursorActorRef = new WeakRef(currentGrabActor);
