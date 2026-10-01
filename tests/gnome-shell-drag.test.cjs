@@ -188,7 +188,7 @@ test('the GTK drag-cancel handler is synchronous', () => {
     assert.match(handler, /completeGnomeShellDrop\(\)/);
 });
 
-test('the Shell resets the same drag actor after its grab is released', () => {
+function shellCursorFixture() {
     const managerSource = fs.readFileSync(
         path.join(__dirname, '../dingManager.js'),
         'utf8'
@@ -215,18 +215,106 @@ test('the Shell resets the same drag actor after its grab is released', () => {
             },
         }
     );
-    const cursorChanges = [];
-    const dragActor = {
-        set_cursor_type: cursor => cursorChanges.push(cursor),
-    };
     const service = new CursorService();
-    service._shellDragCursorActor = null;
+    service._shellDragCursorActorRef = null;
 
-    currentGrabActor = dragActor;
+    function createActor() {
+        const cursorChanges = [];
+        let destroyed = false;
+        return {
+            cursorChanges,
+            set_cursor_type(cursor) {
+                assert.equal(destroyed, false, 'must not access a disposed actor');
+                cursorChanges.push(cursor);
+            },
+            destroy() {
+                destroyed = true;
+            },
+        };
+    }
+
+    return {
+        service,
+        createActor,
+        setGrab(actor) {
+            currentGrabActor = actor;
+        },
+    };
+}
+
+test('a reset after drag teardown does not access the destroyed actor', () => {
+    const {service, createActor, setGrab} = shellCursorFixture();
+    const actor = createActor();
+    setGrab(actor);
     service.setDragCursor('dndMoveCursor');
-    currentGrabActor = null;
+    actor.destroy();
+    setGrab(null);
     service.setDragCursor('default');
 
-    assert.deepEqual(cursorChanges, ['move', 'default']);
-    assert.equal(service._shellDragCursorActor, null);
+    assert.deepEqual(actor.cursorChanges, ['move']);
+    assert.equal(service._shellDragCursorActorRef, null);
+});
+
+test('a delayed reset ignores a destroyed drag actor and an unrelated grab', () => {
+    const {service, createActor, setGrab} = shellCursorFixture();
+    const actor = createActor();
+    setGrab(actor);
+    service.setDragCursor('dndCopyCursor');
+    actor.destroy();
+    const unrelatedActor = createActor();
+    setGrab(unrelatedActor);
+    service.setDragCursor('default');
+    service.setDragCursor('default');
+
+    assert.deepEqual(actor.cursorChanges, ['copy']);
+    assert.deepEqual(unrelatedActor.cursorChanges, []);
+    assert.equal(service._shellDragCursorActorRef, null);
+});
+
+test('changing grabs never resets the previous actor', () => {
+    const {service, createActor, setGrab} = shellCursorFixture();
+    const first = createActor();
+    const second = createActor();
+    setGrab(first);
+    service.setDragCursor('dndMoveCursor');
+    service.setDragCursor('dndCopyCursor');
+    setGrab(second);
+    service.setDragCursor('dndNoDropCursor');
+    first.destroy();
+    assert.equal(service._shellDragCursorActorRef.deref(), second);
+    service.setDragCursor('default');
+    second.destroy();
+
+    assert.deepEqual(first.cursorChanges, ['move', 'copy']);
+    assert.deepEqual(second.cursorChanges, ['no-drop', 'default']);
+});
+
+test('leaving a Shell target resets the owned live grab only once', () => {
+    const {service, createActor, setGrab} = shellCursorFixture();
+    const actor = createActor();
+    setGrab(actor);
+    service.setDragCursor('dndCopyCursor');
+    service.setDragCursor('default');
+    service.setDragCursor('default');
+
+    assert.deepEqual(actor.cursorChanges, ['copy', 'default']);
+    assert.equal(service._shellDragCursorActorRef, null);
+});
+
+test('reset without an owned override leaves the current grab untouched', () => {
+    const {service, createActor, setGrab} = shellCursorFixture();
+    const actor = createActor();
+    setGrab(actor);
+    service.setDragCursor('default');
+
+    assert.deepEqual(actor.cursorChanges, []);
+});
+
+test('a missing grab ignores cursor overrides', () => {
+    const {service, setGrab} = shellCursorFixture();
+    setGrab(null);
+    service.setDragCursor('dndCopyCursor');
+    service.setDragCursor('default');
+
+    assert.equal(service._shellDragCursorActorRef, null);
 });

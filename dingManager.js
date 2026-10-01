@@ -915,7 +915,7 @@ var DingExtensionService = class {
         this.geometryUpdate = updateDesktopGeometryCB;
         this.setWidgetLayerRaisedCB = setWidgetLayerRaisedCB;
         this.synthesizeHover = new SynthesizeHover();
-        this._shellDragCursorActor = null;
+        this._shellDragCursorActorRef = null;
     }
 
     disable() {
@@ -1010,18 +1010,21 @@ var DingExtensionService = class {
         }
 
         if (cursorType === CursorType.DEFAULT) {
-            // The D-Bus reset can arrive after GTK releases the grab. Reset
-            // the same actor whose cursor we changed during the drag.
-            const dragActor = this._shellDragCursorActor ?? currentGrabActor;
-            dragActor?.set_cursor_type(cursorType);
-            this._shellDragCursorActor = null;
+            const ownedActor = this._shellDragCursorActorRef?.deref();
+            this._shellDragCursorActorRef = null;
+
+            // Mutter resets and destroys its drag actor when the grab ends.
+            // Only reset our override while that same grab is still current;
+            // never call methods on an actor retained from an earlier grab.
+            if (currentGrabActor && currentGrabActor === ownedActor)
+                currentGrabActor.set_cursor_type(cursorType);
             return;
         }
 
         if (!currentGrabActor)
             return;
 
-        this._shellDragCursorActor = currentGrabActor;
+        this._shellDragCursorActorRef = new WeakRef(currentGrabActor);
         currentGrabActor.set_cursor_type(cursorType);
     }
 
