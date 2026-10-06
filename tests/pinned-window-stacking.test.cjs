@@ -19,6 +19,8 @@ function fixture() {
     let stack = [];
     let lowerCount = 0;
     const listeners = new Map();
+    const sources = new Map();
+    const traces = [];
     const types = {DESKTOP: 0, NORMAL: 1, DOCK: 2};
     const display = {
         connect: (_signal, callback) => {
@@ -30,7 +32,22 @@ function fixture() {
         sort_windows_by_stacking: windows => windows,
     };
     const Manager = loadClass('windowTypeManager.js', 'ManageWindow', {
-        GLib: {build_filenamev: parts => parts.join('/')},
+        trace: (stage, details) => traces.push({stage, ...details}),
+        traceId: window => window.name,
+        GLib: {
+            build_filenamev: parts => parts.join('/'),
+            idle_add: (_priority, callback) => {
+                const id = nextId++;
+                sources.set(id, callback);
+                return id;
+            },
+            timeout_add_seconds: (_priority, _seconds, callback) => {
+                const id = nextId++;
+                sources.set(id, callback);
+                return id;
+            },
+            source_remove: id => sources.delete(id),
+        },
         Meta: {WindowType: types},
         global: {
             display,
@@ -62,6 +79,7 @@ function fixture() {
             get_window_type: () => window.type,
             set_type: value => {
                 window.type = value;
+                window.emit('notify::window-type');
             },
             get_layer: () => {
                 if (window.above || window.type === types.DOCK)
@@ -101,7 +119,7 @@ function fixture() {
             window.customJS_ding = new Manager(window, null, null, () => {});
         return window;
     }
-    return {makeWindow, restack, types, listeners, order: () => stack.map(w => w.name)};
+    return {makeWindow, restack, types, listeners, sources, traces, order: () => stack.map(w => w.name)};
 }
 
 test('pinned title selects the desktop policy, editing retains the top policy', () => {
@@ -165,4 +183,40 @@ test('changing the preference switches an existing window between dock and deskt
     assert.equal(widget.type, f.types.DOCK);
     assert.equal(widget.on_all_workspaces, false);
     assert.equal(f.listeners.size, 0);
+});
+
+
+test('diagnostics expose a compositor type reset without repairing it', () => {
+    const f = fixture();
+    const widget = f.makeWindow('widget', '@!0,0;BDH;I=widget');
+    const applied = f.traces.find(entry => entry.stage === 'shell.window.policy.apply.end');
+    assert.equal(applied.typeMatches, true);
+    widget.set_type(f.types.NORMAL);
+    const observed = f.traces.at(-1);
+    assert.equal(observed.stage, 'shell.window.policy.observed');
+    assert.equal(observed.signal, 'notify::window-type');
+    assert.equal(observed.typeMatches, false);
+    assert.equal(observed.instanceId, 'widget');
+    for (const [id, callback] of [...f.sources]) {
+        f.sources.delete(id);
+        callback();
+    }
+    const checks = f.traces.filter(entry => entry.stage === 'shell.window.policy.settled');
+    assert.equal(checks.length, 4);
+    assert.ok(checks.every(entry => !entry.typeMatches));
+    assert.equal(widget.type, f.types.NORMAL);
+    widget.customJS_ding.refreshProperties(true);
+    assert.equal(f.traces.at(-1).typeMatches, true);
+});
+
+test('disconnect cancels diagnostic observations even after policy refresh', () => {
+    const f = fixture();
+    const widget = f.makeWindow('widget', '@!0,0;BDH;I=widget');
+    widget.customJS_ding.refreshProperties(true);
+    assert.equal(f.sources.size, 4);
+    widget.customJS_ding.disconnect();
+    assert.equal(f.sources.size, 0);
+    const count = f.traces.length;
+    widget.set_type(f.types.NORMAL);
+    assert.equal(f.traces.length, count);
 });

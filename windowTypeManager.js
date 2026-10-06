@@ -17,7 +17,7 @@
  */
 /* global global */
 /* exported WindowTypeManager */
-import {trace} from './utils/startupTrace.js';
+import {trace, traceId, watchStartup} from './utils/startupTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
@@ -30,6 +30,21 @@ export {WindowTypeManager};
 
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
+
+// Shared identity links map decisions, policy writes and later observations.
+function windowTraceState(window) {
+    return {
+        windowId: traceId(window),
+        title: window.get_title(),
+        pid: window.get_pid?.(),
+        appId: window.get_gtk_application_id?.(),
+        type: window.get_window_type(),
+        above: window.above,
+        fullscreen: window.fullscreen,
+        onAllWorkspaces: window.on_all_workspaces,
+        mapped: window.get_compositor_private?.()?.mapped,
+    };
+}
 
 class ManageWindow {
     /* This class is added to each managed window, and it's used to make it
@@ -80,11 +95,41 @@ class ManageWindow {
             this.refreshProperties();
         });
 
+        this._diagnosticSignalIDs = [];
+        this._diagnosticSources = new Set();
         this._parseTitle();
+        for (const signal of ['notify::window-type', 'notify::above',
+            'notify::on-all-workspaces', 'raised']) {
+            this._diagnosticSignalIDs.push(this._window.connect(signal, () => {
+                this._tracePolicy('observed', {signal});
+            }));
+        }
         this._attachControllers();
+        // Observe only: a diagnostic must not repair the reset we are tracing.
+        const idle = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._diagnosticSources.delete(idle);
+            this._tracePolicy('settled', {checkpoint: 'idle'});
+            return GLib.SOURCE_REMOVE;
+        });
+        this._diagnosticSources.add(idle);
+        for (const seconds of [1, 5, 15]) {
+            const source = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
+                this._diagnosticSources.delete(source);
+                this._tracePolicy('settled', {checkpoint: `${seconds}s`});
+                return GLib.SOURCE_REMOVE;
+            });
+            this._diagnosticSources.add(source);
+        }
     }
 
     disconnect() {
+        this._tracePolicy('disconnect', {pendingChecks: this._diagnosticSources.size});
+        for (const source of this._diagnosticSources)
+            GLib.source_remove(source);
+        this._diagnosticSources.clear();
+        for (const signal of this._diagnosticSignalIDs)
+            this._window.disconnect(signal);
+        this._diagnosticSignalIDs = [];
         this._disconnetSignalsAndTimeouts();
 
         if (this._window && this._titleID)
@@ -315,6 +360,7 @@ class ManageWindow {
     }
 
     _attachControllers() {
+        this._tracePolicy('apply.begin');
         const raisedDesktopAsDockActive =
             this._desktopWindow && this._raiseDesktopAsDock;
         const dockWindowActive = this._dockWindow;
@@ -378,6 +424,38 @@ class ManageWindow {
             else
                 this._window.move_frame(true, this._x, this._y);
         }
+        this._tracePolicy('apply.end');
+    }
+
+    _tracePolicy(event, details = {}) {
+        let expectedType = Meta.WindowType.NORMAL;
+        if (!(this._desktopWindow && this._raiseDesktopAsDock)) {
+            if (this._dockWindow)
+                expectedType = Meta.WindowType.DOCK;
+            else if (this._desktopWindow)
+                expectedType = Meta.WindowType.DESKTOP;
+        }
+        if (event === 'settled') {
+            const workspace = global.workspace_manager.get_active_workspace();
+            details.stackBottomToTop = global.display.sort_windows_by_stacking(
+                workspace.list_windows()
+            ).map(window => ({
+                windowId: traceId(window),
+                type: window.get_window_type(),
+                above: window.above,
+                managed: !!window.customJS_ding,
+            }));
+        }
+        trace(`shell.window.policy.${event}`, {
+            ...windowTraceState(this._window),
+            instanceId: this.windowInstanceId,
+            flags: [...this._parsedTitleState.flags].join(''),
+            raisedAsDock: this._raiseDesktopAsDock,
+            expectedType,
+            typeMatches: this._window.get_window_type() === expectedType,
+            canSetType: typeof this._window.set_type === 'function',
+            ...details,
+        });
     }
 
     _hasValidPosition() {
@@ -755,6 +833,7 @@ class ManageWindow {
     }
 
     refreshProperties(forceBehaviorRefresh = false) {
+        this._tracePolicy('refresh', {forceBehaviorRefresh});
         const nextParsed =
             this._buildParsedTitleState(this._window.get_title());
 
@@ -858,28 +937,52 @@ var WindowTypeManager = class {
     }
 
     enable() {
+        trace('shell.window.manager.enable');
+        const inventory = checkpoint => {
+            const windows = global.get_window_actors()
+            .map(actor => actor.get_meta_window())
+            .filter(window => window.get_gtk_application_id() === appID)
+            .map(window => ({...windowTraceState(window), managed: this._windowList.has(window)}));
+            return {checkpoint, managedCount: this._windowList.size, windows};
+        };
+        trace('shell.window.manager.inventory', inventory('enable'));
+        this._stopStartupDiagnostics = watchStartup(() => inventory('startup'));
         this._idMap =
             global.window_manager.connect_after(
                 'map',
                 (obj, windowActor) => {
                     const window = windowActor.get_meta_window();
 
-                    if (window.get_window_type() > Meta.WindowType.MODAL_DIALOG)
-                        return;
-
                     const appid = window.get_gtk_application_id();
-
-                    if (appid !== appID)
+                    const state = windowTraceState(window);
+                    if (window.get_window_type() > Meta.WindowType.MODAL_DIALOG) {
+                        trace('shell.window.map', {...state, result: 'rejected-type'});
                         return;
+                    }
+
+                    if (appid !== appID) {
+                        trace('shell.window.map', {...state, result: 'rejected-app-id'});
+                        return;
+                    }
 
                     const windowpid = window.get_pid();
                     const mypid = this._waylandClient
                         ? parseInt(this._waylandClient.query_pid_of_program())
                         : null;
 
-                    if (this._waylandClient &&
-                        this._waylandClient.query_window_belongs_to(window)
-                    ) {
+                    const belongs = this._waylandClient
+                        ? this._waylandClient.query_window_belongs_to(window) : false;
+                    let result = 'rejected-ownership';
+                    if (belongs)
+                        result = 'accepted-client';
+                    else if (mypid !== null && windowpid === mypid)
+                        result = 'accepted-pid';
+                    trace('shell.window.map', {
+                        ...state, clientAvailable: !!this._waylandClient,
+                        expectedPid: mypid, belongs,
+                        result,
+                    });
+                    if (belongs) {
                         this._addWindowManagedCustomJS_ding(
                             window,
                             windowActor
@@ -910,6 +1013,9 @@ var WindowTypeManager = class {
     }
 
     disable() {
+        trace('shell.window.manager.disable', {managedCount: this._windowList.size});
+        this._stopStartupDiagnostics?.();
+        this._stopStartupDiagnostics = null;
         if (this._activate_window_ID) {
             GLib.source_remove(this._activate_window_ID);
             this._activate_window_ID = null;
@@ -950,7 +1056,7 @@ var WindowTypeManager = class {
         if (this._windowList.has(window))
             return;
 
-        trace('shell.window.managed', {title: window.get_title(), pid: window.get_pid(), frame: window.get_frame_rect()});
+        trace('shell.window.managed', {...windowTraceState(window), frame: window.get_frame_rect()});
         window.customJS_ding =
             new ManageWindow(
                 window,
