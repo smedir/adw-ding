@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 /* exported init, enable, disable */
-import {trace} from './utils/startupTrace.js';
+import {trace, traceId} from './utils/startupTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
@@ -87,6 +87,74 @@ const DingManager = class {
         this.version = this.metadata['version-name'];
         this.uuid = this.metadata.uuid;
         this._init();
+        this._traceLifecycleState('constructed');
+    }
+
+    _traceLifecycleState(stage, details = {}) {
+        const objects = {};
+        for (const key of ['GnomeShellOverride', 'windowTypeManager',
+            'visibleArea', 'DesktopIconsUsableArea', 'ShortcutManager',
+            'settings', 'waylandClient', 'remoteDingActions',
+            'dingExtensionServiceImplementation', 'dingExtensionServiceInterface']) {
+            const value = this[key];
+            objects[key] = value == null ? String(value) : traceId(value);
+        }
+        const handlers = {};
+        for (const key of ['startupPrepareId', 'startupPreparedId',
+            'startupProcessKillWaitId', 'launchDesktop', 'monitorsChangedId',
+            'workareasChangedId', 'visibleAreaId',
+            'dbusConnectionId', 'lockSignalhandlerId', 'remoteGeometryUpdateRequestedId'])
+            handlers[key] = this[key] ?? null;
+        trace(`shell.lifecycle.${stage}`, {
+            timestamp: new Date().toISOString(),
+            managerId: traceId(this),
+            call: this._lifecycleCall ?? null,
+            enableCount: this._enableCount ?? 0,
+            disableCount: this._disableCount ?? 0,
+            isEnabled: this.isEnabled,
+            killingProcess: this.killingProcess,
+            startingUp: Main.layoutManager._startingUp,
+            sessionMode: Main.sessionMode?.currentMode,
+            locked: Main.sessionMode?.isLocked,
+            objects, handlers, ...details,
+        });
+    }
+
+    _traceLifecycle(method, callback, details = {}) {
+        const previousCall = this._lifecycleCall;
+        const call = (this._lifecycleSequence ?? 0) + 1;
+        this._lifecycleSequence = call;
+        this._lifecycleCall = call;
+        this._traceLifecycleState(`${method}.enter`, {
+            ...details, parentCall: previousCall ?? null,
+            stack: new Error().stack,
+        });
+        try {
+            const result = callback(call);
+            if (result instanceof Promise) {
+                return result.then(
+                    value => {
+                        this._traceLifecycleState(`${method}.return`, {...details, call});
+                        return value;
+                    },
+                    error => {
+                        this._traceLifecycleState(`${method}.error`, {
+                            ...details, call, error: String(error), stack: error.stack,
+                        });
+                        throw error;
+                    }
+                );
+            }
+            this._traceLifecycleState(`${method}.return`, details);
+            return result;
+        } catch (error) {
+            this._traceLifecycleState(`${method}.error`, {
+                ...details, error: String(error), stack: error.stack,
+            });
+            throw error;
+        } finally {
+            this._lifecycleCall = previousCall;
+        }
     }
 
     /**
@@ -128,172 +196,189 @@ const DingManager = class {
      * Enables the extension
      */
     enable() {
-        trace('shell.enable', {version: this.version, revision: this.metadata.version, shell: GnomeShellVersion, startingUp: Main.layoutManager._startingUp});
-        if (typeof Meta.is_wayland_compositor === 'function' &&
-            !Meta.is_wayland_compositor()
-        ) {
-            console.error('Gtk4 DING extension requires a Wayland session');
-            return;
-        }
+        this._enableCount = (this._enableCount ?? 0) + 1;
+        return this._traceLifecycle('enable', () => {
+            trace('shell.enable', {version: this.version, revision: this.metadata.version, shell: GnomeShellVersion, startingUp: Main.layoutManager._startingUp});
+            if (typeof Meta.is_wayland_compositor === 'function' &&
+                !Meta.is_wayland_compositor()
+            ) {
+                console.error('Gtk4 DING extension requires a Wayland session');
+                return;
+            }
 
-        if (!this.settings)
-            this.settings = this._getSettings();
+            if (!this.settings)
+                this.settings = this._getSettings();
 
-        if (!this.killingProcess) {
-            this.killingProcess = true;
-            this._doKillAllOldDesktopProcesses()
-            .catch(e => console.error(e))
-            .finally(() => (this.killingProcess = false));
-        }
+            if (!this.killingProcess) {
+                this.killingProcess = true;
+                this._doKillAllOldDesktopProcesses()
+                .catch(e => console.error(e))
+                .finally(() => {
+                    this.killingProcess = false;
+                    this._traceLifecycleState('oldProcesses.settled');
+                });
+            }
 
-        if (!this.GnomeShellOverride) {
-            this.GnomeShellOverride =
-                new GnomeShellOverride.GnomeShellOverride();
-        }
+            if (!this.GnomeShellOverride) {
+                this.GnomeShellOverride =
+                    new GnomeShellOverride.GnomeShellOverride();
+            }
 
-        this.GnomeShellOverride.enable();
+            this.GnomeShellOverride.enable();
 
-        if (!this.windowTypeManager)
-            this.windowTypeManager = new WindowTypeManager.WindowTypeManager();
+            if (!this.windowTypeManager)
+                this.windowTypeManager = new WindowTypeManager.WindowTypeManager();
 
-        if (!this.DesktopIconsUsableArea) {
-            this.DesktopIconsUsableArea = new VisibleArea.VisibleArea();
-            this.visibleArea = this.DesktopIconsUsableArea;
-        }
+            if (!this.DesktopIconsUsableArea) {
+                this.DesktopIconsUsableArea = new VisibleArea.VisibleArea();
+                this.visibleArea = this.DesktopIconsUsableArea;
+            }
 
-        // If the desktop is still starting up, we wait until it is ready
-        if (Main.layoutManager._startingUp) {
-            this.startupPreparedId =
-                Main.layoutManager.connect(
-                    'startup-complete',
-                    this._activateDelayedLaunch.bind(this)
-                );
-        } else {
-            this.startupPreparedId = null;
-            this._activateDelayedLaunch();
-        }
+            // If the desktop is still starting up, we wait until it is ready
+            if (Main.layoutManager._startingUp) {
+                this._traceLifecycleState('enable.waitStartup');
+                this.startupPreparedId =
+                    Main.layoutManager.connect(
+                        'startup-complete',
+                        () => this._activateDelayedLaunch('startup-complete')
+                    );
+            } else {
+                this.startupPreparedId = null;
+                this._activateDelayedLaunch('enable');
+            }
+        });
     }
 
     /**
      * The true code that configures everything and launches the desktop program
+     *
+     * @param {string} source Activation trigger for lifecycle diagnostics.
      */
-    async _activateDelayedLaunch() {
-        trace('shell.delayedLaunch.activate');
-        if (this.killingProcess) {
-            this.startupProcessKillWaitId =
-                GLib.idle_add(
-                    GLib.PRIORITY_DEFAULT,
-                    () => {
-                        if (this.killingProcess)
-                            return GLib.SOURCE_CONTINUE;
+    _activateDelayedLaunch(source = 'direct') {
+        return this._traceLifecycle('delayedLaunch', async call => {
+            trace('shell.delayedLaunch.activate');
+            if (this.killingProcess) {
+                this._traceLifecycleState('delayedLaunch.waitProcesses', {source});
+                this.startupProcessKillWaitId =
+                    GLib.idle_add(
+                        GLib.PRIORITY_DEFAULT,
+                        () => {
+                            if (this.killingProcess)
+                                return GLib.SOURCE_CONTINUE;
 
-                        this.startupProcessKillWaitId = 0;
-                        this._activateDelayedLaunch();
-                        return GLib.SOURCE_REMOVE;
+                            this.startupProcessKillWaitId = 0;
+                            this._activateDelayedLaunch('process-kill-idle');
+                            return GLib.SOURCE_REMOVE;
+                        }
+                    );
+
+                return;
+            }
+
+            if (this.startupPreparedId) {
+                Main.layoutManager.disconnect(this.startupPreparedId);
+                this.startupPreparedId = null;
+            }
+
+            try {
+                if (Main.layoutManager.monitors?.length)
+                    this._layoutMode = await this._getCurrentLayoutMode();
+            } catch (error) {
+                if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+
+                console.error(error, 'Failed to read Mutter layout mode');
+            }
+
+            this.windowTypeManager.enable();
+
+            /*
+             * If the desktop geometry changes (because a new monitor has
+                been added, for example),
+             */
+            this.monitorsChangedId =
+                Main.layoutManager.connect(
+                    'monitors-changed',
+                    async () => {
+                        try {
+                            this._layoutMode = await this._getCurrentLayoutMode();
+                        } catch (error) {
+                            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                                return;
+
+                            console.error(error, 'Failed to read Mutter layout mode');
+                        }
+                        this._updateDesktopGeometry();
                     }
                 );
 
-            return;
-        }
+            /*
+             * Any change in the workareas must be detected too,
+                for example if the used size changes.
+             */
+            this.workareasChangedId =
+                global.display.connect(
+                    'workareas-changed',
+                    this._updateDesktopGeometry.bind(
+                        this, 'workareas-changed'
+                    )
+                );
 
-        if (this.startupPreparedId) {
-            Main.layoutManager.disconnect(this.startupPreparedId);
-            this.startupPreparedId = null;
-        }
+            /*
+             * This callback allows to detect a change in the
+                working area (like when changing the Scale value)
+             */
+            this.visibleAreaId =
+                this.visibleArea.connect(
+                    'updated-usable-area',
+                    this._updateDesktopGeometry.bind(
+                        this, 'updated-usable-area'
+                    )
+                );
 
-        try {
-            if (Main.layoutManager.monitors?.length)
-                this._layoutMode = await this._getCurrentLayoutMode();
-        } catch (error) {
-            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                return;
+            this.dbusConnectionId = this._acquireDBusName();
 
-            console.error(error, 'Failed to read Mutter layout mode');
-        }
-
-        this.windowTypeManager.enable();
-
-        /*
-         * If the desktop geometry changes (because a new monitor has
-            been added, for example),
-         */
-        this.monitorsChangedId =
-            Main.layoutManager.connect(
-                'monitors-changed',
-                async () => {
-                    try {
-                        this._layoutMode = await this._getCurrentLayoutMode();
-                    } catch (error) {
-                        if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                            return;
-
-                        console.error(error, 'Failed to read Mutter layout mode');
-                    }
-                    this._updateDesktopGeometry();
-                }
-            );
-
-        /*
-         * Any change in the workareas must be detected too,
-            for example if the used size changes.
-         */
-        this.workareasChangedId =
-            global.display.connect(
-                'workareas-changed',
-                this._updateDesktopGeometry.bind(this, 'workareas-changed')
-            );
-
-        /*
-         * This callback allows to detect a change in the
-            working area (like when changing the Scale value)
-         */
-        this.visibleAreaId =
-            this.visibleArea.connect(
-                'updated-usable-area',
-                this._updateDesktopGeometry.bind(this, 'updated-usable-area')
-            );
-
-        this.dbusConnectionId = this._acquireDBusName();
-
-        this.lockSignalhandlerId =
-            Gio.DBus.session.signal_subscribe(
-                'org.gnome.ScreenSaver',
-                'org.gnome.ScreenSaver',
-                'ActiveChanged',
-                '/org/gnome/ScreenSaver',
-                null,
-                Gio.DBusSignalFlags.NONE,
-                this._onActiveChanged.bind(this)
-            );
+            this.lockSignalhandlerId =
+                Gio.DBus.session.signal_subscribe(
+                    'org.gnome.ScreenSaver',
+                    'org.gnome.ScreenSaver',
+                    'ActiveChanged',
+                    '/org/gnome/ScreenSaver',
+                    null,
+                    Gio.DBusSignalFlags.NONE,
+                    this._onActiveChanged.bind(this)
+                );
 
 
-        if (this.launchDesktop)
-            GLib.source_remove(this.launchDesktop);
+            if (this.launchDesktop)
+                GLib.source_remove(this.launchDesktop);
 
-        this._launchDesktop().catch(e => console.error(e));
+            this._launchDesktop().catch(e => console.error(e));
 
-        this.remoteDingActions = Gio.DBusActionGroup.get(
-            Gio.DBus.session,
-            appID,
-            appPath
-        );
-        this.windowTypeManager.setRemoteActionGroup(this.remoteDingActions);
-
-        this.remoteGeometryUpdateRequestedId =
-            Gio.DBus.session.signal_subscribe(
+            this.remoteDingActions = Gio.DBusActionGroup.get(
+                Gio.DBus.session,
                 appID,
-                appID,
-                'updategeometry',
-                appPath,
-                null,
-                Gio.DBusSignalFlags.NONE,
-                this._updateDesktopGeometry.bind(this, null)
+                appPath
             );
+            this.windowTypeManager.setRemoteActionGroup(this.remoteDingActions);
 
-        if (!this.ShortcutManager)
-            this.ShortcutManager = new ShortcutManager(this);
+            this.remoteGeometryUpdateRequestedId =
+                Gio.DBus.session.signal_subscribe(
+                    appID,
+                    appID,
+                    'updategeometry',
+                    appPath,
+                    null,
+                    Gio.DBusSignalFlags.NONE,
+                    () => this._updateDesktopGeometry()
+                );
 
-        console.log('Adw-DING enabled.');
+            if (!this.ShortcutManager)
+                this.ShortcutManager = new ShortcutManager(this);
+
+            this._traceLifecycleState('activation.complete', {source, call});
+            console.log('Adw-DING enabled.');
+        }, {source});
     }
 
     /**
@@ -311,58 +396,71 @@ const DingManager = class {
      * This will hapen on log out.
      */
     disable() {
-        this._layoutModeCancellable?.cancel();
-        this._layoutModeCancellable = null;
+        this._disableCount = (this._disableCount ?? 0) + 1;
+        return this._traceLifecycle('disable', () => {
+            this._layoutModeCancellable?.cancel();
+            this._layoutModeCancellable = null;
 
-        this.DesktopIconsUsableArea = null;
-        if (this.startupProcessKillWaitId) {
-            GLib.source_remove(this.startupProcessKillWaitId);
-            this.startupProcessKillWaitId = 0;
-        }
-        if (this.startupPreparedId) {
-            Main.layoutManager.disconnect(this.startupPreparedId);
-            this.startupPreparedId = 0;
-        }
-        this._killCurrentProcess();
-        if (this.monitorsChangedId) {
-            Main.layoutManager.disconnect(this.monitorsChangedId);
-            this.monitorsChangedId = 0;
-        }
-        if (this.workareasChangedId) {
-            global.display.disconnect(this.workareasChangedId);
-            this.workareasChangedId = 0;
-        }
-        if (this.visibleAreaId) {
-            this.visibleArea?.disconnect(this.visibleAreaId);
-            this.visibleAreaId = 0;
-        }
-        if (this.dbusConnectionId)
-            this._stopDbusService();
+            this.DesktopIconsUsableArea = null;
+            if (this.startupProcessKillWaitId) {
+                GLib.source_remove(this.startupProcessKillWaitId);
+                this.startupProcessKillWaitId = 0;
+            }
+            if (this.startupPreparedId) {
+                Main.layoutManager.disconnect(this.startupPreparedId);
+                this.startupPreparedId = 0;
+            }
+            this._traceLifecycleState('process.stop.begin');
+            this._killCurrentProcess();
+            this._traceLifecycleState('process.stop.complete');
+            if (this.monitorsChangedId) {
+                Main.layoutManager.disconnect(this.monitorsChangedId);
+                this.monitorsChangedId = 0;
+            }
+            if (this.workareasChangedId) {
+                global.display.disconnect(this.workareasChangedId);
+                this.workareasChangedId = 0;
+            }
+            if (this.visibleAreaId) {
+                this._traceLifecycleState('visibleArea.disconnect.begin');
+                this.visibleArea?.disconnect(this.visibleAreaId);
+                this._traceLifecycleState('visibleArea.disconnect.complete');
+                this.visibleAreaId = 0;
+            }
+            if (this.dbusConnectionId)
+                this._stopDbusService();
 
-        if (this.lockSignalhandlerId) {
-            Gio.DBus.session.signal_unsubscribe(this.lockSignalhandlerId);
-            this.lockSignalhandlerId = 0;
-        }
-        if (this.remoteGeometryUpdateRequestedId) {
-            Gio.DBus.session
-            .signal_unsubscribe(this.remoteGeometryUpdateRequestedId);
+            if (this.lockSignalhandlerId) {
+                Gio.DBus.session.signal_unsubscribe(this.lockSignalhandlerId);
+                this.lockSignalhandlerId = 0;
+            }
+            if (this.remoteGeometryUpdateRequestedId) {
+                Gio.DBus.session
+                .signal_unsubscribe(this.remoteGeometryUpdateRequestedId);
 
-            this.remoteGeometryUpdateRequestedId = 0;
-        }
+                this.remoteGeometryUpdateRequestedId = 0;
+            }
 
-        this._cancelDesktopMarginUpdate();
+            this._cancelDesktopMarginUpdate();
 
-        this.ShortcutManager?.disable();
-        this.ShortcutManager = null;
-        this.visibleArea = null;
-        this.windowTypeManager?.disable();
-        this.windowTypeManager = null;
-        this.GnomeShellOverride?.disable();
-        this.GnomeShellOverride = null;
-        this.remoteDingActions = null;
-        this.settings = null;
+            this._traceLifecycleState('shortcuts.disable.begin');
+            this.ShortcutManager?.disable();
+            this._traceLifecycleState('shortcuts.disable.complete');
+            this.ShortcutManager = null;
+            this.visibleArea = null;
+            this._traceLifecycleState('windowManager.disable.begin');
+            this.windowTypeManager?.disable();
+            this._traceLifecycleState('windowManager.disable.complete');
+            this.windowTypeManager = null;
+            this._traceLifecycleState('override.disable.begin');
+            this.GnomeShellOverride?.disable();
+            this._traceLifecycleState('override.disable.complete');
+            this.GnomeShellOverride = null;
+            this.remoteDingActions = null;
+            this.settings = null;
 
-        console.log('Adw-DING disabled.');
+            console.log('Adw-DING disabled.');
+        });
     }
 
     /**
@@ -451,6 +549,7 @@ const DingManager = class {
     _onActiveChanged(connection, sender, path, iface, signal, params) {
         const value = params.get_child_value(0);
         const locked = value.get_boolean();
+        this._traceLifecycleState('screenSaver.changed', {locked});
 
         if (!locked)
             this.windowTypeManager.refreshWindows();
