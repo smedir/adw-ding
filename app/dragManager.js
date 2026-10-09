@@ -184,12 +184,12 @@ const DragManager = class {
 
         /* A slight shadow swhich makes each icon in the stack look separate. */
         const iconShadow =
-            {
+            new Gsk.Shadow({
                 color: {red: 0, green: 0, blue: 0, alpha: 0.30},
                 dx: 0,
                 dy: 1,
                 radius: 1,
-            };
+            });
 
         let xOffset = numberOfIcons % 2 === 1 ? 6 : -6;
         let yOffset;
@@ -211,8 +211,8 @@ const DragManager = class {
         dragIcon.translate(
             new Graphene.Point(
                 {
-                    x: 10 + (xOffset / 2),
-                    y: yOffset * numberOfIcons,
+                    x: stackShadow.radius + (xOffset / 2),
+                    y: stackShadow.radius + yOffset * numberOfIcons,
                 }
             )
         );
@@ -239,7 +239,7 @@ const DragManager = class {
                 xOffset = -xOffset;
 
                 dragIcon.translate(new Graphene.Point({x: X, y: Y}));
-                dragIcon.push_shadow([new Gsk.Shadow(iconShadow)]);
+                dragIcon.push_shadow([iconShadow]);
 
                 paintableWidget.snapshot(dragIcon, w, h);
 
