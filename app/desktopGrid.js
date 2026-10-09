@@ -1460,7 +1460,7 @@ const ControlGrid = class extends DrawGrid {
             if (this._longHandled)
                 this._longHandled = false;
 
-            this._doGestureRelease(actor, nPress, x, y, this);
+            this._doGestureRelease(actor, nPress, x, y);
         });
 
         this._setDropDestination(this._container);
@@ -1515,7 +1515,7 @@ const ControlGrid = class extends DrawGrid {
             .onPressButton(X, Y, x, y, button, isShift, isCtrl, this, timestamp);
     }
 
-    async _doGestureRelease(actor, nPress, x, y, grid) {
+    async _doGestureRelease(actor, nPress, x, y) {
         const button = actor.get_current_button();
         const state = this._buttonClick.get_current_event_state();
         const isCtrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
@@ -1531,10 +1531,10 @@ const ControlGrid = class extends DrawGrid {
             return;
         }
 
-        this._dragManager.onReleaseButton(this);
+        this._dragManager.onReleaseButton();
 
         await this._desktopManager
-            .onReleaseButton(X, Y, x, y, button, isShift, isCtrl, grid)
+            .onReleaseButton(X, Y, x, y, button, isShift, isCtrl, this)
             .catch(logError);
     }
 
@@ -1584,7 +1584,7 @@ const ControlGrid = class extends DrawGrid {
         this.gridDropController.set_formats(null);
 
         this.gridDropController.connect('accept', (_actor, drop) =>
-            this._acceptDropOffer(drop));
+            this._dropSession.accept(drop));
         this.gridDropController.connect('drag-enter', (_actor, drop) =>
             this._beginDropHover(drop));
         this.gridDropController.connect('drag-motion',
@@ -1620,13 +1620,6 @@ const ControlGrid = class extends DrawGrid {
         widget.add_controller(this.gridDropControllerMotion);
     }
 
-    _acceptDropOffer(drop) {
-        const accepted = this._dropSession.accept(drop);
-        if (!accepted)
-            this._dropSession.release(drop);
-        return accepted;
-    }
-
     _beginDropHover(drop) {
         this.dragIsOverGrid = true;
         return this._dropSession.enter(drop);
@@ -1642,7 +1635,7 @@ const ControlGrid = class extends DrawGrid {
     _endDropHover(drop) {
         this._dropSession.leave(drop);
         this.dragIsOverGrid = false;
-        this._receiveLeave();
+        this.receiveLeave();
     }
 
     _findDropDestination(x, y) {
@@ -1741,7 +1734,7 @@ const ControlGrid = class extends DrawGrid {
 
     _clearDropFeedback() {
         if (!this._destroying)
-            this._receiveLeave();
+            this.receiveLeave();
     }
 
     _moveDroppedDesktopIcons(drop, destination, selectedAction) {
@@ -1753,7 +1746,7 @@ const ControlGrid = class extends DrawGrid {
 
         this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
         this._dropSession.completeDrop(drop, selectedAction);
-        this._receiveLeave();
+        this.receiveLeave();
         return true;
     }
 
@@ -1823,14 +1816,10 @@ const ControlGrid = class extends DrawGrid {
         widget.add_controller(widgetDragController);
     }
 
-    _receiveLeave() {
+    receiveLeave() {
         this._stopSpringLoadedTimer();
         this._window.queue_draw();
         this._dragManager.onDragLeave();
-    }
-
-    receiveLeave() {
-        this._receiveLeave();
     }
 
     receiveMotion(x, y, global) {

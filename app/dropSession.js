@@ -550,7 +550,10 @@ const DropSession = class {
     // session owns the current drop, its destination, and its advertised action.
     accept(drop) {
         this._updateDrop(drop);
-        return this.acceptsDrop;
+        const accepted = this.acceptsDrop;
+        if (!accepted)
+            this.release(drop);
+        return accepted;
     }
 
     enter(drop) {

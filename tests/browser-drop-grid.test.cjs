@@ -234,7 +234,7 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
         grid._elementHeight * Math.floor(Y / grid._elementHeight),
     ];
     grid.receiveMotion = () => {};
-    grid._receiveLeave = () => results.push('cleanup');
+    grid.receiveLeave = () => results.push('cleanup');
     grid._desktopManager = {
         DropSession,
         selectionCanBeRepositioned: () => true,

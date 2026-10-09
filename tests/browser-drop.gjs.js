@@ -129,7 +129,7 @@ const offerRoute = mimes => {
     return route;
 };
 
-const uriListParserSession = startSession(fakeDrop({}));
+const uriListParserSession = startSession(fakeDrop({'text/plain': ''}));
 const createDropContentsFromURIList = text =>
     uriListParserSession._createContentsReader()._classifyURIListText(text);
 
@@ -231,7 +231,8 @@ equal(offerRoute([htmlVariant]), 'read-text-or-web-link');
 const variantDrop = fakeDrop({[htmlVariant]: `<a href="${url}">${title}</a>`});
 equal((await readExternalDropContents(variantDrop)).links, [{url, title}]);
 equal(variantDrop.reads, [htmlVariant]);
-equal(offerRoute(['text/html;charset=iso-8859-1']), 'unsupported');
+// Rejected offers are released by accept(), clearing their route.
+equal(offerRoute(['text/html;charset=iso-8859-1']), null);
 equal(WebUtils.contentName('application/octet-stream;name="a\\"b.txt"'), 'a"b.txt');
 equal(WebUtils.contentName('application/octet-stream;name="a;b.txt"'), 'a;b.txt');
 equal(WebUtils.contentName('application/octet-stream;name="a";name="b"'), null);
@@ -568,7 +569,7 @@ equal([...pendingFiles].sort(), [
 ]);
 
 const events = [];
-const completion = fakeDrop({});
+const completion = fakeDrop({'text/plain': ''});
 const completionSession = new DropSession(null, desktopManager);
 completionSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
@@ -586,7 +587,7 @@ completionSession.completeDrop(
 events.push('cleanup');
 equal(completion.finishes, [Gdk.DragAction.COPY]);
 equal(events, ['created', 'cleanup']);
-const failed = fakeDrop({});
+const failed = fakeDrop({'text/plain': ''});
 const failedSession = new DropSession(null, desktopManager);
 failedSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
