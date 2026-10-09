@@ -1373,9 +1373,8 @@ const ControlGrid = class extends DrawGrid {
     }
 
     destroy() {
+        this._stopSpringLoadedTimer();
         this.dragIsOverGrid = false;
-        this._dropSession?.destroy();
-        this._dropSession = null;
 
         if (this.gridDropController) {
             this._container.remove_controller(this.gridDropController);
@@ -1385,6 +1384,9 @@ const ControlGrid = class extends DrawGrid {
             this._container.remove_controller(this.gridDropControllerMotion);
             this.gridDropControllerMotion = null;
         }
+
+        this._dropSession?.destroy();
+        this._dropSession = null;
 
         super.destroy();
     }
