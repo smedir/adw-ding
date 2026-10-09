@@ -111,9 +111,15 @@ const Gio = {
         }
     },
 };
+const ContentReader = vm.runInNewContext(
+    `${readSource('contentReader.js')}\nContentReader`, {
+        Enums, WebUtils, Gdk, Gio,
+        GLib: {}, GdkPixbuf: {},
+        console: {log() {}, error() {}},
+    });
 const DropSession = vm.runInNewContext(
     `${readSource('dropSession.js')}\nDropSession`, {
-        Enums, WebUtils, Gdk, Gio,
+        ContentReader, Enums, WebUtils, Gdk, Gio,
         GLib: {}, GdkPixbuf: {},
         console: {log() {}, error() {}},
     });
@@ -285,7 +291,7 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     grid._setDropDestination({add_controller() {}});
     grid._dropSession._createContentsReader = () => ({
         readAndClassifyURIList: () => Promise.resolve(logical),
-        readDropContents: () => Promise.resolve(logical),
+        readContents: () => Promise.resolve(logical),
     });
     const drop = {
         logical,
@@ -359,7 +365,7 @@ test('URL read, optional custom icon read, and file creation settle sequentially
         resolveCustomIcon = resolve;
     });
     f.grid._dropSession._createContentsReader = () => ({
-        readDropContents: async () => {
+        readContents: async () => {
             events.push('url-read');
             const payload = await urlRead;
             events.push('custom-icon-read');
@@ -403,7 +409,7 @@ test('an optional custom icon rejection still creates the URL file before finish
         rejectCustomIcon = reject;
     });
     f.grid._dropSession._createContentsReader = () => ({
-        readDropContents: async () => {
+        readContents: async () => {
             let customIcon = null;
             try {
                 customIcon = await customIconRead;
@@ -581,7 +587,7 @@ test('a replacement drop cancels an older read without receiving its completion'
     });
     let finishReading;
     f.grid._dropSession._createContentsReader = () => ({
-        readDropContents: () => new Promise(resolve => {
+        readContents: () => new Promise(resolve => {
             finishReading = resolve;
         }),
     });
@@ -932,7 +938,7 @@ test('cancelled drop data is never routed to content creation', async () => {
         type: 'web-links', links: [], customIcon: null,
     });
     f.grid._dropSession._createContentsReader = () => ({
-        readDropContents: () => {
+        readContents: () => {
             f.grid._dropSession._cancellable.cancel();
             return Promise.resolve(f.drop.logical);
         },

@@ -2,6 +2,7 @@
 import {Gio, GLib, Gdk, GdkPixbuf} from '../dependencies/gi.js';
 import {WebUtils, DesktopIconsUtil, FileUtils, Enums, Thumbnails} from '../dependencies/localFiles.js';
 import {DropSession} from '../app/dropSession.js';
+import {ContentReader} from '../app/contentReader.js';
 
 const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
 const thumbnailLoader = new Thumbnails.ThumbnailLoader(FileUtils);
@@ -120,6 +121,26 @@ const startSession = drop => {
     session.accept(drop);
     return session;
 };
+
+// Clipboard sources need only transfer APIs, without drop negotiation methods.
+const clipboardReaders = ['First clipboard text', 'Second clipboard text']
+    .map(text => {
+        const offered = fakeDrop({'text/plain': text});
+        return new ContentReader({
+            read_async: offered.read_async.bind(offered),
+        }, {
+            mimeTypes: ['text/plain'],
+            route: Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK,
+            cancellable: new Gio.Cancellable(),
+        }, thumbnailLoader);
+    });
+const clipboardContents = await Promise.all(
+    clipboardReaders.map(reader => reader.readContents())
+);
+equal(clipboardContents, [
+    {type: 'text', text: 'First clipboard text'},
+    {type: 'text', text: 'Second clipboard text'},
+]);
 
 const offerRoute = mimes => {
     const drop = fakeDrop(Object.fromEntries(mimes.map(mime => [mime, ''])));
@@ -318,7 +339,7 @@ const linkWithIcon = fakeDrop({
     'image/png': png.get_data(),
 });
 const extractedLink = await startSession(linkWithIcon)
-    ._createContentsReader().readDropContents();
+    ._createContentsReader().readContents();
 equal(extractedLink.type, 'web-links');
 assert(extractedLink.customIcon?.get_width() > 0,
     'A web link must retain its generated custom icon');
@@ -372,7 +393,7 @@ const chromiumImage = fakeDrop({
     [chromiumImageMime]: png.get_data(),
 });
 const chromiumImageContents = await startSession(chromiumImage)
-    ._createContentsReader().readDropContents();
+    ._createContentsReader().readContents();
 assert(chromiumImageContents.customIcon?.get_width() > 0,
     'Chromium named file contents become a custom link icon');
 equal(chromiumImage.reads,
@@ -572,7 +593,7 @@ const events = [];
 const completion = fakeDrop({'text/plain': ''});
 const completionSession = new DropSession(null, desktopManager);
 completionSession._createContentsReader = () => ({
-    readDropContents: () => Promise.resolve({type: 'text', text: ''}),
+    readContents: () => Promise.resolve({type: 'text', text: ''}),
 });
 completionSession.accept(completion);
 const completionContext = completionSession.dropContext;
@@ -590,7 +611,7 @@ equal(events, ['created', 'cleanup']);
 const failed = fakeDrop({'text/plain': ''});
 const failedSession = new DropSession(null, desktopManager);
 failedSession._createContentsReader = () => ({
-    readDropContents: () => Promise.resolve({type: 'text', text: ''}),
+    readContents: () => Promise.resolve({type: 'text', text: ''}),
 });
 failedSession.accept(failed);
 const failedContext = failedSession.dropContext;

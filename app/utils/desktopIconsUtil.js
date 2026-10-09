@@ -1077,7 +1077,7 @@ const DesktopIconsUtil = class {
     }
 
     /**
-     * Persist normalized contents produced by DropContentsReader.
+     * Persist normalized contents produced by ContentReader.
      *
      * @param {Gio.File} directory target desktop directory
      * @param {DropContents} contents decoded drop contents
