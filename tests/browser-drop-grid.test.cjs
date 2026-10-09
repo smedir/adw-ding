@@ -159,7 +159,7 @@ test('movable file selections advertise every supported source action', () => {
     });
 
     assert.equal(
-        manager.sourceActionsForCurrentSelection,
+        manager._sourceActionsForCurrentSelection,
         actions.COPY | actions.MOVE | actions.LINK | actions.ASK
     );
 });
@@ -174,7 +174,7 @@ test('a non-deletable file removes MOVE from the source actions', () => {
     });
 
     assert.equal(
-        manager.sourceActionsForCurrentSelection,
+        manager._sourceActionsForCurrentSelection,
         actions.COPY | actions.LINK | actions.ASK
     );
 });
@@ -188,7 +188,7 @@ test('special icon selections retain internal repositioning', () => {
     });
 
     assert.equal(
-        manager.sourceActionsForCurrentSelection,
+        manager._sourceActionsForCurrentSelection,
         actions.MOVE
     );
 });
@@ -200,11 +200,11 @@ test('ordinary outgoing drags offer a typed file list first', () => {
         checkIfSpecialFilesAreSelected: () => false,
         getCurrentSelection: () => files.map(file => ({file})),
     });
-    manager.fillDragDataGet = target => target === Enums.DndTargetInfo.TEXT_PLAIN
+    manager.getSelectionData = target => target === Enums.DndTargetInfo.TEXT_PLAIN
         ? '/one\n/two\n'
         : 'file:///one\r\nfile:///two\r\n';
 
-    const contentProvider = manager._loadDragData();
+    const contentProvider = manager._createDragContentProvider();
 
     assert.equal(contentProvider.kind, 'union');
     assert.equal(contentProvider.providers[0].kind, 'value');
@@ -885,15 +885,15 @@ test('leaving a browser drag clears its session without changing controller acti
     assert.deepEqual(f.results, [{allowed: 0, preferred: 0}, 'cleanup']);
 });
 
-test('localDrag combines the hover state of all desktop grids', () => {
+test('_localDrag combines the hover state of all desktop grids', () => {
     dragManager._desktopManager._desktops = [
         {dragIsOverGrid: false},
         {dragIsOverGrid: false},
     ];
-    assert.equal(dragManager.localDrag, false);
+    assert.equal(dragManager._localDrag, false);
 
     dragManager._desktopManager._desktops[1].dragIsOverGrid = true;
-    assert.equal(dragManager.localDrag, true);
+    assert.equal(dragManager._localDrag, true);
 });
 
 test('destroying a drop session releases its drop and controller', async () => {

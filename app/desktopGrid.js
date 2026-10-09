@@ -1607,14 +1607,14 @@ const ControlGrid = class extends DrawGrid {
                     const fileItem = this._fileAt(x, y);
 
                     if (fileItem && fileItem.dropCapable) {
-                        this._dragManager.unHighLightDropTarget();
+                        this._dragManager.clearDropTargetHighlight();
                         fileItem.highLightDropTarget();
                     }
 
                     if (fileItem && (fileItem.isDirectory || fileItem.isDrive))
                         this._startSpringLoadedTimer(fileItem);
                 } else {
-                    this._dragManager.unHighLightDropTarget();
+                    this._dragManager.clearDropTargetHighlight();
                     this._stopSpringLoadedTimer();
                 }
             });

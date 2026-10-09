@@ -38,7 +38,7 @@ const DragManager = class {
     // Drag and Drop local Methods
 
     _startGnomeShellDrag() {
-        if (!this.localDrag &&
+        if (!this._localDrag &&
             this.dragItem &&
             !this.gnomeShellDrag
         ) {
@@ -67,19 +67,19 @@ const DragManager = class {
         if (this.rubberBand)
             return null;
 
-        controller.set_actions(this.sourceActionsForCurrentSelection);
+        controller.set_actions(this._sourceActionsForCurrentSelection);
         this.localDragOffset = hotspot;
         controller.set_icon(this._createStackedDragIcon(item), ...hotspot);
         item.dragSourceOffset = hotspot;
 
-        return this._loadDragData();
+        return this._createDragContentProvider();
     }
 
-    _loadDragData() {
+    _createDragContentProvider() {
         const textCoder = new TextEncoder();
 
         const uriList =
-            this.fillDragDataGet(
+            this.getSelectionData(
                 this._Enums.DndTargetInfo.DING_ICON_LIST);
 
         if (!uriList)
@@ -103,7 +103,7 @@ const DragManager = class {
             Gdk.ContentProvider.new_for_value(fileList);
 
         const gnomeUriList =
-            this.fillDragDataGet(
+            this.getSelectionData(
                 this._Enums.DndTargetInfo.GNOME_ICON_LIST);
 
         if (!gnomeUriList)
@@ -116,7 +116,7 @@ const DragManager = class {
             );
 
         const textPathList =
-            this.fillDragDataGet(
+            this.getSelectionData(
                 this._Enums.DndTargetInfo.TEXT_PLAIN
             );
 
@@ -252,8 +252,8 @@ const DragManager = class {
         return dragIcon.to_paintable(null);
     }
 
-    fillDragDataGet(target) {
-        const fileList = this.currentSelection;
+    getSelectionData(target) {
+        const fileList = this._currentSelection;
         if (!fileList)
             return null;
 
@@ -360,7 +360,7 @@ const DragManager = class {
     onDragEnd(item) {
         this.dragItem = null;
         this._stopGnomeShellDrag();
-        this.selected(item, this._Enums.Selection.RELEASE);
+        this.updateSelection(item, this._Enums.Selection.RELEASE);
     }
 
     doMoveWithDragAndDrop(xOrigin, yOrigin, xDestination, yDestination) {
@@ -472,11 +472,11 @@ const DragManager = class {
 
     // Selection HighLighting
 
-    unHighLightDropTarget() {
+    clearDropTargetHighlight() {
         this._displayList.forEach(item => item.unHighLightDropTarget());
     }
 
-    selected(fileItem, action) {
+    updateSelection(fileItem, action) {
         this._clearKeyboardSelection();
         switch (action) {
         case this._Enums.Selection.ALONE:
@@ -527,12 +527,12 @@ const DragManager = class {
 
     // Getters and Setters
 
-    get currentSelection() {
+    get _currentSelection() {
         return this._desktopManager.getCurrentSelection();
     }
 
-    get sourceActionsForCurrentSelection() {
-        const selection = this.currentSelection;
+    get _sourceActionsForCurrentSelection() {
+        const selection = this._currentSelection;
         const noAction = Gdk.DragAction.NONE ?? 0;
 
         if (!selection?.length)
@@ -561,7 +561,7 @@ const DragManager = class {
         return this._desktopManager._desktops;
     }
 
-    get localDrag() {
+    get _localDrag() {
         return this._desktops.some(grid => grid.dragIsOverGrid);
     }
 };

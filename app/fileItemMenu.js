@@ -1429,14 +1429,14 @@ const FileItemActions = class {
     _manageCutCopy(action) {
         const uriList =
             this._dragManager
-            .fillDragDataGet(this._Enums.DndTargetInfo.TEXT_URI_LIST);
+            .getSelectionData(this._Enums.DndTargetInfo.TEXT_URI_LIST);
 
         if (!uriList?.length)
             return;
 
         const pathList =
             this._dragManager
-            .fillDragDataGet(this._Enums.DndTargetInfo.TEXT_PLAIN);
+            .getSelectionData(this._Enums.DndTargetInfo.TEXT_PLAIN);
 
         const clipboard = Gdk.Display.get_default().get_clipboard();
         const textCoder = new TextEncoder();
