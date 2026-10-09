@@ -134,7 +134,6 @@ const gridSource = readSource('desktopGrid.js');
 const controlSource = gridSource.slice(gridSource.indexOf('const ControlGrid ='), gridSource.indexOf('const OffsetPicture ='));
 const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
     DrawGrid: class {},
-    DropSession,
     console: {log() {}, error() {}},
     Gio, TextEncoder,
     Gdk: {
@@ -237,6 +236,8 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
     grid.receiveMotion = () => {};
     grid._receiveLeave = () => results.push('cleanup');
     grid._desktopManager = {
+        DropSession,
+        selectionCanBeRepositioned: () => true,
         desktopDir: {},
         _desktops: [grid],
         currentWorkingList: [],
@@ -526,7 +527,7 @@ test('selection repositioning capability is read once for each drop', () => {
         type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
     }, actions.MOVE);
     let capabilityReads = 0;
-    f.grid._dropSession._getSelectionCanBeRepositioned = () => {
+    f.grid._desktopManager.selectionCanBeRepositioned = () => {
         capabilityReads++;
         return true;
     };

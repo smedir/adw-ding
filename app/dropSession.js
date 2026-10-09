@@ -527,13 +527,10 @@ const DropContentsReader = class {
  * does not transfer the same representation again.
  */
 const DropSession = class {
-    constructor(gtkDropController,
-        getSelectionCanBeRepositioned,
-        thumbnailLoader) {
+    constructor(gtkDropController, desktopManager) {
         this._gtkDropController = gtkDropController;
-        this._getSelectionCanBeRepositioned =
-            getSelectionCanBeRepositioned;
-        this._thumbnailLoader = thumbnailLoader;
+        this._desktopManager = desktopManager;
+        this._thumbnailLoader = desktopManager.ThumbnailLoader;
         this._drop = null;
         this._formats = null;
         this._mimeTypes = [];
@@ -640,7 +637,7 @@ const DropSession = class {
 
         this._releaseCurrentDrop();
         this._gtkDropController = null;
-        this._getSelectionCanBeRepositioned = null;
+        this._desktopManager = null;
         this._thumbnailLoader = null;
         this._destroyed = true;
     }
@@ -655,7 +652,7 @@ const DropSession = class {
 
         this._drop = drop;
         this._selectionCanBeRepositioned =
-            this._getSelectionCanBeRepositioned();
+            this._desktopManager.selectionCanBeRepositioned();
         this._formats = drop.get_formats();
         this._mimeTypes = this._formats.get_mime_types();
         this._mimeTypeSet = new Set(this._mimeTypes);

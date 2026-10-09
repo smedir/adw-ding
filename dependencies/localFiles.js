@@ -23,6 +23,7 @@ export * as Thumbnails from '../app/thumbnails.js';
 export * as WindowManager from '../app/windowManager.js';
 export * as DesktopMenu from '../app/desktopMenu.js';
 export * as DragManager from '../app/dragManager.js';
+export {DropSession} from '../app/dropSession.js';
 export * as WebUtils from '../app/utils/webutils.js';
 export {IconCreator} from '../app/desktopIconFactory.js';
 export {FileItemIcon} from '../app/fileItemIcon.js';

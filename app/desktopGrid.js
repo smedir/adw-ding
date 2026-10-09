@@ -18,7 +18,6 @@
  */
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
-import {DropSession} from './dropSession.js';
 
 export {DesktopGrid};
 
@@ -1572,10 +1571,9 @@ const ControlGrid = class extends DrawGrid {
 
     _setDropDestination(widget) {
         this.gridDropController = new Gtk.DropTargetAsync();
-        this._dropSession = new DropSession(
+        this._dropSession = new this._desktopManager.DropSession(
             this.gridDropController,
-            this.selectionCanBeRepositioned.bind(this),
-            this._desktopManager.ThumbnailLoader
+            this._desktopManager
         );
         this.gridDropController.set_actions(
             this._dropSession.supportedDropActions
@@ -1656,16 +1654,6 @@ const ControlGrid = class extends DrawGrid {
             localPosition: [x, y],
             globalPosition: globalCoordinates,
         };
-    }
-
-    selectionCanBeRepositioned() {
-        if (!this.Prefs.keepArranged && !this.Prefs.keepStacked)
-            return true;
-        if (this.Prefs.sortSpecialFolders)
-            return false;
-        const movableSelection = this._desktopManager.getCurrentSelection()
-            ?.filter(file => !file.isSpecial) ?? [];
-        return movableSelection.length < 1;
     }
 
     _routeDroppedData(drop, x, y) {

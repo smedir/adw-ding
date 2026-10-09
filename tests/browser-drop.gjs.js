@@ -5,6 +5,10 @@ import {DropSession} from '../app/dropSession.js';
 
 const {decodeText, linkHTML, parseHTMLLink, parseURLTitle, webURL} = WebUtils;
 const thumbnailLoader = new Thumbnails.ThumbnailLoader(FileUtils);
+const desktopManager = {
+    selectionCanBeRepositioned: () => true,
+    ThumbnailLoader: thumbnailLoader,
+};
 const testAppId = 'com.desktop.ding.test';
 const mainApp = {get_application_id: () => testAppId};
 const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil(
@@ -112,7 +116,7 @@ const fakeDrop = representations => ({
 });
 
 const startSession = drop => {
-    const session = new DropSession(null, () => true, thumbnailLoader);
+    const session = new DropSession(null, desktopManager);
     session.accept(drop);
     return session;
 };
@@ -130,7 +134,7 @@ const createDropContentsFromURIList = text =>
     uriListParserSession._createContentsReader()._classifyURIListText(text);
 
 const readExternalDropContents = async drop => {
-    const session = new DropSession(null, () => true, thumbnailLoader);
+    const session = new DropSession(null, desktopManager);
     // This helper tests the reader directly, without the session's concurrent
     // hover-time URI-list inspection reading the same representation first.
     session._classifyURIListForRouting = () => {};
@@ -565,7 +569,7 @@ equal([...pendingFiles].sort(), [
 
 const events = [];
 const completion = fakeDrop({});
-const completionSession = new DropSession(null, () => true, thumbnailLoader);
+const completionSession = new DropSession(null, desktopManager);
 completionSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
 });
@@ -583,7 +587,7 @@ events.push('cleanup');
 equal(completion.finishes, [Gdk.DragAction.COPY]);
 equal(events, ['created', 'cleanup']);
 const failed = fakeDrop({});
-const failedSession = new DropSession(null, () => true, thumbnailLoader);
+const failedSession = new DropSession(null, desktopManager);
 failedSession._createContentsReader = () => ({
     readDropContents: () => Promise.resolve({type: 'text', text: ''}),
 });

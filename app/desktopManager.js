@@ -24,6 +24,7 @@ import {
     DesktopMenu,
     DesktopMonitor,
     DragManager,
+    DropSession,
     FileItemMenu,
     GnomeShellDragDrop,
     ShortcutManager,
@@ -65,6 +66,7 @@ const DesktopManager = class {
         this.showErrorPopup = ShowErrorPopup;
         this.templatesScriptsManager = TemplatesScriptsManager;
         this.GnomeShellDragDrop = GnomeShellDragDrop;
+        this.DropSession = DropSession;
         this.appChooser = AppChooser;
         this.ThumbnailLoader = Utils.ThumbnailLoader;
 
@@ -1603,6 +1605,16 @@ const DesktopManager = class {
         });
         this.desktopActions.lastAnchorSelected = null;
         this.fileItemMenu.activeFileItem = null;
+    }
+
+    selectionCanBeRepositioned() {
+        if (!this.Prefs.keepArranged && !this.Prefs.keepStacked)
+            return true;
+        if (this.Prefs.sortSpecialFolders)
+            return false;
+        const movableSelection = this.getCurrentSelection()
+            ?.filter(file => !file.isSpecial) ?? [];
+        return movableSelection.length < 1;
     }
 
     getCurrentSelection() {
