@@ -1733,24 +1733,10 @@ const ControlGrid = class extends DrawGrid {
             );
         }
 
-        return this._createDroppedContent(
+        return this._dropOperations.createDroppedContent(
             dropContents,
             effectiveDestination
         );
-    }
-
-    async _createDroppedContent(dropContents, destination) {
-        const dropPosition = this._dropOperations.desktopPositionForDrop(
-            destination.globalPosition
-        );
-        const contentWasWritten = await this._dropOperations.writeDroppedContent(
-            dropContents,
-            dropPosition
-        );
-
-        return contentWasWritten
-            ? Gdk.DragAction.COPY
-            : Gdk.DragAction.NONE ?? 0;
     }
 
     _clearDropFeedback() {

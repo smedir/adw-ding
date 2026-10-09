@@ -81,6 +81,20 @@ const DesktopDropOperations = class {
         };
     }
 
+    async createDroppedContent(dropContents, destination) {
+        const dropPosition = this.desktopPositionForDrop(
+            destination.globalPosition
+        );
+        const contentWasWritten = await this.writeDroppedContent(
+            dropContents,
+            dropPosition
+        );
+
+        return contentWasWritten
+            ? Gdk.DragAction.COPY
+            : Gdk.DragAction.NONE ?? 0;
+    }
+
     writeDroppedContent(dropContents, dropPosition) {
         const pendingPlacement =
             this._createFilePlacementCallbacks(dropPosition);
