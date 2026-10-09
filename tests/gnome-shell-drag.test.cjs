@@ -175,16 +175,16 @@ test('a recognized shell drop returns true synchronously and resets its cursor',
 });
 
 test('the GTK drag-cancel handler is synchronous', () => {
-    const gridSource = fs.readFileSync(
-        path.join(__dirname, '../app/desktopGrid.js'),
+    const managerSource = fs.readFileSync(
+        path.join(__dirname, '../app/dragManager.js'),
         'utf8'
     );
-    const handler = gridSource.slice(
-        gridSource.indexOf("widgetDragController.connect(\n            'drag-cancel'"),
-        gridSource.indexOf("widgetDragController.connect('drag-end'")
+    const handler = managerSource.slice(
+        managerSource.indexOf('    onDragCancel(reason) {'),
+        managerSource.indexOf('    onDragEnd(item) {')
     );
 
-    assert.doesNotMatch(handler, /async\s*\(/);
+    assert.doesNotMatch(handler, /async\s/);
     assert.match(handler, /completeGnomeShellDrop\(\)/);
 });
 

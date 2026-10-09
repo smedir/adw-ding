@@ -119,7 +119,7 @@ const DropSession = vm.runInNewContext(
     });
 const DragManager = vm.runInNewContext(
     `${readSource('dragManager.js')}\nDragManager`, {
-        Gdk, Gio,
+        Gdk, Gio, TextEncoder,
         console: {log() {}, error() {}},
     });
 const DesktopDropOperations = vm.runInNewContext(
@@ -194,27 +194,21 @@ test('special icon selections retain internal repositioning', () => {
 });
 
 test('ordinary outgoing drags offer a typed file list first', () => {
-    const grid = Object.create(Grid.prototype);
     const files = [{uri: 'file:///one'}, {uri: 'file:///two'}];
-    grid.Enums = {DndTargetInfo: Enums.DndTargetInfo};
-    grid._desktopManager = {
+    const manager = new DragManager({
+        Enums,
         checkIfSpecialFilesAreSelected: () => false,
         getCurrentSelection: () => files.map(file => ({file})),
-    };
-    grid._dragManager = {
-        fillDragDataGet: target => target === Enums.DndTargetInfo.TEXT_PLAIN
-            ? '/one\n/two\n'
-            : 'file:///one\r\nfile:///two\r\n',
-    };
+    });
+    manager.fillDragDataGet = target => target === Enums.DndTargetInfo.TEXT_PLAIN
+        ? '/one\n/two\n'
+        : 'file:///one\r\nfile:///two\r\n';
 
-    grid._loadDragData();
+    const contentProvider = manager._loadDragData();
 
-    assert.equal(grid.contentProvider.kind, 'union');
-    assert.equal(grid.contentProvider.providers[0].kind, 'value');
-    assert.deepEqual(
-        grid.contentProvider.providers[0].value.files,
-        files
-    );
+    assert.equal(contentProvider.kind, 'union');
+    assert.equal(contentProvider.providers[0].kind, 'value');
+    assert.deepEqual(contentProvider.providers[0].value.files, files);
 });
 
 function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {

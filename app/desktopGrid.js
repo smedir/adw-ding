@@ -1823,253 +1823,30 @@ const ControlGrid = class extends DrawGrid {
         const widgetDragController = Gtk.DragSource.new();
         let clickItem;
 
-        widgetDragController.connect(
-            'prepare',
-            // eslint-disable-next-line consistent-return
-            (actor, x, y) => {
-                const draggedItem = this._fileAt(x, y);
+        widgetDragController.connect('prepare', (_actor, x, y) => {
+            clickItem = this._fileAt(x, y);
+            if (!clickItem)
+                return null;
 
-                if (draggedItem && !this._dragManager.rubberBand) {
-                    clickItem = draggedItem;
-                    widgetDragController.set_actions(
-                        this._dragManager.sourceActionsForCurrentSelection
-                    );
-                    const [a, b] =
-                        this._coordinatesWidgetToWidget(
-                            x, y,
-                            this._container,
-                            clickItem._icon
-                        )
-                        .map(f => Math.floor(Math.max(f)));
+            const hotspot = this._coordinatesWidgetToWidget(
+                x, y,
+                this._container,
+                clickItem._icon
+            ).map(f => Math.floor(Math.max(f)));
 
-                    this._dragManager.localDragOffset = [a, b];
-
-                    const dragIcon = this._createStackedDragIcon(clickItem);
-
-                    widgetDragController.set_icon(dragIcon, a, b);
-                    clickItem.dragSourceOffset = [a, b];
-
-                    this._loadDragData();
-
-                    if (this.contentProvider)
-                        return this.contentProvider;
-                }
-            }
-        );
-
-        widgetDragController.connect('drag-begin', () => {
-            this._dragManager.onReleaseButton(this);
-            this._dropOperations.rememberSelectedFilePositionsForUndo();
-            this._dragManager.onDragBegin(clickItem);
+            return this._dragManager.prepareDrag(
+                widgetDragController, clickItem, hotspot
+            );
         });
 
-        widgetDragController.connect(
-            'drag-cancel',
-            (actor, drag, reason) => {
-                if (reason === Gdk.DragCancelReason.NO_TARGET ||
-                    reason === Gdk.DragCancelReason.ERROR) {
-                    const shellDropHandled =
-                        this._dragManager.gnomeShellDrag
-                        ?.completeGnomeShellDrop() ?? false;
-
-                    if (shellDropHandled) {
-                        // GTK accepts that we handled the failed drag, but on
-                        // Wayland the compositor has already cancelled it, so
-                        // this cannot prevent the return animation.
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-        );
-
-        widgetDragController.connect('drag-end', () => {
-            this._dragManager.onDragEnd();
-            this._dragManager.selected(clickItem, this.Enums.Selection.RELEASE);
-        });
+        widgetDragController.connect('drag-begin', () =>
+            this._dragManager.onDragBegin(clickItem));
+        widgetDragController.connect('drag-cancel', (_actor, _drag, reason) =>
+            this._dragManager.onDragCancel(reason));
+        widgetDragController.connect('drag-end', () =>
+            this._dragManager.onDragEnd(clickItem));
 
         widget.add_controller(widgetDragController);
-    }
-
-    _loadDragData() {
-        this.contentProvider = null;
-        const textCoder = new TextEncoder();
-
-        const uriList =
-            this._dragManager.fillDragDataGet(
-                this.Enums.DndTargetInfo.DING_ICON_LIST);
-
-        if (!uriList)
-            return;
-
-        const encodedUriList = textCoder.encode(uriList);
-
-        const dingContentProvider =
-            Gdk.ContentProvider.new_for_bytes(
-                this.Enums.DndTargetInfo.DING_ICON_LIST,
-                encodedUriList
-            );
-
-        if (this._desktopManager.checkIfSpecialFilesAreSelected()) {
-            this.contentProvider = dingContentProvider;
-            return;
-        }
-
-        const selectedFiles = this._desktopManager.getCurrentSelection()
-            .map(fileItem => fileItem.file);
-        const fileList = Gdk.FileList.new_from_array(selectedFiles);
-        const fileListContentProvider =
-            Gdk.ContentProvider.new_for_value(fileList);
-
-        const gnomeUriList =
-            this._dragManager.fillDragDataGet(
-                this.Enums.DndTargetInfo.GNOME_ICON_LIST);
-
-        if (!gnomeUriList)
-            return;
-
-        const gnomeContentProvider =
-            Gdk.ContentProvider.new_for_bytes(
-                this.Enums.DndTargetInfo.GNOME_ICON_LIST,
-                textCoder.encode(gnomeUriList)
-            );
-
-        const textPathList =
-            this._dragManager.fillDragDataGet(
-                this.Enums.DndTargetInfo.TEXT_PLAIN
-            );
-
-        if (!textPathList)
-            return;
-
-        const encodedPathList = textCoder.encode(textPathList);
-
-        const textUriListContentProvider =
-            Gdk.ContentProvider.new_for_bytes(
-                this.Enums.DndTargetInfo.URI_LIST,
-                encodedUriList
-            );
-
-        const textListContentProvider =
-            Gdk.ContentProvider.new_for_bytes(
-                this.Enums.DndTargetInfo.TEXT_PLAIN,
-                encodedPathList
-            );
-
-        const textUtf8ListContentProvider =
-            Gdk.ContentProvider.new_for_bytes(
-                this.Enums.DndTargetInfo.TEXT_PLAIN_UTF8,
-                encodedPathList
-            );
-
-        this.contentProvider = Gdk.ContentProvider.new_union([
-            fileListContentProvider,
-            dingContentProvider,
-            gnomeContentProvider,
-            textUriListContentProvider,
-            textListContentProvider,
-            textUtf8ListContentProvider,
-        ]);
-    }
-
-    // The following code is translated from Nautilus C to Javascript
-    //  to form the similar stack of items
-
-    _createStackedDragIcon(draggedItem) {
-        const  selectionArray = this._desktopManager.getCurrentSelection();
-        selectionArray.sort(
-            // eslint-disable-next-line no-nested-ternary
-            (a, b) => a.uri === draggedItem.uri
-                ? -1
-                : b.uri === draggedItem.uri
-                    ? 1
-                    : 0
-        );
-
-        const dragIconArray = selectionArray.map(f => f._icon.get_paintable());
-        const numberOfIcons = dragIconArray.length;
-
-        const dragIcon = Gtk.Snapshot.new();
-
-        /* A wide shadow for the pile of icons gives a sense of floating. */
-        const stackShadow =
-            {
-                color: {red: 0, green: 0, blue: 0, alpha: 0.15},
-                dx: 0,
-                dy: 2,
-                radius: 10,
-            };
-
-        /* A slight shadow swhich makes each icon in the stack look separate. */
-        const iconShadow =
-            {
-                color: {red: 0, green: 0, blue: 0, alpha: 0.30},
-                dx: 0,
-                dy: 1,
-                radius: 1,
-            };
-
-        let xOffset = numberOfIcons % 2 === 1 ? 6 : -6;
-        let yOffset;
-
-        switch (numberOfIcons) {
-        case 1:
-            yOffset = 0;
-            break;
-        case 2:
-            yOffset = 10;
-            break;
-        case 3:
-            yOffset = 6;
-            break;
-        default:
-            yOffset = 4;
-        }
-
-        dragIcon.translate(
-            new Graphene.Point(
-                {
-                    x: 10 + (xOffset / 2),
-                    y: yOffset * numberOfIcons,
-                }
-            )
-        );
-
-        const shadow = new Gsk.Shadow(stackShadow);
-        dragIcon.push_shadow([shadow]);
-
-        dragIconArray.reverse().forEach(
-            paintableWidget => {
-                const w = paintableWidget.get_intrinsic_width();
-                const h = paintableWidget.get_intrinsic_height();
-                const X = Math.floor((this.Prefs.IconSize - w) / 2);
-                const Y = Math.floor((this.Prefs.IconSize - h) / 2);
-
-                dragIcon.translate(
-                    new Graphene.Point(
-                        {
-                            x: -xOffset,
-                            y: -yOffset,
-                        }
-                    )
-                );
-
-                xOffset = -xOffset;
-
-                dragIcon.translate(new Graphene.Point({x: X, y: Y}));
-                dragIcon.push_shadow([new Gsk.Shadow(iconShadow)]);
-
-                paintableWidget.snapshot(dragIcon, w, h);
-
-                dragIcon.pop();
-
-                dragIcon.translate(new Graphene.Point({x: -X, y: -Y}));
-            }
-        );
-        dragIcon.pop();
-
-        return dragIcon.to_paintable(null);
     }
 
     _receiveLeave() {

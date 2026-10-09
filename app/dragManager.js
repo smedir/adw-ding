@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gdk} from '../dependencies/gi.js';
+import {Gdk, Gtk, Graphene, Gsk} from '../dependencies/gi.js';
 
 
 export {DragManager};
@@ -62,6 +62,195 @@ const DragManager = class {
     // *******************************************************
 
     // Drag Preperation
+
+    prepareDrag(controller, item, hotspot) {
+        if (this.rubberBand)
+            return null;
+
+        controller.set_actions(this.sourceActionsForCurrentSelection);
+        this.localDragOffset = hotspot;
+        controller.set_icon(this._createStackedDragIcon(item), ...hotspot);
+        item.dragSourceOffset = hotspot;
+
+        return this._loadDragData();
+    }
+
+    _loadDragData() {
+        const textCoder = new TextEncoder();
+
+        const uriList =
+            this.fillDragDataGet(
+                this._Enums.DndTargetInfo.DING_ICON_LIST);
+
+        if (!uriList)
+            return null;
+
+        const encodedUriList = textCoder.encode(uriList);
+
+        const dingContentProvider =
+            Gdk.ContentProvider.new_for_bytes(
+                this._Enums.DndTargetInfo.DING_ICON_LIST,
+                encodedUriList
+            );
+
+        if (this._desktopManager.checkIfSpecialFilesAreSelected())
+            return dingContentProvider;
+
+        const selectedFiles = this._desktopManager.getCurrentSelection()
+            .map(fileItem => fileItem.file);
+        const fileList = Gdk.FileList.new_from_array(selectedFiles);
+        const fileListContentProvider =
+            Gdk.ContentProvider.new_for_value(fileList);
+
+        const gnomeUriList =
+            this.fillDragDataGet(
+                this._Enums.DndTargetInfo.GNOME_ICON_LIST);
+
+        if (!gnomeUriList)
+            return null;
+
+        const gnomeContentProvider =
+            Gdk.ContentProvider.new_for_bytes(
+                this._Enums.DndTargetInfo.GNOME_ICON_LIST,
+                textCoder.encode(gnomeUriList)
+            );
+
+        const textPathList =
+            this.fillDragDataGet(
+                this._Enums.DndTargetInfo.TEXT_PLAIN
+            );
+
+        if (!textPathList)
+            return null;
+
+        const encodedPathList = textCoder.encode(textPathList);
+
+        const textUriListContentProvider =
+            Gdk.ContentProvider.new_for_bytes(
+                this._Enums.DndTargetInfo.URI_LIST,
+                encodedUriList
+            );
+
+        const textListContentProvider =
+            Gdk.ContentProvider.new_for_bytes(
+                this._Enums.DndTargetInfo.TEXT_PLAIN,
+                encodedPathList
+            );
+
+        const textUtf8ListContentProvider =
+            Gdk.ContentProvider.new_for_bytes(
+                this._Enums.DndTargetInfo.TEXT_PLAIN_UTF8,
+                encodedPathList
+            );
+
+        return Gdk.ContentProvider.new_union([
+            fileListContentProvider,
+            dingContentProvider,
+            gnomeContentProvider,
+            textUriListContentProvider,
+            textListContentProvider,
+            textUtf8ListContentProvider,
+        ]);
+    }
+
+    // The following code is translated from Nautilus C to Javascript
+    //  to form the similar stack of items
+
+    _createStackedDragIcon(draggedItem) {
+        const  selectionArray = this._desktopManager.getCurrentSelection();
+        selectionArray.sort(
+            // eslint-disable-next-line no-nested-ternary
+            (a, b) => a.uri === draggedItem.uri
+                ? -1
+                : b.uri === draggedItem.uri
+                    ? 1
+                    : 0
+        );
+
+        const dragIconArray = selectionArray.map(f => f._icon.get_paintable());
+        const numberOfIcons = dragIconArray.length;
+
+        const dragIcon = Gtk.Snapshot.new();
+
+        /* A wide shadow for the pile of icons gives a sense of floating. */
+        const stackShadow =
+            {
+                color: {red: 0, green: 0, blue: 0, alpha: 0.15},
+                dx: 0,
+                dy: 2,
+                radius: 10,
+            };
+
+        /* A slight shadow swhich makes each icon in the stack look separate. */
+        const iconShadow =
+            {
+                color: {red: 0, green: 0, blue: 0, alpha: 0.30},
+                dx: 0,
+                dy: 1,
+                radius: 1,
+            };
+
+        let xOffset = numberOfIcons % 2 === 1 ? 6 : -6;
+        let yOffset;
+
+        switch (numberOfIcons) {
+        case 1:
+            yOffset = 0;
+            break;
+        case 2:
+            yOffset = 10;
+            break;
+        case 3:
+            yOffset = 6;
+            break;
+        default:
+            yOffset = 4;
+        }
+
+        dragIcon.translate(
+            new Graphene.Point(
+                {
+                    x: 10 + (xOffset / 2),
+                    y: yOffset * numberOfIcons,
+                }
+            )
+        );
+
+        const shadow = new Gsk.Shadow(stackShadow);
+        dragIcon.push_shadow([shadow]);
+
+        dragIconArray.reverse().forEach(
+            paintableWidget => {
+                const w = paintableWidget.get_intrinsic_width();
+                const h = paintableWidget.get_intrinsic_height();
+                const X = Math.floor((this._Prefs.IconSize - w) / 2);
+                const Y = Math.floor((this._Prefs.IconSize - h) / 2);
+
+                dragIcon.translate(
+                    new Graphene.Point(
+                        {
+                            x: -xOffset,
+                            y: -yOffset,
+                        }
+                    )
+                );
+
+                xOffset = -xOffset;
+
+                dragIcon.translate(new Graphene.Point({x: X, y: Y}));
+                dragIcon.push_shadow([new Gsk.Shadow(iconShadow)]);
+
+                paintableWidget.snapshot(dragIcon, w, h);
+
+                dragIcon.pop();
+
+                dragIcon.translate(new Graphene.Point({x: -X, y: -Y}));
+            }
+        );
+        dragIcon.pop();
+
+        return dragIcon.to_paintable(null);
+    }
 
     fillDragDataGet(target) {
         const fileList = this.currentSelection;
@@ -110,6 +299,8 @@ const DragManager = class {
     }
 
     onDragBegin(item) {
+        this.onReleaseButton();
+        this._desktopManager.dropOperations.rememberSelectedFilePositionsForUndo();
         this.dragItem = item;
         this._stopGnomeShellDrag();
     }
@@ -149,9 +340,27 @@ const DragManager = class {
         this._startGnomeShellDrag();
     }
 
-    onDragEnd() {
+    onDragCancel(reason) {
+        if (reason === Gdk.DragCancelReason.NO_TARGET ||
+            reason === Gdk.DragCancelReason.ERROR) {
+            const shellDropHandled =
+                this.gnomeShellDrag?.completeGnomeShellDrop() ?? false;
+
+            if (shellDropHandled) {
+                // GTK accepts that we handled the failed drag, but on
+                // Wayland the compositor has already cancelled it, so
+                // this cannot prevent the return animation.
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    onDragEnd(item) {
         this.dragItem = null;
         this._stopGnomeShellDrag();
+        this.selected(item, this._Enums.Selection.RELEASE);
     }
 
     doMoveWithDragAndDrop(xOrigin, yOrigin, xDestination, yDestination) {
