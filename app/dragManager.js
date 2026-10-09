@@ -167,7 +167,8 @@ const DragManager = class {
                     : 0
         );
 
-        const dragIconArray = selectionArray.map(f => f._icon.get_paintable());
+        const dragIconArray = selectionArray.slice(0, 4)
+            .map(f => f._icon.get_paintable());
         const numberOfIcons = dragIconArray.length;
 
         const dragIcon = Gtk.Snapshot.new();
