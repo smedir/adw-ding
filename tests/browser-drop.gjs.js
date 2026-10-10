@@ -180,9 +180,29 @@ equal(await readClipboardContents({
 }, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK), {
     type: 'text', text: 'Paragraph containing https://example.com remains text.',
 });
-equal((await readClipboardContents({
+equal(await readClipboardContents({
     'text/uri-list': 'file:///one\r\nfile:///two',
-}, Enums.DndOfferRoute.INSPECT_URI_LIST)).references, 'file:///one\r\nfile:///two');
+}, Enums.DndOfferRoute.INSPECT_URI_LIST), {
+    type: 'file-references', references: 'file:///one\r\nfile:///two',
+    format: 'text/uri-list', isCut: false,
+});
+const typedFileReader = new ContentReader({
+    read_value_async: () => Promise.resolve(Gdk.FileList.new_from_array([
+        Gio.File.new_for_uri('file:///one'),
+    ])),
+}, {
+    formats: {contain_gtype: type => type === Gdk.FileList.$gtype},
+    mimeTypes: [],
+    route: Enums.DndOfferRoute.FILE_OPERATION,
+    cancellable: new Gio.Cancellable(),
+}, thumbnailLoader);
+const typedReferences = {
+    type: 'file-references', references: 'file:///one', format: 'text/uri-list',
+};
+equal(await typedFileReader.readContents(), typedReferences);
+equal(await typedFileReader.readClipboardContents(), {
+    ...typedReferences, isCut: false,
+});
 equal((await readClipboardContents({
     'text/uri-list': 'https://example.com/',
 }, Enums.DndOfferRoute.INSPECT_URI_LIST)).type, 'web-links');

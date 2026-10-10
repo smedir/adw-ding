@@ -1,6 +1,6 @@
 /* DING: Desktop Icons New Generation for GNOME Shell
  *
- * Adw/Gtk4 Port Copyright (C) 2025 Sundeep Mediratta (smedius@gmail.com)
+ * Adw/Gtk4 Port Copyright (C) 2025, 2026 Sundeep Mediratta (smedius@gmail.com)
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -44,7 +44,8 @@ const DesktopActions = class {
     _getSushiActivationToken(file) {
         try {
             const display = Gdk.Display.get_default();
-            const appInfo = DesktopAppInfo.new('org.gnome.NautilusPreviewer.desktop') ??
+            const appInfo =
+                DesktopAppInfo.new('org.gnome.NautilusPreviewer.desktop') ??
                 DesktopAppInfo.new('org.gnome.Sushi.desktop');
 
             const ctx = display.get_app_launch_context();
@@ -82,6 +83,21 @@ const DesktopActions = class {
         );
         this._mainApp.add_action(this.doPasteSimpleAction);
 
+        const pasteAsLink = Gio.SimpleAction.new('doPasteAsLink', null);
+        pasteAsLink.set_enabled(false);
+        pasteAsLink.connect(
+            'activate',
+            async () => {
+                try {
+                    await this._clipboardManager.paste(true);
+                } catch (e) {
+                    console.error(e, 'Paste as Link failed');
+                }
+            }
+        );
+        this._mainApp.add_action(pasteAsLink);
+        this._clipboardManager.updateClipboard();
+
         this.doUndoSimpleAction = Gio.SimpleAction.new('doUndo', null);
         this.doUndoSimpleAction.connect(
             'activate',
@@ -111,7 +127,8 @@ const DesktopActions = class {
         );
         this._mainApp.add_action(showDesktopInFiles);
 
-        const openDesktopInTerminal = Gio.SimpleAction.new('openDesktopInTerminal', null);
+        const openDesktopInTerminal =
+            Gio.SimpleAction.new('openDesktopInTerminal', null);
         openDesktopInTerminal.connect(
             'activate',
             this._onOpenTerminalClicked.bind(this)
@@ -291,10 +308,15 @@ const DesktopActions = class {
                 this._desktopManager.fileItemMenu.popupmenu ||
                 !this.activeFileItem)
                 return;
+
             this._setKeyboardSelected(this.activeFileItem);
+
             const RemoteOperation =
                 this._DBusUtils.RemoteFileOperations;
-            const activationToken = this._getSushiActivationToken(this.activeFileItem.file);
+
+            const activationToken =
+            this._getSushiActivationToken(this.activeFileItem.file);
+
             RemoteOperation
                 .ShowFileRemote(this.activeFileItem.uri, activationToken, true)
                 .catch(e => console.error(e));
@@ -823,7 +845,8 @@ const DesktopActions = class {
     }
 
     async updateClipboard() {
-        await this._clipboardManager.updateClipboard();
+        this._clipboardManager.updateClipboard();
+        await this._clipboardManager.updatePasteAsLink();
     }
 
     get currentSelection() {
@@ -967,6 +990,8 @@ const DesktopBackgroundMenu = class {
         const pasteUndoRedoMenu = Gio.Menu.new();
         if (this._mainApp.lookup_action('doPaste').get_enabled())
             pasteUndoRedoMenu.append(_('Paste'), 'app.doPaste');
+        if (this._mainApp.lookup_action('doPasteAsLink').get_enabled())
+            pasteUndoRedoMenu.append(_('Paste as Link'), 'app.doPasteAsLink');
         if (this._mainApp.lookup_action('doUndo').get_enabled())
             pasteUndoRedoMenu.append(_('Undo'), 'app.doUndo');
         if (this._mainApp.lookup_action('doRedo').get_enabled())

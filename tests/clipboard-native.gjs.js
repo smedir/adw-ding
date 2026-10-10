@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* eslint-disable no-await-in-loop -- Exercise each clipboard variant. */
 import {Gtk, Gdk, Gio, GLib, GObject} from '../dependencies/gi.js';
-import {Enums, Thumbnails, FileUtils} from '../dependencies/localFiles.js';
+import {Enums, Thumbnails, FileUtils, DesktopIconsUtil}
+    from '../dependencies/localFiles.js';
 import {ClipboardManager} from '../app/clipboardManager.js';
 
 Gtk.init();
@@ -57,12 +58,29 @@ await new Promise(resolve => {
 const clipboard = Gdk.Display.get_default().get_clipboard();
 let received;
 const operations = [];
+let selectedFiles = [];
+const destination = Gio.File.new_for_path(GLib.getenv('XDG_DATA_HOME'))
+    .get_child('desktop');
+destination.make_directory(null);
+const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({
+    Enums, mainApp: {get_application_id: () => 'com.desktop.ding.test'},
+}, {FileUtils});
+const linkAction = {
+    enabled: false,
+    set_enabled(enabled) {
+        this.enabled = enabled;
+    },
+};
 const manager = new ClipboardManager({
     _clickX: 0,
     _clickY: 0,
     Enums,
-    mainApp: {lookup_action: () => null},
-    desktopDir: {get_uri: () => 'file:///desktop'},
+    mainApp: {
+        lookup_action: name =>
+            name === 'doPasteAsLink' ? linkAction : {set_enabled: () => {}},
+    },
+    desktopDir: destination,
+    getCurrentSelection: () => selectedFiles.map(file => ({file})),
     ThumbnailLoader: new Thumbnails.ThumbnailLoader(FileUtils),
     DBusUtils: {
         RemoteFileOperations: {
@@ -79,6 +97,12 @@ const manager = new ClipboardManager({
         },
         fileURIsFromReferences: refs => GLib.Uri.list_extract_uris(refs),
         prepareIncomingFilePlacement: () => {},
+        createSymbolicLinks: (files, uri, position) => {
+            equal(position, [0, 0]);
+            return desktopUtils.createSymbolicLinks(
+                Gio.File.new_for_uri(uri), files
+            );
+        },
     },
 });
 const paste = async contentProvider => {
@@ -127,13 +151,13 @@ try {
 
     const files = ['file:///one', 'file:///two'];
     await paste(provider('text/uri-list', files.join('\r\n')));
-    equal(operations, [['copy', files, 'file:///desktop']]);
+    equal(operations, [['copy', files, destination.get_uri()]]);
 
     const fileList = Gdk.FileList.new_from_array(
         files.map(uri => Gio.File.new_for_uri(uri))
     );
     await paste(Gdk.ContentProvider.new_for_value(fileList));
-    equal(operations, [['copy', files, 'file:///desktop']]);
+    equal(operations, [['copy', files, destination.get_uri()]]);
 
     for (const action of ['copy', 'cut']) {
         await paste(Gdk.ContentProvider.new_union([
@@ -142,11 +166,66 @@ try {
             provider('text/plain', 'Ignored fallback text'),
         ]));
         const operation = action === 'cut' ? 'move' : 'copy';
-        equal(operations, [[operation, files, 'file:///desktop']]);
+        equal(operations, [[operation, files, destination.get_uri()]]);
 
         await paste(provider('text/plain',
             `x-special/nautilus-clipboard\n${action}\n${files.join('\n')}`));
-        equal(operations, [[operation, files, 'file:///desktop']]);
+        equal(operations, [[operation, files, destination.get_uri()]]);
+    }
+
+    for (const contents of [
+        provider('text/plain', 'Ordinary clipboard text'),
+        provider('text/plain', 'http://example.com/'),
+        Gdk.ContentProvider.new_for_value(textureValue),
+        provider('x-special/gnome-copied-files', 'cut\nfile:///one'),
+        provider('text/uri-list', 'sftp://host/file'),
+    ]) {
+        clipboard.set_content(contents);
+        await manager.updatePasteAsLink();
+        equal(linkAction.enabled, false);
+        equal(await manager.paste(true), false);
+    }
+    const source = destination.get_parent().get_child('source.txt');
+    source.replace_contents('Source file', null, false,
+        Gio.FileCreateFlags.NONE, null);
+    for (const contents of [
+        provider('x-special/gnome-copied-files', `copy\n${source.get_uri()}`),
+        provider('text/uri-list', source.get_uri()),
+        provider('text/plain',
+            `x-special/nautilus-clipboard\ncopy\n${source.get_uri()}`),
+    ]) {
+        clipboard.set_content(contents);
+        await manager.updatePasteAsLink();
+        equal(linkAction.enabled, true);
+        equal(await manager.paste(true), true);
+    }
+    const links = destination.enumerate_children(
+        'standard::is-symlink,standard::symlink-target',
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null
+    );
+    let linkCount = 0;
+    for (let info = links.next_file(null); info; info = links.next_file(null)) {
+        assert(info.get_is_symlink(), 'Paste as Link must create a symlink');
+        equal(info.get_symlink_target(), source.get_path());
+        linkCount++;
+    }
+    links.close(null);
+    equal(linkCount, 3);
+
+    selectedFiles = [source];
+    for (const copy of [true, false]) {
+        operations.length = 0;
+        manager.copyOrCutSelection(copy);
+        assert(clipboard.get_formats().contain_gtype(Gdk.FileList.$gtype),
+            'Copy/cut must offer a typed file list');
+        const typedFiles = await clipboard.read_value_async(
+            Gdk.FileList.$gtype, GLib.PRIORITY_DEFAULT, null
+        );
+        equal(typedFiles.get_files().map(file => file.get_uri()),
+            [source.get_uri()]);
+        equal(await manager.paste(), true);
+        equal(operations, [[copy ? 'copy' : 'move',
+            [source.get_uri()], destination.get_uri()]]);
     }
 } finally {
     manager.destroy();

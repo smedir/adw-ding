@@ -43,15 +43,24 @@ function fixture(mime, contents, gtypes = []) {
     };
     const ClipboardManager = vm.runInNewContext(`${source}\nClipboardManager`, {
         Gdk: {
-            FileList: {$gtype: 'file-list'},
+            FileList: {
+                $gtype: 'file-list',
+                new_from_array: files => ({files}),
+            },
             Display: {get_default: () => ({get_clipboard: () => clipboard})},
             ContentProvider: {
+                new_for_value: value => ({value}),
                 new_for_bytes: (type, bytes) => ({type, bytes}),
                 new_union: providers => providers,
             },
         },
         Gio: {
-            File: {$gtype: 'file'},
+            File: {
+                $gtype: 'file',
+                new_for_uri: uri => ({
+                    get_path: () => uri.startsWith('file:') ? '/file' : null,
+                }),
+            },
             Cancellable: class {
                 cancel() {
                     this.cancelled = true;
@@ -78,19 +87,21 @@ function fixture(mime, contents, gtypes = []) {
         _clickX: 100,
         _clickY: 200,
         mainApp: {
-            lookup_action: () => ({
+            lookup_action: name => ({
                 set_enabled: enabled => {
-                    clipboard.pasteEnabled = enabled;
+                    clipboard[name === 'doPaste'
+                        ? 'pasteEnabled'
+                        : 'linkEnabled'] = enabled;
                 },
             }),
         },
         desktopDir: {get_uri: () => 'file:///desktop'},
+        getCurrentSelection: () => [{
+            file: {
+                get_uri: () => 'file:///one', get_path: () => '/one',
+            },
+        }],
         Enums,
-        dragManager: {
-            getSelectionData: type => type === 'text/plain'
-                ? '/one\n'
-                : 'file:///one\r\n',
-        },
         DBusUtils: {
             RemoteFileOperations: {
                 CopyURIsRemote: (...args) => operations.push(['copy', ...args]),
@@ -99,6 +110,10 @@ function fixture(mime, contents, gtypes = []) {
         },
         dropOperations: {
             fileURIsFromReferences: refs => refs.split('\r\n'),
+            createSymbolicLinks: (...args) => {
+                operations.push(['link', ...args]);
+                return Promise.resolve();
+            },
             desktopPositionForDrop: position => position,
             writeTransferContent: (...args) => {
                 operations.push(['write', ...args]);
@@ -109,6 +124,7 @@ function fixture(mime, contents, gtypes = []) {
         },
     };
     const manager = new ClipboardManager(desktopManager);
+    manager.updateClipboard();
     return {manager, desktopManager, clipboard, operations, reads};
 }
 
@@ -224,17 +240,64 @@ test('standalone images use the shared transfer writer', async () => {
     assert.deepEqual(serialize(operations), [['write', image, [100, 200]]]);
 });
 
-test('copy and cut retain GNOME and plain-text clipboard providers', () => {
-    const {manager, clipboard} = fixture('', null);
+test('copy and cut offer typed files with GNOME and text providers', () => {
+    const {manager, desktopManager, clipboard} = fixture('', null);
+    const files = [
+        {get_uri: () => 'file:///one', get_path: () => '/one'},
+        {get_uri: () => 'file:///two%20files', get_path: () => '/two files'},
+    ];
+    desktopManager.getCurrentSelection = () => files.map(file => ({file}));
     for (const copy of [true, false]) {
         manager.copyOrCutSelection(copy);
         const providers = clipboard.provider;
-        assert.equal(providers.length, 4);
+        assert.equal(providers.length, 5);
         assert.equal(providers[0].type, 'x-special/gnome-copied-files');
         assert.equal(new TextDecoder().decode(providers[0].bytes),
-            `${copy ? 'copy' : 'cut'}\nfile:///one`);
-        assert.equal(new TextDecoder().decode(providers[1].bytes),
-            'file:///one\r\n');
-        assert.equal(new TextDecoder().decode(providers[2].bytes), '/one\n');
+            `${copy ? 'copy' : 'cut'}\nfile:///one\nfile:///two%20files`);
+        assert.deepEqual(serialize(providers[1].value.files.map(file =>
+            file.get_uri())), ['file:///one', 'file:///two%20files']);
+        assert.equal(new TextDecoder().decode(providers[2].bytes),
+            'file:///one\r\nfile:///two%20files\r\n');
+        for (const provider of providers.slice(3)) {
+            assert.equal(new TextDecoder().decode(provider.bytes),
+                '/one\n/two files\n');
+        }
     }
+});
+
+
+test('Paste as Link eligibility accepts only copied local files', async () => {
+    for (const contents of [
+        fileContents(false), fileContents(true), plainText,
+        {type: 'web-links', links: [{url: 'http://example.com/'}]},
+        {type: 'file-content', name: 'Image.png'},
+        {...fileContents(false), references: 'sftp://host/file'},
+    ]) {
+        const {manager, clipboard, operations} = fixture('text/plain', contents);
+        await manager.updatePasteAsLink();
+        const eligible = contents.type === 'file-references' &&
+            !contents.isCut && contents.references.startsWith('file:');
+        assert.equal(clipboard.linkEnabled, eligible);
+        assert.equal(await manager.paste(true), eligible);
+        assert.equal(operations.length, eligible ? 1 : 0);
+        if (eligible) {
+            assert.deepEqual(serialize(operations), [
+                ['link', ['file:///one'], 'file:///desktop', [100, 200]],
+            ]);
+        }
+    }
+});
+
+test('clipboard change cancels an eligibility read and hides Paste as Link', async () => {
+    let finishRead;
+    const {manager, clipboard, reads} = fixture('text/plain',
+        () => new Promise(resolve => {
+            finishRead = resolve;
+        }));
+    const pending = manager.updatePasteAsLink();
+    clipboard.changed();
+    assert.equal(reads[0].cancellable.is_cancelled(), true);
+    finishRead(fileContents(false));
+    await pending;
+    assert.equal(clipboard.linkEnabled, false);
 });
