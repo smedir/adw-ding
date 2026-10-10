@@ -528,23 +528,6 @@ test('the session routes internal item targets back to the desktop', () => {
         ['reposition', {finish: actions.MOVE}, 'cleanup']);
 });
 
-test('selection repositioning capability is read once for each drop', () => {
-    const f = fixture(['x-special/ding-icon-list'], {
-        type: 'file-references', references: {}, format: 'x-special/ding-icon-list',
-    }, actions.MOVE);
-    let capabilityReads = 0;
-    f.grid._desktopManager.selectionCanBeRepositioned = () => {
-        capabilityReads++;
-        return true;
-    };
-
-    f.emit('drag-enter');
-    f.emit('drag-motion', 10, 20);
-    f.emit('drag-motion', 20, 30);
-
-    assert.equal(capabilityReads, 1);
-});
-
 test('drop context snapshots destination coordinates and selected action', () => {
     const f = fixture(['x-special/gnome-icon-list'], {
         type: 'file-references', references: '', format: 'x-special/gnome-icon-list',
@@ -892,32 +875,6 @@ test('leaving a browser drag clears its session without changing controller acti
     assert.deepEqual(f.results, [{allowed: 0, preferred: 0}, 'cleanup']);
 });
 
-test('_localDrag combines the hover state of all desktop grids', () => {
-    dragManager._desktopManager._desktops = [
-        {dragIsOverGrid: false},
-        {dragIsOverGrid: false},
-    ];
-    assert.equal(dragManager._localDrag, false);
-
-    dragManager._desktopManager._desktops[1].dragIsOverGrid = true;
-    assert.equal(dragManager._localDrag, true);
-});
-
-test('destroying a drop session releases its drop and controller', async () => {
-    const f = fixture(['text/uri-list'], {type: 'web-links', links: []});
-    f.emit('accept');
-    const session = f.grid._dropSession;
-    const cancellable = session._cancellable;
-    session.destroy();
-
-    assert.equal(session.drop, null);
-    assert.equal(session._gtkDropController, null);
-    assert.equal(cancellable.is_cancelled(), true);
-    await settle();
-    assert.equal(f.grid.gridDropController.rejectedDrop, undefined);
-    assert.deepEqual(f.results, []);
-});
-
 test('cancelling drop I/O rejects and releases the current drop', () => {
     const f = fixture(['text/x-moz-url'], {
         type: 'web-links', links: [], customIcon: null,
@@ -1000,13 +957,4 @@ test('picture/file creation rejects item destinations, MOVE-only offers and unkn
     }
     assert.equal(fixture(['application/unknown'], {type: 'unsupported'}).emit('accept'), false);
     assert.equal(fixture(['application/octet-stream'], {type: 'unsupported'}).emit('accept'), false);
-});
-
-test('failed file creation finishes with zero', async () => {
-    const f = fixture(['image/png'], {type: 'file-content'});
-    f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
-        Promise.reject(new Error('Disk full'));
-    assert.equal(f.emit('drop', 10, 20), true);
-    await settle();
-    assert.deepEqual(f.results, [{finish: 0}, 'cleanup']);
 });

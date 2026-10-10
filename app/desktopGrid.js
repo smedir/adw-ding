@@ -1373,22 +1373,43 @@ const ControlGrid = class extends DrawGrid {
     }
 
     destroy() {
+        this.stopDragHandling();
+        super.destroy();
+    }
+
+    stopDragHandling() {
         this._stopSpringLoadedTimer();
         this.dragIsOverGrid = false;
 
-        if (this.gridDropController) {
-            this._container.remove_controller(this.gridDropController);
-            this.gridDropController = null;
+        if (this._dragPrepareId) {
+            this.gridDragController.disconnect(this._dragPrepareId);
+            this.gridDragController.disconnect(this._dragBeginId);
+            this.gridDragController.disconnect(this._dragCancelId);
+            this.gridDragController.disconnect(this._dragEndId);
+            this._dragPrepareId = 0;
+            this._dragBeginId = 0;
+            this._dragCancelId = 0;
+            this._dragEndId = 0;
         }
-        if (this.gridDropControllerMotion) {
-            this._container.remove_controller(this.gridDropControllerMotion);
-            this.gridDropControllerMotion = null;
+        if (this._dropAcceptId) {
+            this.gridDropController.disconnect(this._dropAcceptId);
+            this.gridDropController.disconnect(this._dropEnterId);
+            this.gridDropController.disconnect(this._dropMotionId);
+            this.gridDropController.disconnect(this._dropLeaveId);
+            this.gridDropController.disconnect(this._dropId);
+            this._dropAcceptId = 0;
+            this._dropEnterId = 0;
+            this._dropMotionId = 0;
+            this._dropLeaveId = 0;
+            this._dropId = 0;
+        }
+        if (this._dropControllerMotionId) {
+            this.gridDropControllerMotion.disconnect(this._dropControllerMotionId);
+            this._dropControllerMotionId = 0;
         }
 
         this._dropSession?.destroy();
         this._dropSession = null;
-
-        super.destroy();
     }
 
     _addDragControllers() {
@@ -1581,26 +1602,41 @@ const ControlGrid = class extends DrawGrid {
             this._dropSession.supportedDropActions
         );
 
-        // Parameterized MIME names cannot be enumerated ahead of time. The accept
-        // handler filters all offers, including exact source-supplied filename tokens.
+        // Parameterized MIME names cannot be enumerated ahead of time.
+        // The accept handler filters all offers, including exact
+        // source-supplied filename tokens.
         this.gridDropController.set_formats(null);
 
-        this.gridDropController.connect('accept', (_actor, drop) =>
-            this._dropSession.accept(drop));
-        this.gridDropController.connect('drag-enter', (_actor, drop) =>
-            this._beginDropHover(drop));
-        this.gridDropController.connect('drag-motion',
-            (_actor, drop, x, y) => this._updateDropHover(drop, x, y));
-        this.gridDropController.connect('drag-leave', (_actor, drop) =>
-            this._endDropHover(drop));
-        this.gridDropController.connect('drop',
-            (_actor, drop, x, y) => this._routeDroppedData(drop, x, y));
+        this._dropAcceptId = this.gridDropController.connect(
+            'accept',
+            (_actor, drop) => this._dropSession.accept(drop)
+        );
+
+        this._dropEnterId = this.gridDropController.connect(
+            'drag-enter',
+            (_actor, drop) => this._beginDropHover(drop)
+        );
+
+        this._dropMotionId = this.gridDropController.connect(
+            'drag-motion',
+            (_actor, drop, x, y) => this._updateDropHover(drop, x, y)
+        );
+
+        this._dropLeaveId = this.gridDropController.connect(
+            'drag-leave',
+            (_actor, drop) => this._endDropHover(drop)
+        );
+
+        this._dropId = this.gridDropController.connect(
+            'drop',
+            (_actor, drop, x, y) => this._routeDroppedData(drop, x, y)
+        );
 
         widget.add_controller(this.gridDropController);
 
         this.gridDropControllerMotion = new Gtk.DropControllerMotion();
 
-        this.gridDropControllerMotion.connect(
+        this._dropControllerMotionId = this.gridDropControllerMotion.connect(
             'motion',
             (actor, x, y) => {
                 if (!this.gridDropControllerMotion.is_pointer) {
@@ -1617,7 +1653,8 @@ const ControlGrid = class extends DrawGrid {
                     this._dragManager.clearDropTargetHighlight();
                     this._stopSpringLoadedTimer();
                 }
-            });
+            }
+        );
 
         widget.add_controller(this.gridDropControllerMotion);
     }
@@ -1706,14 +1743,14 @@ const ControlGrid = class extends DrawGrid {
             try {
                 session.completeDrop(dropContext.drop, performedAction);
             } finally {
-                if (ownsDropFeedback)
+                if (ownsDropFeedback && this._dropSession === session)
                     this._clearDropFeedback();
             }
         }
     }
 
     _performSelectedDropAction(dropContext, dropContents) {
-        if (this._destroying)
+        if (dropContext.cancellable.is_cancelled())
             return Gdk.DragAction.NONE ?? 0;
 
         const {drop, effectiveDestination, selectedAction} = dropContext;
@@ -1735,8 +1772,7 @@ const ControlGrid = class extends DrawGrid {
     }
 
     _clearDropFeedback() {
-        if (!this._destroying)
-            this.receiveLeave();
+        this.receiveLeave();
     }
 
     _moveDroppedDesktopIcons(drop, destination, selectedAction) {
@@ -1790,30 +1826,42 @@ const ControlGrid = class extends DrawGrid {
 
     _setDragSource(widget) {
         const widgetDragController = Gtk.DragSource.new();
+        this.gridDragController = widgetDragController;
         let clickItem;
 
-        widgetDragController.connect('prepare', (_actor, x, y) => {
-            clickItem = this._fileAt(x, y);
-            if (!clickItem)
-                return null;
+        this._dragPrepareId = widgetDragController.connect(
+            'prepare',
+            (_actor, x, y) => {
+                clickItem = this._fileAt(x, y);
+                if (!clickItem)
+                    return null;
 
-            const hotspot = this._coordinatesWidgetToWidget(
-                x, y,
-                this._container,
-                clickItem._icon
-            ).map(f => Math.floor(Math.max(f)));
+                const hotspot = this._coordinatesWidgetToWidget(
+                    x, y,
+                    this._container,
+                    clickItem._icon
+                ).map(f => Math.floor(Math.max(f)));
 
-            return this._dragManager.prepareDrag(
-                widgetDragController, clickItem, hotspot
-            );
-        });
+                return this._dragManager.prepareDrag(
+                    widgetDragController, clickItem, hotspot
+                );
+            }
+        );
 
-        widgetDragController.connect('drag-begin', () =>
-            this._dragManager.onDragBegin(clickItem));
-        widgetDragController.connect('drag-cancel', (_actor, _drag, reason) =>
-            this._dragManager.onDragCancel(reason));
-        widgetDragController.connect('drag-end', () =>
-            this._dragManager.onDragEnd(clickItem));
+        this._dragBeginId = widgetDragController.connect(
+            'drag-begin',
+            () => this._dragManager.onDragBegin(clickItem)
+        );
+
+        this._dragCancelId = widgetDragController.connect(
+            'drag-cancel',
+            (_actor, _drag, reason) => this._dragManager.onDragCancel(reason)
+        );
+
+        this._dragEndId = widgetDragController.connect(
+            'drag-end',
+            () => this._dragManager.onDragEnd(clickItem)
+        );
 
         widget.add_controller(widgetDragController);
     }

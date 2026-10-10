@@ -35,6 +35,10 @@ const DragManager = class {
         this.localDragOffset = [0, 0];
     }
 
+    destroy() {
+        this._stopGnomeShellDrag();
+    }
+
     // Drag and Drop local Methods
 
     _startGnomeShellDrag() {

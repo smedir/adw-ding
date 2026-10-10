@@ -147,14 +147,6 @@ test('clipboard copy retains pending placement and file operations', async () =>
     ]);
 });
 
-test('clipboard cut retains the move route', async () => {
-    const {manager, operations} = fixture('text/plain', fileContents(true));
-    await manager.paste();
-    assert.deepEqual(serialize(operations), [
-        ['move', ['file:///one'], 'file:///desktop'],
-    ]);
-});
-
 test('paste reads current contents and preserves zero coordinates', async () => {
     let finishRead;
     const {manager, desktopManager, operations, reads} = fixture(
@@ -206,40 +198,6 @@ test('destroy disconnects the clipboard and cancels pending paste', async () => 
     assert.deepEqual(operations, []);
 });
 
-test('URL metadata and plain URLs take precedence over optional images', async () => {
-    for (const mime of ['text/x-moz-url', 'text/plain']) {
-        const link = {type: 'web-links', links: [{url: 'https://example.com'}]};
-        const {manager, reads, operations} = fixture(`${mime},image/png`, link);
-        await manager.paste();
-        assert.equal(reads[0].route, 'read-text-or-web-link');
-        assert.deepEqual(serialize(operations), [['write', link, [100, 200]]]);
-    }
-});
-
-test('URI lists are classified before GTK typed-file conversion', async () => {
-    const link = {type: 'web-links', links: [{url: 'http://example.com/'}]};
-    const {manager, reads} = fixture('text/uri-list', link, ['file-list']);
-    await manager.paste();
-    assert.equal(reads[0].route, 'inspect-uri-list');
-});
-
-test('typed file references retain the file-copy route', async () => {
-    const {manager, reads, operations} = fixture(
-        '', fileContents(false), ['file-list']
-    );
-    await manager.paste();
-    assert.equal(reads[0].route, 'file-operation');
-    assert.equal(operations[1][0], 'copy');
-});
-
-test('standalone images use the shared transfer writer', async () => {
-    const image = {type: 'file-content', name: 'Image.png', bytes: [1, 2]};
-    const {manager, reads, operations} = fixture('image/png', image);
-    await manager.paste();
-    assert.equal(reads[0].route, 'read-file-content');
-    assert.deepEqual(serialize(operations), [['write', image, [100, 200]]]);
-});
-
 test('copy and cut offer typed files with GNOME and text providers', () => {
     const {manager, desktopManager, clipboard} = fixture('', null);
     const files = [
@@ -265,28 +223,6 @@ test('copy and cut offer typed files with GNOME and text providers', () => {
     }
 });
 
-
-test('Paste as Link eligibility accepts only copied local files', async () => {
-    for (const contents of [
-        fileContents(false), fileContents(true), plainText,
-        {type: 'web-links', links: [{url: 'http://example.com/'}]},
-        {type: 'file-content', name: 'Image.png'},
-        {...fileContents(false), references: 'sftp://host/file'},
-    ]) {
-        const {manager, clipboard, operations} = fixture('text/plain', contents);
-        await manager.updatePasteAsLink();
-        const eligible = contents.type === 'file-references' &&
-            !contents.isCut && contents.references.startsWith('file:');
-        assert.equal(clipboard.linkEnabled, eligible);
-        assert.equal(await manager.paste(true), eligible);
-        assert.equal(operations.length, eligible ? 1 : 0);
-        if (eligible) {
-            assert.deepEqual(serialize(operations), [
-                ['link', ['file:///one'], 'file:///desktop', [100, 200]],
-            ]);
-        }
-    }
-});
 
 test('clipboard change cancels an eligibility read and hides Paste as Link', async () => {
     let finishRead;

@@ -321,7 +321,10 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
+        this.windowManager.stopDragHandling();
         this.clipboardManager.destroy();
+        this.dragManager.destroy();
+        this.dropOperations.destroy();
         this.desktopMonitor.stopMonitoring();
 
         if (this._dbusGeometryIface)

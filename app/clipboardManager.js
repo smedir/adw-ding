@@ -248,8 +248,11 @@ const ClipboardManager = class {
         this._linkCancellable?.cancel();
         this._pasteCancellable = null;
         this._linkCancellable = null;
-        this._clipboard.disconnect(this._clipboardChangedId);
-        this._clipboardChangedId = 0;
+
+        if (this._clipboardChangedId) {
+            this._clipboard.disconnect(this._clipboardChangedId);
+            this._clipboardChangedId = 0;
+        }
     }
 
     // Private methods

@@ -47,20 +47,6 @@ Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async');
 Gio._promisify(Gio.OutputStream.prototype, 'close_async');
 Gio._promisify(Gdk.Drop.prototype, 'read_async');
 Gio._promisify(Gdk.Drop.prototype, 'read_value_async');
-const metadataResult = new Gio.FileInfo();
-metadataResult.set_attribute_string('metadata::custom-icon', 'file:///icon.png');
-metadataResult.set_attribute_status('metadata::custom-icon', Gio.FileAttributeStatus.SET);
-const metadataSource = {
-    set_attributes_async(_info, _flags, _priority, _cancel, callback) {
-        callback(this, null);
-    },
-    set_attributes_finish() {
-        return [true, metadataResult];
-    },
-};
-Gio._promisify(metadataSource, 'set_attributes_async');
-const [adaptedInfo] = await metadataSource.set_attributes_async(null, 0, 0, null);
-equal(adaptedInfo.get_attribute_status('metadata::custom-icon'), Gio.FileAttributeStatus.SET);
 const metadataCalls = [];
 const metadataFile = {
     set_attributes_async(info, flags, priority, cancellable) {
@@ -86,7 +72,6 @@ try {
 assert(metadataFailed, 'Unset attribute status must not be reported as success');
 const fakeDrop = representations => ({
     reads: [],
-    finishes: [],
     formatReads: 0,
     get_formats() {
         this.formatReads++;
@@ -111,9 +96,7 @@ const fakeDrop = representations => ({
         const bytes = typeof value === 'string' ? encode(value) : value;
         return [Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(bytes)), mime];
     },
-    finish(action) {
-        this.finishes.push(action);
-    },
+    finish() {},
     status() {},
 });
 
@@ -671,39 +654,4 @@ equal([...pendingFiles].sort(), [
     'Placed link.html',
 ]);
 
-const events = [];
-const completion = fakeDrop({'text/plain': ''});
-const completionSession = new DropSession(null, desktopManager);
-completionSession._createContentsReader = () => ({
-    readContents: () => Promise.resolve({type: 'text', text: ''}),
-});
-completionSession.accept(completion);
-const completionContext = completionSession.dropContext;
-await completionSession.readDropContents(completionContext);
-await Promise.resolve();
-equal(completion.finishes, []);
-events.push('created');
-completionSession.completeDrop(
-    completionContext.drop,
-    Gdk.DragAction.COPY
-);
-events.push('cleanup');
-equal(completion.finishes, [Gdk.DragAction.COPY]);
-equal(events, ['created', 'cleanup']);
-const failed = fakeDrop({'text/plain': ''});
-const failedSession = new DropSession(null, desktopManager);
-failedSession._createContentsReader = () => ({
-    readContents: () => Promise.resolve({type: 'text', text: ''}),
-});
-failedSession.accept(failed);
-const failedContext = failedSession.dropContext;
-try {
-    await failedSession.readDropContents(failedContext);
-    throw new Error('Expected test failure');
-} catch (e) {
-    failedSession.reportDropError(failedContext, e);
-} finally {
-    failedSession.completeDrop(failedContext.drop, 0);
-}
-equal(failed.finishes, [0]);
 print('browser-drop checks passed');

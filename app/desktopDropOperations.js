@@ -36,6 +36,11 @@ const DesktopDropOperations = class {
         this._resetPendingFilePositions();
     }
 
+    destroy() {
+        this.dialogCancellable?.cancel();
+        this.dialogCancellable = null;
+    }
+
     // Desktop placement policy and pending folder-monitor state.
 
     _gridCellCenterForDrop(xGlobalDestination, yGlobalDestination) {
@@ -442,6 +447,11 @@ const DesktopDropOperations = class {
                 let action = Gtk.ResponseType.CANCEL;
                 try {
                     const selectedButton = actor.choose_finish(result);
+                    if (cancellable.is_cancelled()) {
+                        resolve(Gdk.DragAction.NONE);
+                        return;
+                    }
+
                     if (selectedButton === 0) {
                         action = Gdk.DragAction.MOVE;
                         if (desktopActions) {
@@ -449,6 +459,10 @@ const DesktopDropOperations = class {
                                 fileList,
                                 [X, Y]
                             );
+                        }
+                        if (cancellable.is_cancelled()) {
+                            resolve(Gdk.DragAction.NONE);
+                            return;
                         }
                         await this.copyOrMoveUris(
                             fileList,
@@ -463,6 +477,10 @@ const DesktopDropOperations = class {
                                 [X, Y],
                                 {filesWillBeCopied: true}
                             );
+                        }
+                        if (cancellable.is_cancelled()) {
+                            resolve(Gdk.DragAction.NONE);
+                            return;
                         }
                         await this.copyOrMoveUris(
                             fileList,
@@ -489,12 +507,15 @@ const DesktopDropOperations = class {
                         );
                     }
                 }
-                resolve(action);
+                resolve(cancellable.is_cancelled() ? Gdk.DragAction.NONE : action);
             });
         });
 
-        this.dialogCancellable = null;
+        if (this.dialogCancellable === cancellable)
+            this.dialogCancellable = null;
+
         this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+
         return selectedAction;
     }
 
