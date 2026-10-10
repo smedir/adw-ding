@@ -98,7 +98,7 @@ const DesktopDropOperations = class {
     writeDroppedContent(dropContents, dropPosition) {
         const pendingPlacement =
             this._createFilePlacementCallbacks(dropPosition);
-        return this._DesktopIconsUtil.writeDroppedContentToDesktop(
+        return this._DesktopIconsUtil.writeTransferContentToDesktop(
             this._desktopDir,
             dropContents,
             pendingPlacement

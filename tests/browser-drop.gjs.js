@@ -417,7 +417,7 @@ equal(await readOptionalWebLinkIcon(
     fakeDrop({'image/png': encode('invalid image')})), null);
 
 const directory = Gio.File.new_for_path(ARGV[0]);
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.WEB_LINKS,
     links: [{url, title: 'Cached preview'}],
     customIcon,
@@ -440,14 +440,14 @@ assert(customIconURI?.startsWith(
 ), 'The link writer stores custom icons in its XDG data directory');
 assert(Gio.File.new_for_uri(customIconURI).query_exists(null),
     'The custom-icon metadata refers to a persistent generated icon');
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.WEB_LINKS,
     links: [{url, title: 'Manager link'}],
     customIcon: null,
 }, null);
 const [, managerLink] = directory.get_child('Manager link.html').load_contents(null);
 equal(new TextDecoder().decode(managerLink), linkHTML(url, 'Manager link'));
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.FILE_CONTENT,
     name: 'Manager file.bin',
     bytes: rawFile.bytes,
@@ -455,11 +455,11 @@ await desktopUtils.writeDroppedContentToDesktop(directory, {
 const [managerBytes] = directory.get_child('Manager file.bin').load_bytes(null);
 assert(managerBytes.equal(rawFile.bytes), 'Drop contents are written by desktop utilities');
 const droppedText = 'First /unsafe words make this readable filename and more';
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.TEXT,
     text: droppedText,
 }, null);
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.TEXT,
     text: droppedText,
 }, null);
@@ -571,7 +571,7 @@ const pendingPlacement = {
             pendingFiles.delete(file.get_basename());
     },
 };
-await desktopUtils.writeDroppedContentToDesktop(directory, {
+await desktopUtils.writeTransferContentToDesktop(directory, {
     type: Enums.DropContentsType.WEB_LINKS,
     links: [
         {url, title: 'Placed link'},

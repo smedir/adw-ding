@@ -1056,16 +1056,16 @@ const DesktopIconsUtil = class {
         );
     }
 
-    droppedTextFilename(text) {
+    transferTextFilename(text) {
         const firstWords = text.trim()
             .split(/\s+/u)
-            .slice(0, this.Enums.DROPPED_TEXT_FILENAME_WORDS)
+            .slice(0, this.Enums.TRANSFER_TEXT_FILENAME_WORDS)
             .join(' ');
         return this.FileUtils.sanitizeFilename(firstWords, 'Dragged Text');
     }
 
-    createDroppedTextFile(directory, text, pendingPlacement = null) {
-        const filename = this.droppedTextFilename(text);
+    createTransferTextFile(directory, text, pendingPlacement = null) {
+        const filename = this.transferTextFilename(text);
         const bytes = new GLib.Bytes(new TextEncoder().encode(text));
         return this.FileUtils.createUniqueFile(
             directory,
@@ -1080,13 +1080,17 @@ const DesktopIconsUtil = class {
      * Persist normalized contents produced by ContentReader.
      *
      * @param {Gio.File} directory target desktop directory
-     * @param {DropContents} contents decoded drop contents
+     * @param {DropContents} contents decoded transfer contents
      * @param {object} pendingPlacement callbacks that register each candidate
      * basename with its pending desktop position before the folder monitor can
      * observe the created file
      * @returns {Promise<boolean>} whether supported contents were written
      */
-    async writeDroppedContentToDesktop(directory, contents, pendingPlacement) {
+    async writeTransferContentToDesktop(
+        directory,
+        contents,
+        pendingPlacement
+    ) {
         const types = this.Enums.DropContentsType;
 
         if (contents.type === types.FILE_CONTENT) {
@@ -1123,7 +1127,7 @@ const DesktopIconsUtil = class {
         }
 
         if (contents.type === types.TEXT) {
-            await this.createDroppedTextFile(
+            await this.createTransferTextFile(
                 directory,
                 contents.text,
                 pendingPlacement

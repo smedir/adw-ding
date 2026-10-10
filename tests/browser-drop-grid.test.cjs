@@ -255,7 +255,7 @@ function fixture(mimes, logical, sourceActions = actions.COPY | actions.MOVE) {
                 ? basename.slice(0, suffixPosition - 1)
                 : null;
         },
-        writeDroppedContentToDesktop: (_directory, contents) => {
+        writeTransferContentToDesktop: (_directory, contents) => {
             const event = {
                 'file-content': 'content-created',
                 'web-links': 'url-created',
@@ -338,7 +338,7 @@ test('browser URL negotiates COPY and finishes once after creation', async () =>
     assert.equal(f.emit('drag-motion', 10, 20), actions.COPY);
     assert.equal(f.grid.gridDropController.actionUpdates, 1);
     let release;
-    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+    f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
         new Promise(resolve => {
             release = () => resolve(true);
         });
@@ -374,7 +374,7 @@ test('URL read, optional custom icon read, and file creation settle sequentially
         },
     });
     const customIcon = {png: true};
-    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+    f.grid.DesktopIconsUtil.writeTransferContentToDesktop =
     (_directory, data) => {
         assert.equal(data.customIcon, customIcon);
         events.push('creation');
@@ -417,7 +417,7 @@ test('an optional custom icon rejection still creates the URL file before finish
             return {...f.drop.logical, customIcon};
         },
     });
-    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+    f.grid.DesktopIconsUtil.writeTransferContentToDesktop =
     (_directory, data) => {
         assert.equal(data.customIcon, null);
         f.results.push('url-created-without-custom-icon');
@@ -616,7 +616,7 @@ for (const outcome of ['success', 'failure']) {
             type: 'web-links', links: [], customIcon: null,
         });
         let settleAction;
-        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+        f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
             new Promise((resolve, reject) => {
                 settleAction = outcome === 'success'
                     ? () => resolve(true)
@@ -663,7 +663,7 @@ test('typed file lists remain file drops even when plain text is also offered', 
 
 test('text completion is awaited; failed creation finishes with zero', async () => {
     const f = fixture(['text/plain'], {type: 'text', text: 'paragraph'});
-    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+    f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
         Promise.reject(new Error('Write failed'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
@@ -682,7 +682,7 @@ test('all files created by one drop share its policy-adjusted anchor', async () 
             {get_basename: () => 'Second'},
             {get_basename: () => 'Failed'},
         ];
-        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop =
+        f.grid.DesktopIconsUtil.writeTransferContentToDesktop =
         (_directory, _contents, pendingPlacement) => {
             let failedRegistration;
             for (const file of createdFiles)
@@ -977,7 +977,7 @@ test('parameterized HTML, named file bytes and standalone pictures are accepted 
         assert.equal(f.emit('accept'), true);
         assert.equal(f.emit('drag-enter'), actions.COPY);
         let resolveCreation;
-        f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+        f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
             new Promise(resolve => {
                 resolveCreation = () => resolve(true);
             });
@@ -1004,7 +1004,7 @@ test('picture/file creation rejects item destinations, MOVE-only offers and unkn
 
 test('failed file creation finishes with zero', async () => {
     const f = fixture(['image/png'], {type: 'file-content'});
-    f.grid.DesktopIconsUtil.writeDroppedContentToDesktop = () =>
+    f.grid.DesktopIconsUtil.writeTransferContentToDesktop = () =>
         Promise.reject(new Error('Disk full'));
     assert.equal(f.emit('drop', 10, 20), true);
     await settle();
