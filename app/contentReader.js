@@ -63,6 +63,8 @@ const ContentReader = class {
         this._textByMimeType = new Map();
     }
 
+    // Public methods
+
     // Clipboard file references extend the shared shape with an isCut boolean.
     // Copy/cut metadata supplies its value; references without it use false.
     // Drops use readContents() and obtain their action from Gdk.DragAction.
@@ -86,19 +88,6 @@ const ContentReader = class {
             return {...contents, isCut: false};
 
         return contents;
-    }
-
-    _parseCopiedFiles(text) {
-        const [action, ...files] = text.trim().split(/\r?\n/u);
-        if (!['copy', 'cut'].includes(action) || !files.length ||
-            files.some(file => !GLib.Uri.peek_scheme(file)))
-            return this._unsupportedContents();
-        return {
-            type: Enums.DropContentsType.FILE_REFERENCES,
-            references: files.join('\r\n'),
-            format: Enums.DndTargetInfo.URI_LIST,
-            isCut: action === 'cut',
-        };
     }
 
     async readContents() {
@@ -205,6 +194,114 @@ const ContentReader = class {
         return null;
     }
 
+    // Private methods
+
+    _offersMime(mime) {
+        return this._context.mimeTypes.includes(mime);
+    }
+
+    // Transfer each textual representation at most once for this operation.
+    async _readText(mime) {
+        if (!this._offersMime(mime))
+            return '';
+
+        if (this._textByMimeType.has(mime))
+            return this._textByMimeType.get(mime);
+
+        let text = '';
+        try {
+            const bytes = await this._readBytes(mime, 1024 * 1024);
+            text = WebUtils.decodeText(bytes).text;
+        } catch (e) {
+            this._rethrowIfCancelled(e);
+        }
+
+        this._textByMimeType.set(mime, text);
+        return text;
+    }
+
+    async _readBytes(mime, limit) {
+        const {cancellable} = this._context;
+        let timedOut = false;
+        const timeout = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            Enums.DND_DATA_TRANSFER_TIMEOUT,
+            () => {
+                timedOut = true;
+                cancellable.cancel();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+
+        let sourceStream;
+        let bufferedStream;
+        try {
+            [sourceStream] = await this._source.read_async(
+                [mime],
+                GLib.PRIORITY_DEFAULT,
+                cancellable
+            );
+
+            bufferedStream = Gio.BufferedInputStream.new_sized(
+                sourceStream,
+                limit + 1
+            );
+            while (bufferedStream.get_available() <= limit) {
+                const bytesRead = await bufferedStream.fill_async(
+                    -1,
+                    GLib.PRIORITY_DEFAULT,
+                    cancellable
+                );
+                if (bytesRead === 0)
+                    break;
+            }
+
+            const bytes = bufferedStream.peek_buffer().slice();
+            if (bytes.length > limit) {
+                throw new Error(
+                    `Content representation exceeds ${limit} bytes`
+                );
+            }
+
+            return bytes;
+        } finally {
+            if (!timedOut)
+                GLib.source_remove(timeout);
+            const streamToClose = bufferedStream ?? sourceStream;
+            if (streamToClose) {
+                await streamToClose.close_async(
+                    GLib.PRIORITY_DEFAULT,
+                    null
+                );
+            }
+        }
+    }
+
+    _rethrowIfCancelled(error) {
+        if (this._context.cancellable?.is_cancelled())
+            throw error;
+    }
+
+    _parseCopiedFiles(text) {
+        const [action, ...files] = text.trim().split(/\r?\n/u);
+        if (!['copy', 'cut'].includes(action) || !files.length ||
+            files.some(file => !GLib.Uri.peek_scheme(file)))
+            return this._unsupportedContents();
+        return {
+            type: Enums.DropContentsType.FILE_REFERENCES,
+            references: files.join('\r\n'),
+            format: Enums.DndTargetInfo.URI_LIST,
+            isCut: action === 'cut',
+        };
+    }
+
+    _unsupportedContents() {
+        return {
+            type: Enums.DropContentsType.UNSUPPORTED,
+            reason: 'No unambiguous web link or usable plain text',
+        };
+    }
+
     // Choose the most specific usable contents from the offered formats.
     async _readExternalDropContents() {
         const {route} = this._context;
@@ -272,6 +369,73 @@ const ContentReader = class {
             : this._unsupportedContents();
     }
 
+    async _readOfferedFileContents() {
+        const named = this._context.mimeTypes.filter(mime =>
+            WebUtils.contentName(mime));
+        const images = WebUtils.imageFormats(this._context.mimeTypes);
+
+        for (const mime of [...named, ...images]) {
+            try {
+                const bytes = await this._readBytes(mime, 32 * 1024 * 1024);
+                const name = WebUtils.contentName(mime);
+                if (name) {
+                    return {
+                        type: Enums.DropContentsType.FILE_CONTENT,
+                        name,
+                        bytes: new GLib.Bytes(bytes),
+                    };
+                }
+
+                return this._createImageFileContents(mime, bytes);
+            } catch (e) {
+                this._rethrowIfCancelled(e);
+            }
+        }
+
+        throw new Error('No usable file-content or image representation');
+    }
+
+    _createImageFileContents(mime, bytes) {
+        const contentType = WebUtils.parseMime(mime)?.type;
+        const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(
+            contentType === 'image/jpg' ? 'image/jpeg' : contentType
+        );
+        let suitable = false;
+        loader.connect('size-prepared', (_loader, width, height) => {
+            suitable = width > 0 && height > 0 &&
+                width <= 16384 && height <= 16384 &&
+                width * height <= 16 * 1024 * 1024;
+            if (!suitable)
+                loader.set_size(1, 1);
+        });
+
+        try {
+            loader.write(bytes);
+        } finally {
+            loader.close();
+        }
+
+        const format = loader.get_format();
+        const extensions = format?.get_extensions() ?? [];
+        const subtype = contentType.split('/')[1];
+        const preferredExtension = {
+            jpeg: 'jpg',
+            'svg+xml': 'svg',
+        }[subtype] ?? subtype;
+        const extension = extensions.includes(preferredExtension)
+            ? preferredExtension
+            : extensions[0];
+        if (!suitable || !extension)
+            throw new Error('Unsupported or oversized image');
+
+        return {
+            type: Enums.DropContentsType.FILE_CONTENT,
+            name: `Image.${extension}`,
+            // Preserve the source encoding and animation.
+            bytes: new GLib.Bytes(bytes),
+        };
+    }
+
     async _readExplicitWebLink(currentLink) {
         const targets = Enums.DndTargetInfo;
         let link = currentLink;
@@ -328,109 +492,6 @@ const ContentReader = class {
         return '';
     }
 
-    // Transfer each textual representation at most once for this operation.
-    async _readText(mime) {
-        if (!this._offersMime(mime))
-            return '';
-
-        if (this._textByMimeType.has(mime))
-            return this._textByMimeType.get(mime);
-
-        let text = '';
-        try {
-            const bytes = await this._readBytes(mime, 1024 * 1024);
-            text = WebUtils.decodeText(bytes).text;
-        } catch (e) {
-            this._rethrowIfCancelled(e);
-        }
-
-        this._textByMimeType.set(mime, text);
-        return text;
-    }
-
-    async _readOfferedFileContents() {
-        const named = this._context.mimeTypes.filter(mime =>
-            WebUtils.contentName(mime));
-        const images = WebUtils.imageFormats(this._context.mimeTypes);
-
-        for (const mime of [...named, ...images]) {
-            try {
-                const bytes = await this._readBytes(mime, 32 * 1024 * 1024);
-                const name = WebUtils.contentName(mime);
-                if (name) {
-                    return {
-                        type: Enums.DropContentsType.FILE_CONTENT,
-                        name,
-                        bytes: new GLib.Bytes(bytes),
-                    };
-                }
-
-                return this._createImageFileContents(mime, bytes);
-            } catch (e) {
-                this._rethrowIfCancelled(e);
-            }
-        }
-
-        throw new Error('No usable file-content or image representation');
-    }
-
-    async _readBytes(mime, limit) {
-        const {cancellable} = this._context;
-        let timedOut = false;
-        const timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT,
-            Enums.DND_DATA_TRANSFER_TIMEOUT,
-            () => {
-                timedOut = true;
-                cancellable.cancel();
-                return GLib.SOURCE_REMOVE;
-            }
-        );
-
-        let sourceStream;
-        let bufferedStream;
-        try {
-            [sourceStream] = await this._source.read_async(
-                [mime],
-                GLib.PRIORITY_DEFAULT,
-                cancellable
-            );
-
-            bufferedStream = Gio.BufferedInputStream.new_sized(
-                sourceStream,
-                limit + 1
-            );
-            while (bufferedStream.get_available() <= limit) {
-                const bytesRead = await bufferedStream.fill_async(
-                    -1,
-                    GLib.PRIORITY_DEFAULT,
-                    cancellable
-                );
-                if (bytesRead === 0)
-                    break;
-            }
-
-            const bytes = bufferedStream.peek_buffer().slice();
-            if (bytes.length > limit) {
-                throw new Error(
-                    `Content representation exceeds ${limit} bytes`
-                );
-            }
-
-            return bytes;
-        } finally {
-            if (!timedOut)
-                GLib.source_remove(timeout);
-            const streamToClose = bufferedStream ?? sourceStream;
-            if (streamToClose) {
-                await streamToClose.close_async(
-                    GLib.PRIORITY_DEFAULT,
-                    null
-                );
-            }
-        }
-    }
-
     // Classify the decoded representation for routing. Whether a filesystem
     // action can actually be performed is decided by its downstream handler.
     _classifyURIListText(text) {
@@ -482,65 +543,8 @@ const ContentReader = class {
         };
     }
 
-    _createImageFileContents(mime, bytes) {
-        const contentType = WebUtils.parseMime(mime)?.type;
-        const loader = GdkPixbuf.PixbufLoader.new_with_mime_type(
-            contentType === 'image/jpg' ? 'image/jpeg' : contentType
-        );
-        let suitable = false;
-        loader.connect('size-prepared', (_loader, width, height) => {
-            suitable = width > 0 && height > 0 &&
-                width <= 16384 && height <= 16384 &&
-                width * height <= 16 * 1024 * 1024;
-            if (!suitable)
-                loader.set_size(1, 1);
-        });
-
-        try {
-            loader.write(bytes);
-        } finally {
-            loader.close();
-        }
-
-        const format = loader.get_format();
-        const extensions = format?.get_extensions() ?? [];
-        const subtype = contentType.split('/')[1];
-        const preferredExtension = {
-            jpeg: 'jpg',
-            'svg+xml': 'svg',
-        }[subtype] ?? subtype;
-        const extension = extensions.includes(preferredExtension)
-            ? preferredExtension
-            : extensions[0];
-        if (!suitable || !extension)
-            throw new Error('Unsupported or oversized image');
-
-        return {
-            type: Enums.DropContentsType.FILE_CONTENT,
-            name: `Image.${extension}`,
-            // Preserve the source encoding and animation.
-            bytes: new GLib.Bytes(bytes),
-        };
-    }
-
-    _unsupportedContents() {
-        return {
-            type: Enums.DropContentsType.UNSUPPORTED,
-            reason: 'No unambiguous web link or usable plain text',
-        };
-    }
-
-    _offersMime(mime) {
-        return this._context.mimeTypes.includes(mime);
-    }
-
     _offersAnyMime(mimeTypes) {
         return mimeTypes.some(mime => this._offersMime(mime));
-    }
-
-    _rethrowIfCancelled(error) {
-        if (this._context.cancellable?.is_cancelled())
-            throw error;
     }
 };
 

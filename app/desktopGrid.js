@@ -1412,6 +1412,75 @@ const ControlGrid = class extends DrawGrid {
         this._dropSession = null;
     }
 
+    receiveLeave() {
+        this._stopSpringLoadedTimer();
+        this._window.queue_draw();
+        this._dragManager.onDragLeave();
+    }
+
+    receiveMotion(x, y, global) {
+        let X;
+        let Y;
+        if (!global) {
+            x = this._elementWidth * Math.floor(x / this._elementWidth);
+            y = this._elementHeight * Math.floor(y / this._elementHeight);
+            [X, Y] = this.coordinatesLocalToGlobal(x, y);
+        }
+        this._dragManager.onDragMotion(X, Y);
+    }
+
+    refreshDrag(selectedList, ox, oy) {
+        if (!this.Prefs.showDropPlace)
+            return;
+
+        if (selectedList === null) {
+            this._selectedList = null;
+            this.updateOverlay();
+
+            return;
+        }
+
+        let newSelectedList = [];
+
+        for (let [x, y] of selectedList) {
+            x += this._elementWidth / 2;
+            y += this._elementHeight / 2;
+            x += ox;
+            y += oy;
+
+            const r = this.getCoordinatesOfGridContaining(x, y);
+
+            if (r &&
+                !isNaN(r[0]) &&
+                !isNaN(r[1]) &&
+                (!this._gridInUse(r[0], r[1]) ||
+                this._fileAt(r[0], r[1])?.isSelected)
+            )
+                newSelectedList.push(r);
+        }
+
+        if (newSelectedList.length === 0) {
+            if (this._selectedList !== null) {
+                this._selectedList = null;
+                this.updateOverlay();
+            }
+
+            return;
+        }
+
+        if (this._selectedList !== null) {
+            if ((newSelectedList[0][0] === this._selectedList[0][0]) &&
+                (newSelectedList[0][1] === this._selectedList[0][1])
+            )
+                return;
+        }
+
+        this._selectedList = newSelectedList;
+        this.updateOverlay();
+    }
+
+    // Private methods
+
     _addDragControllers() {
         // Bubble-phase controller: delivers key events to DesktopManager for actions
         this._eventKey = Gtk.EventControllerKey.new();
@@ -1507,6 +1576,37 @@ const ControlGrid = class extends DrawGrid {
         this._desktopManager.clearModifierState();
     }
 
+    _doGestureLongPress(actor, x, y) {
+        const button = actor.get_current_button();
+        const state = this._buttonClick.get_current_event_state();
+        const isCtrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
+        const isShift = (state & Gdk.ModifierType.SHIFT_MASK) !== 0;
+        const [X, Y] = this.coordinatesLocalToGlobal(x, y);
+
+        const clickItem = this._fileAt(x, y);
+        const clickItemClickable = this._clickItemClickable(clickItem, X, Y);
+
+        if (clickItemClickable) {
+            clickItem
+            ._onLongPressButton(actor, X, Y, x, y, isShift, isCtrl);
+            return;
+        }
+
+        this._desktopManager
+            .onLongPressButton(X, Y, x, y, button, isShift, isCtrl, this);
+    }
+
+    _clickItemClickable(clickedItem, X, Y) {
+        if (!clickedItem)
+            return false;
+
+        const clickRectangle =
+            new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
+
+        return clickRectangle.intersect(clickedItem.iconRectangle)[0] ||
+            clickRectangle.intersect(clickedItem.labelRectangle)[0];
+    }
+
     _doGesturePress(actor, nPress, x, y) {
         if (this._desktopManager.closePopUps())
             return;
@@ -1559,37 +1659,6 @@ const ControlGrid = class extends DrawGrid {
         await this._desktopManager
             .onReleaseButton(X, Y, x, y, button, isShift, isCtrl, this)
             .catch(logError);
-    }
-
-    _doGestureLongPress(actor, x, y) {
-        const button = actor.get_current_button();
-        const state = this._buttonClick.get_current_event_state();
-        const isCtrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
-        const isShift = (state & Gdk.ModifierType.SHIFT_MASK) !== 0;
-        const [X, Y] = this.coordinatesLocalToGlobal(x, y);
-
-        const clickItem = this._fileAt(x, y);
-        const clickItemClickable = this._clickItemClickable(clickItem, X, Y);
-
-        if (clickItemClickable) {
-            clickItem
-            ._onLongPressButton(actor, X, Y, x, y, isShift, isCtrl);
-            return;
-        }
-
-        this._desktopManager
-            .onLongPressButton(X, Y, x, y, button, isShift, isCtrl, this);
-    }
-
-    _clickItemClickable(clickedItem, X, Y) {
-        if (!clickedItem)
-            return false;
-
-        const clickRectangle =
-            new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
-
-        return clickRectangle.intersect(clickedItem.iconRectangle)[0] ||
-            clickRectangle.intersect(clickedItem.labelRectangle)[0];
     }
 
     _setDropDestination(widget) {
@@ -1671,12 +1740,6 @@ const ControlGrid = class extends DrawGrid {
         return this._dropSession.motion(drop, destination);
     }
 
-    _endDropHover(drop) {
-        this._dropSession.leave(drop);
-        this.dragIsOverGrid = false;
-        this.receiveLeave();
-    }
-
     _findDropDestination(x, y) {
         const fileItem = this._fileAt(x, y);
         const globalCoordinates = this.coordinatesLocalToGlobal(x, y);
@@ -1686,6 +1749,12 @@ const ControlGrid = class extends DrawGrid {
             localPosition: [x, y],
             globalPosition: globalCoordinates,
         };
+    }
+
+    _endDropHover(drop) {
+        this._dropSession.leave(drop);
+        this.dragIsOverGrid = false;
+        this.receiveLeave();
     }
 
     _routeDroppedData(drop, x, y) {
@@ -1722,6 +1791,19 @@ const ControlGrid = class extends DrawGrid {
 
         // True means that we accepted responsibility for finishing the drop;
         // it does not mean that the asynchronous operation has finished yet.
+        return true;
+    }
+
+    _moveDroppedDesktopIcons(drop, destination, selectedAction) {
+        const [xOrigin, yOrigin] =
+            this._dragManager.dragItem.getCoordinates().slice(0, 3);
+        const [X, Y] = this._dropOperations.desktopPositionForDrop(
+            destination.globalPosition
+        );
+
+        this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
+        this._dropSession.completeDrop(drop, selectedAction);
+        this.receiveLeave();
         return true;
     }
 
@@ -1771,23 +1853,6 @@ const ControlGrid = class extends DrawGrid {
         );
     }
 
-    _clearDropFeedback() {
-        this.receiveLeave();
-    }
-
-    _moveDroppedDesktopIcons(drop, destination, selectedAction) {
-        const [xOrigin, yOrigin] =
-            this._dragManager.dragItem.getCoordinates().slice(0, 3);
-        const [X, Y] = this._dropOperations.desktopPositionForDrop(
-            destination.globalPosition
-        );
-
-        this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
-        this._dropSession.completeDrop(drop, selectedAction);
-        this.receiveLeave();
-        return true;
-    }
-
     _routeFileReferences(drop, fileReferences, destination, selectedAction) {
         const {fileItem, localPosition, globalPosition} = destination;
         const [x, y] = localPosition;
@@ -1821,66 +1886,6 @@ const ControlGrid = class extends DrawGrid {
             y,
             ...sharedArguments
         ).catch(e => console.error(e));
-    }
-
-
-    _setDragSource(widget) {
-        const widgetDragController = Gtk.DragSource.new();
-        this.gridDragController = widgetDragController;
-        let clickItem;
-
-        this._dragPrepareId = widgetDragController.connect(
-            'prepare',
-            (_actor, x, y) => {
-                clickItem = this._fileAt(x, y);
-                if (!clickItem)
-                    return null;
-
-                const hotspot = this._coordinatesWidgetToWidget(
-                    x, y,
-                    this._container,
-                    clickItem._icon
-                ).map(f => Math.floor(Math.max(f)));
-
-                return this._dragManager.prepareDrag(
-                    widgetDragController, clickItem, hotspot
-                );
-            }
-        );
-
-        this._dragBeginId = widgetDragController.connect(
-            'drag-begin',
-            () => this._dragManager.onDragBegin(clickItem)
-        );
-
-        this._dragCancelId = widgetDragController.connect(
-            'drag-cancel',
-            (_actor, _drag, reason) => this._dragManager.onDragCancel(reason)
-        );
-
-        this._dragEndId = widgetDragController.connect(
-            'drag-end',
-            () => this._dragManager.onDragEnd(clickItem)
-        );
-
-        widget.add_controller(widgetDragController);
-    }
-
-    receiveLeave() {
-        this._stopSpringLoadedTimer();
-        this._window.queue_draw();
-        this._dragManager.onDragLeave();
-    }
-
-    receiveMotion(x, y, global) {
-        let X;
-        let Y;
-        if (!global) {
-            x = this._elementWidth * Math.floor(x / this._elementWidth);
-            y = this._elementHeight * Math.floor(y / this._elementHeight);
-            [X, Y] = this.coordinatesLocalToGlobal(x, y);
-        }
-        this._dragManager.onDragMotion(X, Y);
     }
 
     async _receiveDrop(
@@ -1923,54 +1928,8 @@ const ControlGrid = class extends DrawGrid {
         return returnAction;
     }
 
-    refreshDrag(selectedList, ox, oy) {
-        if (!this.Prefs.showDropPlace)
-            return;
-
-        if (selectedList === null) {
-            this._selectedList = null;
-            this.updateOverlay();
-
-            return;
-        }
-
-        let newSelectedList = [];
-
-        for (let [x, y] of selectedList) {
-            x += this._elementWidth / 2;
-            y += this._elementHeight / 2;
-            x += ox;
-            y += oy;
-
-            const r = this.getCoordinatesOfGridContaining(x, y);
-
-            if (r &&
-                !isNaN(r[0]) &&
-                !isNaN(r[1]) &&
-                (!this._gridInUse(r[0], r[1]) ||
-                this._fileAt(r[0], r[1])?.isSelected)
-            )
-                newSelectedList.push(r);
-        }
-
-        if (newSelectedList.length === 0) {
-            if (this._selectedList !== null) {
-                this._selectedList = null;
-                this.updateOverlay();
-            }
-
-            return;
-        }
-
-        if (this._selectedList !== null) {
-            if ((newSelectedList[0][0] === this._selectedList[0][0]) &&
-                (newSelectedList[0][1] === this._selectedList[0][1])
-            )
-                return;
-        }
-
-        this._selectedList = newSelectedList;
-        this.updateOverlay();
+    _clearDropFeedback() {
+        this.receiveLeave();
     }
 
     _startSpringLoadedTimer(fileItem) {
@@ -2012,6 +1971,48 @@ const ControlGrid = class extends DrawGrid {
             GLib.Source.remove(this.directoryOpenTimer);
 
         this.directoryOpenTimer = 0;
+    }
+
+    _setDragSource(widget) {
+        const widgetDragController = Gtk.DragSource.new();
+        this.gridDragController = widgetDragController;
+        let clickItem;
+
+        this._dragPrepareId = widgetDragController.connect(
+            'prepare',
+            (_actor, x, y) => {
+                clickItem = this._fileAt(x, y);
+                if (!clickItem)
+                    return null;
+
+                const hotspot = this._coordinatesWidgetToWidget(
+                    x, y,
+                    this._container,
+                    clickItem._icon
+                ).map(f => Math.floor(Math.max(f)));
+
+                return this._dragManager.prepareDrag(
+                    widgetDragController, clickItem, hotspot
+                );
+            }
+        );
+
+        this._dragBeginId = widgetDragController.connect(
+            'drag-begin',
+            () => this._dragManager.onDragBegin(clickItem)
+        );
+
+        this._dragCancelId = widgetDragController.connect(
+            'drag-cancel',
+            (_actor, _drag, reason) => this._dragManager.onDragCancel(reason)
+        );
+
+        this._dragEndId = widgetDragController.connect(
+            'drag-end',
+            () => this._dragManager.onDragEnd(clickItem)
+        );
+
+        widget.add_controller(widgetDragController);
     }
 };
 

@@ -158,6 +158,8 @@ const DropSession = class {
         this._destroyed = true;
     }
 
+    // Private methods
+
     // Current-drop ownership is established once, including the offered
     // formats, cancellation scope, initial route, and grid movement policy.
     _updateDrop(drop) {
@@ -179,6 +181,119 @@ const DropSession = class {
             this._cancelDrop(drop, cancellable));
         this._cancellable = cancellable;
         this._classifyURIListForRouting(drop);
+    }
+
+    _releaseCurrentDrop() {
+        const cancellable = this._cancellable;
+        const cancellableSignalId = this._cancellableSignalId;
+        try {
+            if (cancellableSignalId)
+                cancellable.disconnect(cancellableSignalId);
+            cancellable?.cancel();
+        } finally {
+            this._clearCurrentDrop();
+        }
+    }
+
+    _clearCurrentDrop() {
+        this._drop = null;
+        this._formats = null;
+        this._mimeTypes = [];
+        this._mimeTypeSet.clear();
+        this._route = null;
+        this._classifiedURIListContents = null;
+        this._cancellable = null;
+        this._cancellableSignalId = 0;
+        this._effectiveDestination = null;
+        this._selectionCanBeRepositioned = true;
+        this._hovering = false;
+    }
+
+    _chooseInitialDropRoute() {
+        const routes = Enums.DndOfferRoute;
+        const targets = Enums.DndTargetInfo;
+
+        if (this._offersMime(targets.DING_ICON_LIST))
+            return routes.INTERNAL_DESKTOP_ITEMS;
+
+        if (this._offersMime(targets.GNOME_ICON_LIST))
+            return routes.FILE_OPERATION;
+
+        if (this._offersAnyMime(targets.URL_FORMATS))
+            return routes.READ_TEXT_OR_WEB_LINK;
+
+        if (this._offersMime(targets.URI_LIST))
+            return routes.INSPECT_URI_LIST;
+
+        if (this._offersType(Gdk.FileList.$gtype) ||
+            this._offersType(Gio.File.$gtype))
+            return routes.FILE_OPERATION;
+
+        if (this._offersFileContents())
+            return routes.READ_FILE_CONTENT;
+
+        if (WebUtils.htmlFormats(this._mimeTypes).length ||
+            this._offersAnyMime(targets.TEXT_FORMATS))
+            return routes.READ_TEXT_OR_WEB_LINK;
+
+        return routes.UNSUPPORTED;
+    }
+
+    // Negotiation classifies the cached formats, applies destination policy,
+    // chooses an action, and advertises that action on the current Gdk.Drop.
+    _offersMime(mimeType) {
+        return this._mimeTypeSet.has(mimeType);
+    }
+
+    _offersAnyMime(mimeTypes) {
+        return mimeTypes.some(mimeType => this._offersMime(mimeType));
+    }
+
+    _offersType(gtype) {
+        return this._formats.contain_gtype(gtype);
+    }
+
+    _offersFileContents() {
+        return this._mimeTypes.some(mime => WebUtils.contentName(mime)) ||
+            WebUtils.imageFormats(this._mimeTypes).length > 0;
+    }
+
+    // Cleanup disconnects cancellation before cancelling I/O, then clears every
+    // reference owned by the current drop in one place.
+    _cancelDrop(drop, cancellable) {
+        if (this._drop !== drop ||
+            this._cancellable !== cancellable)
+            return;
+
+        const noAction = Gdk.DragAction.NONE ?? 0;
+        drop.status(noAction, noAction);
+        this._clearCurrentDrop();
+    }
+
+    _classifyURIListForRouting(drop) {
+        if (this._route !== Enums.DndOfferRoute.INSPECT_URI_LIST)
+            return;
+
+        const context = this._captureReadContext();
+        void this._readAndClassifyURIListContents(context)
+            .catch(() => ({
+                type: Enums.DropContentsType.UNSUPPORTED,
+                reason: 'Unable to read URI list',
+            }))
+            .then(contents => {
+                if (this._destroyed || this._drop !== drop)
+                    return contents;
+
+                this._classifiedURIListContents = contents;
+                this._route = this._chooseResolvedDropRoute(contents);
+
+                if (this._route === Enums.DndOfferRoute.UNSUPPORTED)
+                    this._rejectAndReleaseDrop(drop);
+                else if (this._hovering)
+                    this._updateAction(this._effectiveDestination);
+
+                return contents;
+            });
     }
 
     // Context capture freezes the decisions and values used after GTK's drop
@@ -209,18 +324,53 @@ const DropSession = class {
         return Object.freeze(snapshot);
     }
 
-    // Negotiation classifies the cached formats, applies destination policy,
-    // chooses an action, and advertises that action on the current Gdk.Drop.
-    _offersMime(mimeType) {
-        return this._mimeTypeSet.has(mimeType);
+    _readAndClassifyURIListContents(context) {
+        return this._createContentsReader(context).readAndClassifyURIList();
     }
 
-    _offersAnyMime(mimeTypes) {
-        return mimeTypes.some(mimeType => this._offersMime(mimeType));
+    _createContentsReader(context = this._captureReadContext()) {
+        return new ContentReader(
+            context.drop,
+            context,
+            this._thumbnailLoader
+        );
     }
 
-    _offersType(gtype) {
-        return this._formats.contain_gtype(gtype);
+    _chooseResolvedDropRoute(contents) {
+        const routes = Enums.DndOfferRoute;
+        const types = Enums.DropContentsType;
+        if (contents.type === types.FILE_REFERENCES)
+            return routes.FILE_OPERATION;
+        if (contents.type === types.UNSUPPORTED)
+            return routes.UNSUPPORTED;
+        return routes.READ_TEXT_OR_WEB_LINK;
+    }
+
+    _rejectAndReleaseDrop(drop) {
+        this._gtkDropController?.reject_drop(drop);
+        this.release(drop);
+    }
+
+    _updateAction(destination = null) {
+        this._effectiveDestination = destination
+            ? this._applyDestinationPolicy(destination)
+            : null;
+        const action = this._preferredActionFor(this._effectiveDestination);
+        this._advertiseAction(action);
+        return action;
+    }
+
+    _applyDestinationPolicy(pointerDestination) {
+        if (this._shouldTreatFileItemAsGridDestination(pointerDestination))
+            return {...pointerDestination, fileItem: null};
+
+        return pointerDestination;
+    }
+
+    _shouldTreatFileItemAsGridDestination(pointerDestination) {
+        return this._route ===
+            Enums.DndOfferRoute.INTERNAL_DESKTOP_ITEMS &&
+            pointerDestination.fileItem?._hasToRouteDragToGrid();
     }
 
     _preferredActionFor(destination = null) {
@@ -256,73 +406,6 @@ const DropSession = class {
             this._route === routes.READ_TEXT_OR_WEB_LINK;
     }
 
-    _chooseInitialDropRoute() {
-        const routes = Enums.DndOfferRoute;
-        const targets = Enums.DndTargetInfo;
-
-        if (this._offersMime(targets.DING_ICON_LIST))
-            return routes.INTERNAL_DESKTOP_ITEMS;
-
-        if (this._offersMime(targets.GNOME_ICON_LIST))
-            return routes.FILE_OPERATION;
-
-        if (this._offersAnyMime(targets.URL_FORMATS))
-            return routes.READ_TEXT_OR_WEB_LINK;
-
-        if (this._offersMime(targets.URI_LIST))
-            return routes.INSPECT_URI_LIST;
-
-        if (this._offersType(Gdk.FileList.$gtype) ||
-            this._offersType(Gio.File.$gtype))
-            return routes.FILE_OPERATION;
-
-        if (this._offersFileContents())
-            return routes.READ_FILE_CONTENT;
-
-        if (WebUtils.htmlFormats(this._mimeTypes).length ||
-            this._offersAnyMime(targets.TEXT_FORMATS))
-            return routes.READ_TEXT_OR_WEB_LINK;
-
-        return routes.UNSUPPORTED;
-    }
-
-    _chooseResolvedDropRoute(contents) {
-        const routes = Enums.DndOfferRoute;
-        const types = Enums.DropContentsType;
-        if (contents.type === types.FILE_REFERENCES)
-            return routes.FILE_OPERATION;
-        if (contents.type === types.UNSUPPORTED)
-            return routes.UNSUPPORTED;
-        return routes.READ_TEXT_OR_WEB_LINK;
-    }
-
-    _offersFileContents() {
-        return this._mimeTypes.some(mime => WebUtils.contentName(mime)) ||
-            WebUtils.imageFormats(this._mimeTypes).length > 0;
-    }
-
-    _applyDestinationPolicy(pointerDestination) {
-        if (this._shouldTreatFileItemAsGridDestination(pointerDestination))
-            return {...pointerDestination, fileItem: null};
-
-        return pointerDestination;
-    }
-
-    _shouldTreatFileItemAsGridDestination(pointerDestination) {
-        return this._route ===
-            Enums.DndOfferRoute.INTERNAL_DESKTOP_ITEMS &&
-            pointerDestination.fileItem?._hasToRouteDragToGrid();
-    }
-
-    _updateAction(destination = null) {
-        this._effectiveDestination = destination
-            ? this._applyDestinationPolicy(destination)
-            : null;
-        const action = this._preferredActionFor(this._effectiveDestination);
-        this._advertiseAction(action);
-        return action;
-    }
-
     _advertiseAction(action) {
         if (!this._drop)
             return;
@@ -348,37 +431,6 @@ const DropSession = class {
         this._drop.status(this.supportedDropActions, action);
     }
 
-    _classifyURIListForRouting(drop) {
-        if (this._route !== Enums.DndOfferRoute.INSPECT_URI_LIST)
-            return;
-
-        const context = this._captureReadContext();
-        void this._readAndClassifyURIListContents(context)
-            .catch(() => ({
-                type: Enums.DropContentsType.UNSUPPORTED,
-                reason: 'Unable to read URI list',
-            }))
-            .then(contents => {
-                if (this._destroyed || this._drop !== drop)
-                    return contents;
-
-                this._classifiedURIListContents = contents;
-                this._route = this._chooseResolvedDropRoute(contents);
-
-                if (this._route === Enums.DndOfferRoute.UNSUPPORTED)
-                    this._rejectAndReleaseDrop(drop);
-                else if (this._hovering)
-                    this._updateAction(this._effectiveDestination);
-
-                return contents;
-            });
-    }
-
-    _rejectAndReleaseDrop(drop) {
-        this._gtkDropController?.reject_drop(drop);
-        this.release(drop);
-    }
-
     // Reader delegation is the only place where the session knows how drop
     // representations are transferred and decoded. The reader receives one
     // captured context and never reads mutable session state.
@@ -386,56 +438,7 @@ const DropSession = class {
         return this._createContentsReader(context).readContents();
     }
 
-    _readAndClassifyURIListContents(context) {
-        return this._createContentsReader(context).readAndClassifyURIList();
-    }
-
-    _createContentsReader(context = this._captureReadContext()) {
-        return new ContentReader(
-            context.drop,
-            context,
-            this._thumbnailLoader
-        );
-    }
-
-    // Cleanup disconnects cancellation before cancelling I/O, then clears every
-    // reference owned by the current drop in one place.
-
-    _cancelDrop(drop, cancellable) {
-        if (this._drop !== drop ||
-            this._cancellable !== cancellable)
-            return;
-
-        const noAction = Gdk.DragAction.NONE ?? 0;
-        drop.status(noAction, noAction);
-        this._clearCurrentDrop();
-    }
-
-    _releaseCurrentDrop() {
-        const cancellable = this._cancellable;
-        const cancellableSignalId = this._cancellableSignalId;
-        try {
-            if (cancellableSignalId)
-                cancellable.disconnect(cancellableSignalId);
-            cancellable?.cancel();
-        } finally {
-            this._clearCurrentDrop();
-        }
-    }
-
-    _clearCurrentDrop() {
-        this._drop = null;
-        this._formats = null;
-        this._mimeTypes = [];
-        this._mimeTypeSet.clear();
-        this._route = null;
-        this._classifiedURIListContents = null;
-        this._cancellable = null;
-        this._cancellableSignalId = 0;
-        this._effectiveDestination = null;
-        this._selectionCanBeRepositioned = true;
-        this._hovering = false;
-    }
+    // Getters
 
     // Getters expose the current synchronous state. `dropContext` is the one
     // exception: it returns a frozen snapshot for the asynchronous drop chain.

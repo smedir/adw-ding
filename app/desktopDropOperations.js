@@ -36,54 +36,17 @@ const DesktopDropOperations = class {
         this._resetPendingFilePositions();
     }
 
+    // Public methods
+
     destroy() {
         this.dialogCancellable?.cancel();
         this.dialogCancellable = null;
-    }
-
-    // Desktop placement policy and pending folder-monitor state.
-
-    _gridCellCenterForDrop(xGlobalDestination, yGlobalDestination) {
-        for (const desktop of this._desktops) {
-            if (!desktop.coordinatesBelongToThisGrid(
-                xGlobalDestination,
-                yGlobalDestination
-            ))
-                continue;
-
-            const [X, Y] = desktop.getCoordinatesOfGridContaining(
-                xGlobalDestination,
-                yGlobalDestination,
-                true
-            );
-            return [
-                X + desktop._elementWidth / 2,
-                Y + desktop._elementHeight / 2,
-            ];
-        }
-
-        return [xGlobalDestination, yGlobalDestination];
     }
 
     desktopPositionForDrop([X, Y]) {
         return this._Prefs.freePositionIcons
             ? [X, Y]
             : this._gridCellCenterForDrop(X, Y);
-    }
-
-    _createFilePlacementCallbacks(dropPosition) {
-        this._resetPendingFilePositions();
-        this._preserveExistingFilePositions();
-
-        // Register each candidate before creation so the folder monitor can
-        // place it. A failed attempt removes only the entry that it registered.
-        return {
-            beforeCreate: this._registerNewFilePosition.bind(
-                this,
-                [...dropPosition]
-            ),
-            creationFailed: this._removeNewFilePosition.bind(this),
-        };
     }
 
     async createDroppedContent(dropContents, destination) {
@@ -110,62 +73,6 @@ const DesktopDropOperations = class {
         );
     }
 
-    _resetPendingFilePositions() {
-        // A null prototype keeps every valid basename safe as a lookup key.
-        this._positionsForNewFiles = Object.create(null);
-        this._positionsForExistingFiles = Object.create(null);
-    }
-
-    _registerNewFilePosition(dropPosition, file) {
-        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
-            return false;
-
-        const basename = file.get_basename();
-        if (Object.hasOwn(this._positionsForNewFiles, basename))
-            return false;
-
-        this._positionsForNewFiles[basename] = dropPosition;
-        return true;
-    }
-
-    _removeNewFilePosition(file, wasRegistered) {
-        if (wasRegistered)
-            delete this._positionsForNewFiles[file.get_basename()];
-    }
-
-    _preserveExistingFilePositions() {
-        for (const fileItem of this.currentWorkingList) {
-            if (fileItem.savedCoordinates === null) {
-                this._positionsForExistingFiles[fileItem.fileName] = null;
-                continue;
-            }
-
-            this._positionsForExistingFiles[fileItem.fileName] = [
-                ...fileItem.savedCoordinates,
-                ...fileItem.normalCoordinates,
-                fileItem.monitorIndex,
-            ];
-        }
-    }
-
-    _findNewFilePositionKey(basename) {
-        // DING registers placement before starting copy, move, or link work.
-        // Exact names cover known destinations; COPYEXPECTED covers collision
-        // names that Nautilus chooses while copying.
-        if (Object.hasOwn(this._positionsForNewFiles, basename))
-            return basename;
-
-        const basenameBeforeCopySuffix = this._DesktopIconsUtil
-            .getBasenameBeforeCopySuffix(basename);
-        if (basenameBeforeCopySuffix === null)
-            return null;
-
-        return Object.keys(this._positionsForNewFiles).find(fileName =>
-            fileName.endsWith('COPYEXPECTED') &&
-            fileName.startsWith(basenameBeforeCopySuffix)
-        ) ?? null;
-    }
-
     isPlacementManagedFor(basename) {
         return Object.hasOwn(this._positionsForExistingFiles, basename) ||
             this._findNewFilePositionKey(basename) !== null;
@@ -190,7 +97,6 @@ const DesktopDropOperations = class {
     }
 
     // Normalize the representations accepted by file drop routes.
-
     fileURIsFromReferences(fileReferences, referenceFormat) {
         if (!fileReferences)
             return null;
@@ -276,57 +182,6 @@ const DesktopDropOperations = class {
         this._resetPendingFilePositions();
         this._preserveExistingFilePositions();
         this._registerIncomingFilePosition(file, dropCoordinates);
-    }
-
-    _registerIncomingFilePosition(file, dropCoordinates) {
-        if (!dropCoordinates)
-            return;
-
-        const basename = file.get_basename();
-        let selfCopy = false;
-        for (const fileItem of this.currentWorkingList) {
-            if (fileItem.fileName !== basename)
-                continue;
-
-            this._positionsForNewFiles[`${basename}COPYEXPECTED`] =
-                dropCoordinates;
-            selfCopy = true;
-        }
-
-        if (!selfCopy)
-            this._positionsForNewFiles[basename] = dropCoordinates;
-    }
-
-    async _getFsId(file) {
-        const info = await file.query_info_async(
-            'id::filesystem',
-            Gio.FileQueryInfoFlags.NONE,
-            GLib.PRIORITY_DEFAULT,
-            null
-        ).catch(error => {
-            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                return null;
-            throw error;
-        });
-
-        return info?.get_attribute_string('id::filesystem') ?? null;
-    }
-
-    _desktopFsId() {
-        return this._getFsId(this._desktopDir);
-    }
-
-    async _fileIsOnDesktopFileSystem(file) {
-        const [fileFsId, desktopFsId] = await Promise.all([
-            this._getFsId(file),
-            this._desktopFsId(),
-        ]);
-
-        if (fileFsId === null)
-            return null;
-        if (fileFsId.startsWith('trash'))
-            return true;
-        return fileFsId === desktopFsId;
     }
 
     async handleFileDrop(
@@ -538,6 +393,154 @@ const DesktopDropOperations = class {
             this._dbusManager.doNotify(header, text);
         }
     }
+
+    // Private methods
+
+    _resetPendingFilePositions() {
+        // A null prototype keeps every valid basename safe as a lookup key.
+        this._positionsForNewFiles = Object.create(null);
+        this._positionsForExistingFiles = Object.create(null);
+    }
+
+    _gridCellCenterForDrop(xGlobalDestination, yGlobalDestination) {
+        for (const desktop of this._desktops) {
+            if (!desktop.coordinatesBelongToThisGrid(
+                xGlobalDestination,
+                yGlobalDestination
+            ))
+                continue;
+
+            const [X, Y] = desktop.getCoordinatesOfGridContaining(
+                xGlobalDestination,
+                yGlobalDestination,
+                true
+            );
+            return [
+                X + desktop._elementWidth / 2,
+                Y + desktop._elementHeight / 2,
+            ];
+        }
+
+        return [xGlobalDestination, yGlobalDestination];
+    }
+
+    _createFilePlacementCallbacks(dropPosition) {
+        this._resetPendingFilePositions();
+        this._preserveExistingFilePositions();
+
+        // Register each candidate before creation so the folder monitor can
+        // place it. A failed attempt removes only the entry that it registered.
+        return {
+            beforeCreate: this._registerNewFilePosition.bind(
+                this,
+                [...dropPosition]
+            ),
+            creationFailed: this._removeNewFilePosition.bind(this),
+        };
+    }
+
+    _preserveExistingFilePositions() {
+        for (const fileItem of this.currentWorkingList) {
+            if (fileItem.savedCoordinates === null) {
+                this._positionsForExistingFiles[fileItem.fileName] = null;
+                continue;
+            }
+
+            this._positionsForExistingFiles[fileItem.fileName] = [
+                ...fileItem.savedCoordinates,
+                ...fileItem.normalCoordinates,
+                fileItem.monitorIndex,
+            ];
+        }
+    }
+
+    _registerNewFilePosition(dropPosition, file) {
+        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
+            return false;
+
+        const basename = file.get_basename();
+        if (Object.hasOwn(this._positionsForNewFiles, basename))
+            return false;
+
+        this._positionsForNewFiles[basename] = dropPosition;
+        return true;
+    }
+
+    _removeNewFilePosition(file, wasRegistered) {
+        if (wasRegistered)
+            delete this._positionsForNewFiles[file.get_basename()];
+    }
+
+    _findNewFilePositionKey(basename) {
+        // DING registers placement before starting copy, move, or link work.
+        // Exact names cover known destinations; COPYEXPECTED covers collision
+        // names that Nautilus chooses while copying.
+        if (Object.hasOwn(this._positionsForNewFiles, basename))
+            return basename;
+
+        const basenameBeforeCopySuffix = this._DesktopIconsUtil
+            .getBasenameBeforeCopySuffix(basename);
+        if (basenameBeforeCopySuffix === null)
+            return null;
+
+        return Object.keys(this._positionsForNewFiles).find(fileName =>
+            fileName.endsWith('COPYEXPECTED') &&
+            fileName.startsWith(basenameBeforeCopySuffix)
+        ) ?? null;
+    }
+
+    _registerIncomingFilePosition(file, dropCoordinates) {
+        if (!dropCoordinates)
+            return;
+
+        const basename = file.get_basename();
+        let selfCopy = false;
+        for (const fileItem of this.currentWorkingList) {
+            if (fileItem.fileName !== basename)
+                continue;
+
+            this._positionsForNewFiles[`${basename}COPYEXPECTED`] =
+                dropCoordinates;
+            selfCopy = true;
+        }
+
+        if (!selfCopy)
+            this._positionsForNewFiles[basename] = dropCoordinates;
+    }
+
+    async _fileIsOnDesktopFileSystem(file) {
+        const [fileFsId, desktopFsId] = await Promise.all([
+            this._getFsId(file),
+            this._desktopFsId(),
+        ]);
+
+        if (fileFsId === null)
+            return null;
+        if (fileFsId.startsWith('trash'))
+            return true;
+        return fileFsId === desktopFsId;
+    }
+
+    async _getFsId(file) {
+        const info = await file.query_info_async(
+            'id::filesystem',
+            Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT,
+            null
+        ).catch(error => {
+            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                return null;
+            throw error;
+        });
+
+        return info?.get_attribute_string('id::filesystem') ?? null;
+    }
+
+    _desktopFsId() {
+        return this._getFsId(this._desktopDir);
+    }
+
+    // Getters
 
     get positionsForNewFiles() {
         return this._positionsForNewFiles;
