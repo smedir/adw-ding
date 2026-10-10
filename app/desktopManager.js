@@ -321,6 +321,7 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
+        this.clipboardManager.destroy();
         this.desktopMonitor.stopMonitoring();
 
         if (this._dbusGeometryIface)
@@ -1592,7 +1593,6 @@ const DesktopManager = class {
             opts.initialRead) &&
             this.stackInitialCoordinates)
             this._transformSavedStackInitialCoordinates();
-
 
         this._sortAllFilesFromGridsByKindStacked(opts);
 

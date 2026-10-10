@@ -85,7 +85,7 @@ const DesktopDropOperations = class {
         const dropPosition = this.desktopPositionForDrop(
             destination.globalPosition
         );
-        const contentWasWritten = await this.writeDroppedContent(
+        const contentWasWritten = await this.writeTransferContent(
             dropContents,
             dropPosition
         );
@@ -95,7 +95,7 @@ const DesktopDropOperations = class {
             : Gdk.DragAction.NONE ?? 0;
     }
 
-    writeDroppedContent(dropContents, dropPosition) {
+    writeTransferContent(dropContents, dropPosition) {
         const pendingPlacement =
             this._createFilePlacementCallbacks(dropPosition);
         return this._DesktopIconsUtil.writeTransferContentToDesktop(

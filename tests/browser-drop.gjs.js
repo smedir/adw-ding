@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* eslint-disable no-await-in-loop -- Exercise each clipboard variant. */
 import {Gio, GLib, Gdk, GdkPixbuf} from '../dependencies/gi.js';
 import {WebUtils, DesktopIconsUtil, FileUtils, Enums, Thumbnails} from '../dependencies/localFiles.js';
 import {DropSession} from '../app/dropSession.js';
@@ -141,6 +142,50 @@ equal(clipboardContents, [
     {type: 'text', text: 'First clipboard text'},
     {type: 'text', text: 'Second clipboard text'},
 ]);
+
+const readClipboardContents = (representations, route) => {
+    const source = fakeDrop(representations);
+    return new ContentReader(source, {
+        formats: source.get_formats(),
+        mimeTypes: Object.keys(representations),
+        route,
+        cancellable: new Gio.Cancellable(),
+    }, thumbnailLoader).readClipboardContents();
+};
+for (const isCut of [false, true]) {
+    const operation = isCut ? 'cut' : 'copy';
+    const expected = {
+        type: 'file-references', references: 'file:///one\r\nfile:///two',
+        format: 'text/uri-list', isCut,
+    };
+    equal(await readClipboardContents({
+        'x-special/gnome-copied-files': `${operation}\nfile:///one\nfile:///two`,
+        'text/plain': 'ignored fallback',
+    }, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK), expected);
+    equal(await readClipboardContents({
+        'text/plain':
+            `x-special/nautilus-clipboard\n${operation}\nfile:///one\nfile:///two`,
+    }, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK), expected);
+}
+const manyFiles = Array.from({length: 1000}, (_, i) => `file:///file-${i}`);
+const manyContents = await readClipboardContents({
+    'x-special/gnome-copied-files': `copy\n${manyFiles.join('\n')}`,
+}, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK);
+equal(manyContents.references.split('\r\n'), manyFiles);
+equal((await readClipboardContents({
+    'x-special/gnome-copied-files': 'copy\ninvalid reference',
+}, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK)).type, 'unsupported');
+equal(await readClipboardContents({
+    'text/plain': 'Paragraph containing https://example.com remains text.',
+}, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK), {
+    type: 'text', text: 'Paragraph containing https://example.com remains text.',
+});
+equal((await readClipboardContents({
+    'text/uri-list': 'file:///one\r\nfile:///two',
+}, Enums.DndOfferRoute.INSPECT_URI_LIST)).references, 'file:///one\r\nfile:///two');
+equal((await readClipboardContents({
+    'text/uri-list': 'https://example.com/',
+}, Enums.DndOfferRoute.INSPECT_URI_LIST)).type, 'web-links');
 
 const offerRoute = mimes => {
     const drop = fakeDrop(Object.fromEntries(mimes.map(mime => [mime, ''])));
@@ -334,6 +379,23 @@ equal(cancelledFallback.reads, ['text/x-moz-url']);
 const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 16, 16);
 pixbuf.fill(0x22aa55ff);
 const png = Gdk.Texture.new_for_pixbuf(pixbuf).save_to_png_bytes();
+for (const representation of [
+    {'text/x-moz-url': payload},
+    {'text/plain': 'http://example.com/'},
+]) {
+    const clipboardLink = await readClipboardContents({
+        ...representation,
+        'image/png': png.get_data(),
+    }, Enums.DndOfferRoute.READ_TEXT_OR_WEB_LINK);
+    equal(clipboardLink.type, 'web-links');
+    assert(clipboardLink.customIcon?.get_width() > 0,
+        'Clipboard URL images must become link icons');
+}
+const clipboardImage = await readClipboardContents({
+    'image/png': png.get_data(),
+}, Enums.DndOfferRoute.READ_FILE_CONTENT);
+equal(clipboardImage.name, 'Image.png');
+equal(Array.from(clipboardImage.bytes.get_data()), Array.from(png.get_data()));
 const linkWithIcon = fakeDrop({
     'text/x-moz-url': payload,
     'image/png': png.get_data(),

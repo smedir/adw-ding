@@ -69,15 +69,12 @@ const DesktopActions = class {
         this._mainApp.add_action(newFolder);
 
         this.doPasteSimpleAction = Gio.SimpleAction.new('doPaste', null);
+        this.doPasteSimpleAction.set_enabled(this._clipboardManager.canPaste);
         this.doPasteSimpleAction.connect(
             'activate',
             async () => {
                 try {
-                    if (!(this._desktopManager.popupmenu ||
-                        this._desktopManager.fileItemMenu.popupmenu))
-                        await this.updateClipboard().catch(e => logError(e));
-
-                    this._clipboardManager.paste();
+                    await this._clipboardManager.paste();
                 } catch (e) {
                     console.error(e, 'Paste action failed');
                 }
@@ -826,9 +823,7 @@ const DesktopActions = class {
     }
 
     async updateClipboard() {
-        await this._clipboardManager.updateClipboard()
-            .catch(e => console.error(e, 'Error updating Clipboard'));
-        this.doPasteSimpleAction.set_enabled(this._clipboardManager.canPaste);
+        await this._clipboardManager.updateClipboard();
     }
 
     get currentSelection() {

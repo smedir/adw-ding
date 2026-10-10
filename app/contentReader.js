@@ -52,6 +52,36 @@ const ContentReader = class {
         this._textByMimeType = new Map();
     }
 
+    async readClipboardContents() {
+        if (this._offersMime('x-special/gnome-copied-files')) {
+            const text = await this._readText('x-special/gnome-copied-files');
+            return this._parseCopiedFiles(text);
+        }
+
+        const contents = await this.readContents();
+        const legacyHeader = 'x-special/nautilus-clipboard\n';
+        if (contents.type === Enums.DropContentsType.TEXT &&
+            contents.text.startsWith(legacyHeader)) {
+            return this._parseCopiedFiles(
+                contents.text.slice(legacyHeader.length)
+            );
+        }
+        return contents;
+    }
+
+    _parseCopiedFiles(text) {
+        const [action, ...files] = text.trim().split(/\r?\n/u);
+        if (!['copy', 'cut'].includes(action) || !files.length ||
+            files.some(file => !GLib.Uri.peek_scheme(file)))
+            return this._unsupportedContents();
+        return {
+            type: Enums.DropContentsType.FILE_REFERENCES,
+            references: files.join('\r\n'),
+            format: Enums.DndTargetInfo.URI_LIST,
+            isCut: action === 'cut',
+        };
+    }
+
     async readContents() {
         const {
             cancellable,
@@ -362,10 +392,11 @@ const ContentReader = class {
             }
 
             const bytes = bufferedStream.peek_buffer().slice();
-            if (bytes.length > limit)
+            if (bytes.length > limit) {
                 throw new Error(
                     `Content representation exceeds ${limit} bytes`
                 );
+            }
 
             return bytes;
         } finally {
