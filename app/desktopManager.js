@@ -1834,13 +1834,13 @@ const DesktopManager = class {
         return null;
     }
 
-    async redrawDesktop() {
+    async redrawDesktop(trigger = 'redraw') {
         // fileList is not changed, we just need to render the desktop again
         // with changes in icon color, emblem, appearance, theme change etc.
         const layoutRequest = {operationFlags: {redisplay: true}};
         const fileList = [...this.desktopMonitor.fileList];
 
-        await this._runSerializedDrawDesktop(fileList, layoutRequest, 'redraw').catch(e => {
+        await this._runSerializedDrawDesktop(fileList, layoutRequest, trigger).catch(e => {
             console.error(
                 `Error while redrawing desktop: ${e.message}\n${e.stack}`
             );

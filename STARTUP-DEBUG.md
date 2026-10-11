@@ -294,6 +294,18 @@ Use `{"operations":["desktop-mutation"]}` to trace only serialized desktop updat
 
 `desktop.mutation.queued` records a request and the current lock owner; `desktop.mutation.acquired` records ownership with `locked: true`; `desktop.mutation.released` records `locked: false`, `result` (`complete`, `skipped` or `error`) and hold duration. Draw requests also report `drawOutcome`: `complete` after drawing finishes, or `skipped` when the draw guard returns early. A skipped draw includes `skipReasons`, containing `waiting-for-startup` while the startup gate is set, `no-file-list` when the file list is absent, or both. These fields appear at normal verbosity with only `desktop-mutation` selected; they do not require `files`. `mutationId` identifies the request, `ownerId` and `ownerTrigger` identify the current holder, `waitingCount` excludes the holder, `wait_ms` measures time until acquisition, and `held_ms` measures execution time. An unlocked release can still have waiting requests; the next request acquires in the following promise turn.
 
-Triggers are `startup-draw`, `redraw` (appearance/theme or drag redisplay), `folder-refresh` (updated folder contents), `sort-by-position`, `geometry-change`, `preference-keep-arranged`, `preference-unstacked-types`, `preference-keep-stacked`, `preference-sort-order`, and `preference-icon-size`. Callers without an explicit trigger are labeled `unspecified`; `operation` also records the callback function name.
+Triggers are `startup-draw`, `redraw` (fallback for callers without a specific redraw reason), `folder-refresh` (updated folder contents), `sort-by-position`, `geometry-change`, `preference-keep-arranged`, `preference-unstacked-types`, `preference-keep-stacked`, `preference-sort-order`, and `preference-icon-size`. Callers without an explicit trigger are labeled `unspecified`; `operation` also records the callback function name.
+
+Redraw callers supply these specific `trigger` values, also reflected in `ownerTrigger` while they hold the lock:
+
+- `gtk-icon-theme-changed`: the `Gtk.IconTheme::changed` signal, including icon-cache changes detected by GTK.
+- `gtk-theme-name-changed`: GTK's `gtk-theme-name` setting notification.
+- `preference-accent-color`: the older GNOME accent-color setting callback after its 500 ms delay.
+- `preference-dark-text-in-labels`: the desktop label text-color preference changed.
+- `preference-show-link-emblem`: the link-emblem preference changed.
+- `preference-show-image-thumbnails`: the GNOME Files thumbnail preference changed.
+- `drag-keep-arranged`: an icon drag requests redisplay with Keep Arranged enabled.
+
+These labels identify the immediate callback requesting the redraw. For example, `gtk-icon-theme-changed` confirms GTK's signal fired; it does not establish which external process changed the icon cache.
 
 `desktop.mutation.wait.slow` reports a request waiting at least 1,000 ms, including the current owner's ID/trigger and waiting count. `desktop.mutation.hold.slow` reports a holder still running after 1,000 ms. Each fires once per span; these diagnostics do not time out, cancel or unlock work. Set `verbose` to `true` to include `desktop.mutation.wait` and `desktop.mutation.hold` begin/completion records. Payload previews do not change these records.

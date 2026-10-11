@@ -306,7 +306,7 @@ const Preferences = class {
                 this.darkText =
                     this.desktopSettings.get_boolean('dark-text-in-labels');
 
-                this._desktopManager.redrawDesktop()
+                this._desktopManager.redrawDesktop('preference-dark-text-in-labels')
                 .catch(e => {
                     console.log(
                         'Exception while updating desktop after "Dark Text"' +
@@ -321,7 +321,7 @@ const Preferences = class {
                 this.showLinkEmblem =
                     this.desktopSettings.get_boolean('show-link-emblem');
 
-                this._desktopManager.redrawDesktop()
+                this._desktopManager.redrawDesktop('preference-show-link-emblem')
                 .catch(e => {
                     console.log(
                         'Exception while updating desktop after ' +
@@ -493,7 +493,7 @@ const Preferences = class {
                     this.nautilusSettings
                     .get_string('show-image-thumbnails') !== 'never';
 
-                this._desktopManager.redrawDesktop()
+                this._desktopManager.redrawDesktop('preference-show-image-thumbnails')
                 .catch(e => {
                     console.log('Exception while updating Desktop after the' +
                        ` GNOME Files settings changed: ${e.message}\n${e.stack}`
@@ -521,12 +521,12 @@ const Preferences = class {
             Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
 
         this._gtkIconTheme.connect('changed', () => {
-            this._refreshDesktopAndColors();
+            this._refreshDesktopAndColors('gtk-icon-theme-changed');
         });
 
         this._gtkSettings.connect('notify', (actor, paramSpec) => {
             if (paramSpec.name === 'gtk-theme-name')
-                this._refreshDesktopAndColors();
+                this._refreshDesktopAndColors('gtk-theme-name-changed');
             if (paramSpec.name === 'gtk-enable-animations')
                 this._refreshAnimations();
         });
@@ -560,7 +560,7 @@ const Preferences = class {
 
                 this.cssColorDefinitionChangeID =
                     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
-                        this._refreshDesktopAndColors();
+                        this._refreshDesktopAndColors('preference-accent-color');
                         this.cssColorDefinitionChangeID = 0;
 
                         return GLib.SOURCE_REMOVE;
@@ -664,10 +664,10 @@ const Preferences = class {
         this._desktopManager?.onDarkModeChanged();
     }
 
-    _refreshDesktopAndColors() {
+    _refreshDesktopAndColors(trigger = 'redraw') {
         this._refreshColors();
 
-        this._desktopManager.redrawDesktop()
+        this._desktopManager.redrawDesktop(trigger)
         .catch(e => {
             console.log(
                 'Exception while updating desktop after an GTK icon-theme' +

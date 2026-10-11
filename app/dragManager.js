@@ -452,7 +452,7 @@ const DragManager = class {
         if (!keepArranged)
             return;
 
-        this._desktopManager.redrawDesktop().catch(e => {
+        this._desktopManager.redrawDesktop('drag-keep-arranged').catch(e => {
             console.log(
                 'Exception while doing move with drag and drop and' +
                 `"Keep arranged…": ${e.message}\n${e.stack}`);
