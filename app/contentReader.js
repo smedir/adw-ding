@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 Sundeep Mediratta (smedius@gmail.com) */
 /* eslint-disable no-await-in-loop -- Representations are read sequentially. */
 import {Gdk, Gio, GLib, GdkPixbuf} from '../dependencies/gi.js';
-import {Enums, WebUtils} from '../dependencies/localFiles.js';
+import {TransferTrace, Enums, WebUtils} from '../dependencies/localFiles.js';
 
 export {ContentReader};
 
@@ -61,6 +61,13 @@ const ContentReader = class {
         this._context = context;
         this._thumbnailLoader = thumbnailLoader;
         this._textByMimeType = new Map();
+        this._traceDetails = TransferTrace.transferIdentity(source, context.cancellable);
+        TransferTrace.transferTrace('content.offered', {
+            ...this._traceDetails, route: context.route,
+            mimeTypes: context.mimeTypes,
+            typedFormats: context.formats?.to_string?.(),
+            cachedClassification: !!context.classifiedURIListContents,
+        });
     }
 
     // Public methods
@@ -68,102 +75,102 @@ const ContentReader = class {
     // Clipboard file references extend the shared shape with an isCut boolean.
     // Copy/cut metadata supplies its value; references without it use false.
     // Drops use readContents() and obtain their action from Gdk.DragAction.
-    async readClipboardContents() {
-        if (this._offersMime('x-special/gnome-copied-files')) {
-            const text = await this._readText('x-special/gnome-copied-files');
-            return this._parseCopiedFiles(text);
-        }
+    readClipboardContents() {
+        return TransferTrace.observeTransfer('content.clipboard.decoded', async () => {
+            if (this._offersMime('x-special/gnome-copied-files')) {
+                const text = await this._readText('x-special/gnome-copied-files');
+                return this._parseCopiedFiles(text);
+            }
 
-        const contents = await this.readContents();
-        const legacyHeader = 'x-special/nautilus-clipboard\n';
+            const contents = await this.readContents();
+            const legacyHeader = 'x-special/nautilus-clipboard\n';
 
-        if (contents.type === Enums.DropContentsType.TEXT &&
-            contents.text.startsWith(legacyHeader)) {
-            return this._parseCopiedFiles(
-                contents.text.slice(legacyHeader.length)
-            );
-        }
+            if (contents.type === Enums.DropContentsType.TEXT &&
+                contents.text.startsWith(legacyHeader)) {
+                return this._parseCopiedFiles(
+                    contents.text.slice(legacyHeader.length)
+                );
+            }
 
-        if (contents.type === Enums.DropContentsType.FILE_REFERENCES)
-            return {...contents, isCut: false};
+            if (contents.type === Enums.DropContentsType.FILE_REFERENCES)
+                return {...contents, isCut: false};
 
-        return contents;
+            return contents;
+        }, this._traceDetails, TransferTrace.payloadSummary);
     }
 
-    async readContents() {
-        const {
-            cancellable,
-            formats,
-            route,
-            classifiedURIListContents,
-        } = this._context;
-        const targets = Enums.DndTargetInfo;
-        const routes = Enums.DndOfferRoute;
-        const types = Enums.DropContentsType;
+    readContents() {
+        return TransferTrace.observeTransfer('content.decoded', async () => {
+            const {
+                formats,
+                route,
+                classifiedURIListContents,
+            } = this._context;
+            const targets = Enums.DndTargetInfo;
+            const routes = Enums.DndOfferRoute;
+            const types = Enums.DropContentsType;
 
-        if (route === routes.INTERNAL_DESKTOP_ITEMS) {
-            const data = await this._source.read_value_async(
-                Gdk.FileList.$gtype,
-                GLib.PRIORITY_DEFAULT,
-                cancellable
-            );
-            return {
-                type: types.FILE_REFERENCES,
-                references: data,
-                format: targets.DING_ICON_LIST,
-            };
-        }
+            if (route === routes.INTERNAL_DESKTOP_ITEMS) {
+                const data = await this._readValue(Gdk.FileList.$gtype);
+                return {
+                    type: types.FILE_REFERENCES,
+                    references: data,
+                    format: targets.DING_ICON_LIST,
+                };
+            }
 
-        if (this._offersMime(targets.GNOME_ICON_LIST)) {
-            const bytes = await this._readBytes(
-                targets.GNOME_ICON_LIST,
-                1024 * 1024
-            );
-            return {
-                type: types.FILE_REFERENCES,
-                references: WebUtils.decodeText(bytes).text,
-                format: targets.GNOME_ICON_LIST,
-            };
-        }
+            if (this._offersMime(targets.GNOME_ICON_LIST)) {
+                const bytes = await this._readBytes(
+                    targets.GNOME_ICON_LIST,
+                    1024 * 1024
+                );
+                return {
+                    type: types.FILE_REFERENCES,
+                    references: WebUtils.decodeText(bytes).text,
+                    format: targets.GNOME_ICON_LIST,
+                };
+            }
 
-        if (route === routes.FILE_OPERATION && !classifiedURIListContents) {
-            const type = formats.contain_gtype(Gdk.FileList.$gtype)
-                ? Gdk.FileList.$gtype
-                : Gio.File.$gtype;
-            const value = await this._source.read_value_async(
-                type,
-                GLib.PRIORITY_DEFAULT,
-                cancellable
-            );
-            const files = type === Gdk.FileList.$gtype
-                ? value.get_files()
-                : [value];
-            return {
-                type: types.FILE_REFERENCES,
-                references: files.map(file => file.get_uri()).join('\r\n'),
-                format: targets.URI_LIST,
-            };
-        }
+            if (route === routes.FILE_OPERATION && !classifiedURIListContents) {
+                const type = formats.contain_gtype(Gdk.FileList.$gtype)
+                    ? Gdk.FileList.$gtype
+                    : Gio.File.$gtype;
+                const value = await this._readValue(type);
+                const files = type === Gdk.FileList.$gtype
+                    ? value.get_files()
+                    : [value];
+                return {
+                    type: types.FILE_REFERENCES,
+                    references: files.map(file => file.get_uri()).join('\r\n'),
+                    format: targets.URI_LIST,
+                };
+            }
 
-        const contents = classifiedURIListContents ??
-            await this._readExternalDropContents();
-        if (contents.type !== types.WEB_LINKS)
-            return contents;
+            if (classifiedURIListContents)
+                TransferTrace.transferTrace('content.classification.cached', {...this._traceDetails, ...TransferTrace.payloadSummary(classifiedURIListContents)});
+            const contents = classifiedURIListContents ??
+                await this._readExternalDropContents();
+            if (contents.type !== types.WEB_LINKS)
+                return contents;
 
-        let customIcon = null;
-        try {
-            customIcon = await this.readOptionalWebLinkIcon();
-        } catch (e) {
-            this._rethrowIfCancelled(e);
-            // A missing optional icon must not prevent link creation.
-        }
+            let customIcon = null;
+            try {
+                customIcon = await this.readOptionalWebLinkIcon();
+            } catch (e) {
+                TransferTrace.transferTrace('content.representation.failed', {...this._traceDetails, error: String(e), cancelled: this._context.cancellable.is_cancelled()});
+                this._rethrowIfCancelled(e);
+                // A missing optional icon must not prevent link creation.
+            }
 
-        return {...contents, customIcon};
+            return {...contents, customIcon};
+        }, this._traceDetails, TransferTrace.payloadSummary);
     }
 
     async readAndClassifyURIList() {
         const text = await this._readText(Enums.DndTargetInfo.URI_LIST);
-        return this._classifyURIListText(text);
+        const contents = this._classifyURIListText(text);
+        TransferTrace.transferTrace('content.uriList.classified', {...this._traceDetails, ...TransferTrace.payloadSummary(contents)});
+        return contents;
     }
 
     async readOptionalWebLinkIcon() {
@@ -187,6 +194,7 @@ const ContentReader = class {
                 if (customIcon)
                     return customIcon;
             } catch (e) {
+                TransferTrace.transferTrace('content.representation.failed', {...this._traceDetails, error: String(e), cancelled: this._context.cancellable.is_cancelled()});
                 this._rethrowIfCancelled(e);
             }
         }
@@ -195,6 +203,14 @@ const ContentReader = class {
     }
 
     // Private methods
+
+    _readValue(type) {
+        return TransferTrace.observeTransfer('content.typed.read', () => this._source.read_value_async(
+            type, GLib.PRIORITY_DEFAULT, this._context.cancellable
+        ), {...this._traceDetails, requestedType: String(type)}, value => ({
+            files: TransferTrace.listPreview((value.get_files ? value.get_files() : [value]).map(file => file.get_uri())),
+        }));
+    }
 
     _offersMime(mime) {
         return this._context.mimeTypes.includes(mime);
@@ -205,14 +221,22 @@ const ContentReader = class {
         if (!this._offersMime(mime))
             return '';
 
-        if (this._textByMimeType.has(mime))
+        if (this._textByMimeType.has(mime)) {
+            TransferTrace.transferTrace('content.text.cached', {...this._traceDetails, mime});
             return this._textByMimeType.get(mime);
+        }
 
         let text = '';
         try {
             const bytes = await this._readBytes(mime, 1024 * 1024);
-            text = WebUtils.decodeText(bytes).text;
+            const decoded = WebUtils.decodeText(bytes);
+            text = decoded.text;
+            TransferTrace.transferTrace('content.text.decoded', {
+                ...this._traceDetails, mime, bytes: bytes.length, encoding: decoded.encoding,
+                ...TransferTrace.textPreview(text),
+            });
         } catch (e) {
+            TransferTrace.transferTrace('content.representation.failed', {...this._traceDetails, error: String(e), cancelled: this._context.cancellable.is_cancelled()});
             this._rethrowIfCancelled(e);
         }
 
@@ -220,61 +244,72 @@ const ContentReader = class {
         return text;
     }
 
-    async _readBytes(mime, limit) {
-        const {cancellable} = this._context;
-        let timedOut = false;
-        const timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT,
-            Enums.DND_DATA_TRANSFER_TIMEOUT,
-            () => {
-                timedOut = true;
-                cancellable.cancel();
-                return GLib.SOURCE_REMOVE;
-            }
-        );
-
-        let sourceStream;
-        let bufferedStream;
-        try {
-            [sourceStream] = await this._source.read_async(
-                [mime],
+    _readBytes(mime, limit) {
+        const diagnostics = {...this._traceDetails, mime, limit};
+        return TransferTrace.observeTransfer('content.bytes.read', async () => {
+            const {cancellable} = this._context;
+            let timedOut = false;
+            const timeout = GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
-                cancellable
+                Enums.DND_DATA_TRANSFER_TIMEOUT,
+                () => {
+                    timedOut = true;
+                    diagnostics.timedOut = true;
+                    TransferTrace.transferTrace('content.read.timeout', {...diagnostics});
+                    cancellable.cancel();
+                    return GLib.SOURCE_REMOVE;
+                }
             );
 
-            bufferedStream = Gio.BufferedInputStream.new_sized(
-                sourceStream,
-                limit + 1
-            );
-            while (bufferedStream.get_available() <= limit) {
-                const bytesRead = await bufferedStream.fill_async(
-                    -1,
+            let sourceStream;
+            let actualMime;
+            let bufferedStream;
+            try {
+                [sourceStream, actualMime] = await this._source.read_async(
+                    [mime],
                     GLib.PRIORITY_DEFAULT,
                     cancellable
                 );
-                if (bytesRead === 0)
-                    break;
-            }
 
-            const bytes = bufferedStream.peek_buffer().slice();
-            if (bytes.length > limit) {
-                throw new Error(
-                    `Content representation exceeds ${limit} bytes`
+                diagnostics.actualMime = actualMime ?? mime;
+                TransferTrace.transferTrace('content.stream.open', {...diagnostics});
+                bufferedStream = Gio.BufferedInputStream.new_sized(
+                    sourceStream,
+                    limit + 1
                 );
-            }
+                while (bufferedStream.get_available() <= limit) {
+                    const bytesRead = await bufferedStream.fill_async(
+                        -1,
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable
+                    );
+                    if (bytesRead === 0)
+                        break;
+                }
 
-            return bytes;
-        } finally {
-            if (!timedOut)
-                GLib.source_remove(timeout);
-            const streamToClose = bufferedStream ?? sourceStream;
-            if (streamToClose) {
-                await streamToClose.close_async(
-                    GLib.PRIORITY_DEFAULT,
-                    null
-                );
+                const bytes = bufferedStream.peek_buffer().slice();
+                if (bytes.length > limit) {
+                    throw new Error(
+                        `Content representation exceeds ${limit} bytes`
+                    );
+                }
+
+                diagnostics.transferredBytes = bytes.length;
+                return bytes;
+            } finally {
+                diagnostics.cancelled = cancellable.is_cancelled();
+                if (!timedOut)
+                    GLib.source_remove(timeout);
+                const streamToClose = bufferedStream ?? sourceStream;
+                if (streamToClose) {
+                    await streamToClose.close_async(
+                        GLib.PRIORITY_DEFAULT,
+                        null
+                    );
+                    diagnostics.streamClosed = true;
+                }
             }
-        }
+        }, diagnostics, bytes => ({bytes: bytes.length}));
     }
 
     _rethrowIfCancelled(error) {
@@ -388,6 +423,7 @@ const ContentReader = class {
 
                 return this._createImageFileContents(mime, bytes);
             } catch (e) {
+                TransferTrace.transferTrace('content.representation.failed', {...this._traceDetails, error: String(e), cancelled: this._context.cancellable.is_cancelled()});
                 this._rethrowIfCancelled(e);
             }
         }
@@ -402,6 +438,7 @@ const ContentReader = class {
         );
         let suitable = false;
         loader.connect('size-prepared', (_loader, width, height) => {
+            TransferTrace.transferTrace('content.image.dimensions', {...this._traceDetails, mime, width, height});
             suitable = width > 0 && height > 0 &&
                 width <= 16384 && height <= 16384 &&
                 width * height <= 16 * 1024 * 1024;

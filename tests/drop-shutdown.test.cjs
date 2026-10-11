@@ -4,11 +4,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
+const {createTransferTracing} = require('./transfer-trace-fixture.cjs');
+const transferTracing = createTransferTracing();
 
 function loadClass(file, name, globals = {}) {
     const source = fs.readFileSync(path.join(__dirname, '../app', file), 'utf8')
         .replace(/^import .*;\n/gm, '').replace(/^export \{.*\};\n/gm, '');
-    return vm.runInNewContext(`${source}\n${name}`, globals);
+    return vm.runInNewContext(`${source}\n${name}`, {...transferTracing, ...globals});
 }
 
 test('a drop read finishing after shutdown cannot create files or update feedback', async () => {
@@ -16,6 +18,7 @@ test('a drop read finishing after shutdown cannot create files or update feedbac
     const controlSource = source.slice(source.indexOf('const ControlGrid ='),
         source.indexOf('const OffsetPicture ='));
     const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
+        ...transferTracing,
         DrawGrid: class {},
         Gdk: {DragAction: {NONE: 0}},
     });

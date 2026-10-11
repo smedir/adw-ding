@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Sundeep Mediratta (smedius@gmail.com) */
 import {Gdk, Gio} from '../dependencies/gi.js';
-import {ContentReader, Enums, WebUtils} from '../dependencies/localFiles.js';
+import {TransferTrace, ContentReader, Enums, WebUtils} from '../dependencies/localFiles.js';
 
 // DropSession sync session state and managment
 //   inspect formats
@@ -63,6 +63,7 @@ const DropSession = class {
     accept(drop) {
         this._updateDrop(drop);
         const accepted = this.acceptsDrop;
+        TransferTrace.transferTrace('drop.accept', {...TransferTrace.transferIdentity(drop, this._cancellable), accepted, route: this._route});
         if (!accepted)
             this.release(drop);
         return accepted;
@@ -96,25 +97,34 @@ const DropSession = class {
      * @param {object} context immutable state captured for the accepted drop
      * @returns {Promise<DropContents>} fully decoded contents
      */
-    async readDropContents(context) {
-        this._dropBeingProcessed = context.drop;
-        this._hovering = false;
-        const contents = await this._readCapturedDropContents(context);
+    readDropContents(context) {
+        return TransferTrace.observeTransfer('drop.read', async () => {
+            this._dropBeingProcessed = context.drop;
+            this._hovering = false;
+            const contents = await this._readCapturedDropContents(context);
 
-        if (context.cancellable.is_cancelled())
-            throw new Error('Drop was cancelled while reading its contents');
+            if (context.cancellable.is_cancelled())
+                throw new Error('Drop was cancelled while reading its contents');
 
-        return contents;
+            return contents;
+        }, TransferTrace.transferIdentity(context.drop, context.cancellable), TransferTrace.payloadSummary);
     }
 
     reportDropError(context, error) {
+        TransferTrace.transferTrace('drop.error', {...TransferTrace.transferIdentity(context.drop, context.cancellable), error: String(error), cancelled: context.cancellable.is_cancelled()});
         if (!context.cancellable.is_cancelled())
             console.error(error);
     }
 
     completeDrop(drop, action) {
+        const diagnostics = {sourceId: TransferTrace.transferIdentity(drop).sourceId, action};
+        TransferTrace.transferTrace('drop.finish.begin', diagnostics);
         try {
             drop.finish(action);
+            TransferTrace.transferTrace('drop.finish', diagnostics);
+        } catch (error) {
+            TransferTrace.transferTrace('drop.finish.error', {...diagnostics, error: String(error)});
+            throw error;
         } finally {
             if (this._dropBeingProcessed === drop)
                 this._dropBeingProcessed = null;
@@ -126,6 +136,7 @@ const DropSession = class {
         if (this._drop !== drop)
             return;
 
+        TransferTrace.transferTrace('drop.leave', {...TransferTrace.transferIdentity(drop, this._cancellable), processing: this._dropBeingProcessed === drop});
         this._hovering = false;
         if (this._dropBeingProcessed !== drop)
             this.release(drop);
@@ -139,6 +150,7 @@ const DropSession = class {
     }
 
     destroy() {
+        TransferTrace.transferTrace('drop.destroy', TransferTrace.transferIdentity(this._drop, this._cancellable));
         this._releaseCurrentDrop();
         this._gtkDropController = null;
         this._desktopManager = null;
@@ -167,10 +179,18 @@ const DropSession = class {
         this._cancellableSignalId = cancellable.connect(() =>
             this._cancelDrop(drop, cancellable));
         this._cancellable = cancellable;
+        this._traceAction = null;
+        TransferTrace.transferTrace('drop.offered', {
+            ...TransferTrace.transferIdentity(drop, cancellable), mimeTypes: this._mimeTypes,
+            typedFormats: this._formats.to_string?.(), actions: drop.get_actions?.(),
+            route: this._route, selectionCanBeRepositioned: this._selectionCanBeRepositioned,
+        });
         this._classifyURIListForRouting(drop);
     }
 
     _releaseCurrentDrop() {
+        if (this._drop)
+            TransferTrace.transferTrace('drop.release', TransferTrace.transferIdentity(this._drop, this._cancellable));
         const cancellable = this._cancellable;
         const cancellableSignalId = this._cancellableSignalId;
         try {
@@ -252,6 +272,7 @@ const DropSession = class {
             this._cancellable !== cancellable)
             return;
 
+        TransferTrace.transferTrace('drop.cancelled', TransferTrace.transferIdentity(drop, cancellable));
         const noAction = Gdk.DragAction.NONE ?? 0;
         drop.status(noAction, noAction);
         this._clearCurrentDrop();
@@ -263,16 +284,22 @@ const DropSession = class {
 
         const context = this._captureReadContext();
         void this._readAndClassifyURIListContents(context)
-            .catch(() => ({
-                type: Enums.DropContentsType.UNSUPPORTED,
-                reason: 'Unable to read URI list',
-            }))
+            .catch(error => {
+                TransferTrace.transferTrace('drop.classification.error', {...TransferTrace.transferIdentity(drop, context.cancellable), error: String(error)});
+                return {
+                    type: Enums.DropContentsType.UNSUPPORTED,
+                    reason: 'Unable to read URI list',
+                };
+            })
             .then(contents => {
-                if (this._drop !== drop)
+                if (this._drop !== drop) {
+                    TransferTrace.transferTrace('drop.classification.stale', TransferTrace.transferIdentity(drop, context.cancellable));
                     return contents;
+                }
 
                 this._classifiedURIListContents = contents;
                 this._route = this._chooseResolvedDropRoute(contents);
+                TransferTrace.transferTrace('drop.classified', {...TransferTrace.transferIdentity(drop, context.cancellable), route: this._route, ...TransferTrace.payloadSummary(contents)});
 
                 if (this._route === Enums.DndOfferRoute.UNSUPPORTED)
                     this._rejectAndReleaseDrop(drop);
@@ -334,6 +361,7 @@ const DropSession = class {
     }
 
     _rejectAndReleaseDrop(drop) {
+        TransferTrace.transferTrace('drop.rejected', TransferTrace.transferIdentity(drop, this._cancellable));
         this._gtkDropController.reject_drop(drop);
         this.release(drop);
     }
@@ -394,6 +422,18 @@ const DropSession = class {
     }
 
     _advertiseAction(action) {
+        const destination = this._effectiveDestination;
+        const decision = {
+            ...TransferTrace.transferIdentity(this._drop, this._cancellable), action,
+            offeredActions: this._drop.get_actions(), route: this._route,
+            destinationId: destination?.fileItem ? TransferTrace.transferIdentity(destination.fileItem).sourceId : null,
+            destinationKind: destination?.fileItem ? 'item' : 'desktop',
+        };
+        const key = JSON.stringify(decision);
+        if (key !== this._traceAction) {
+            this._traceAction = key;
+            TransferTrace.transferTrace('drop.action', decision);
+        }
         const noAction = Gdk.DragAction.NONE ?? 0;
         if (!action) {
             this._drop.status(noAction, noAction);
@@ -429,6 +469,13 @@ const DropSession = class {
             })
             : null;
         const readContext = this._captureReadContext();
+        TransferTrace.transferTrace('drop.captured', {
+            ...TransferTrace.transferIdentity(readContext.drop, readContext.cancellable),
+            route: readContext.route, selectedAction: this.selectedAction,
+            localPosition: effectiveDestination?.localPosition,
+            globalPosition: effectiveDestination?.globalPosition,
+            destinationKind: destination?.fileItem ? 'item' : 'desktop',
+        });
 
         return Object.freeze({
             ...readContext,

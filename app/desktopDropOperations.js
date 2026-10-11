@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import {TransferTrace} from '../dependencies/localFiles.js';
 import {Gtk, Gdk, Gio, GLib} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
@@ -39,6 +40,7 @@ const DesktopDropOperations = class {
     // Public methods
 
     destroy() {
+        TransferTrace.transferTrace('operations.destroy', {pendingChooser: !!this.dialogCancellable});
         this.dialogCancellable?.cancel();
         this.dialogCancellable = null;
     }
@@ -49,13 +51,13 @@ const DesktopDropOperations = class {
             : this._gridCellCenterForDrop(X, Y);
     }
 
-    async createDroppedContent(dropContents, destination) {
+    async createDroppedContent(dropContents, destination, diagnostics = {}) {
         const dropPosition = this.desktopPositionForDrop(
             destination.globalPosition
         );
         const contentWasWritten = await this.writeTransferContent(
             dropContents,
-            dropPosition
+            dropPosition, diagnostics
         );
 
         return contentWasWritten
@@ -63,14 +65,12 @@ const DesktopDropOperations = class {
             : Gdk.DragAction.NONE ?? 0;
     }
 
-    writeTransferContent(dropContents, dropPosition) {
+    writeTransferContent(dropContents, dropPosition, diagnostics = {}) {
         const pendingPlacement =
             this._createFilePlacementCallbacks(dropPosition);
-        return this._DesktopIconsUtil.writeTransferContentToDesktop(
-            this._desktopDir,
-            dropContents,
-            pendingPlacement
-        );
+        return TransferTrace.observeTransfer('operations.content.write', () => this._DesktopIconsUtil.writeTransferContentToDesktop(
+            this._desktopDir, dropContents, pendingPlacement
+        ), {...diagnostics, dropPosition, ...TransferTrace.payloadSummary(dropContents)}, written => ({written}));
     }
 
     isPlacementManagedFor(basename) {
@@ -118,10 +118,12 @@ const DesktopDropOperations = class {
         }
 
         fileList = fileList.filter(Boolean);
+        TransferTrace.transferTrace('operations.references.normalized', {referenceFormat, files: TransferTrace.listPreview(fileList)});
         return fileList.length ? fileList : null;
     }
 
     prepareIncomingFilePlacement(fileList, dropCoordinates) {
+        TransferTrace.transferTrace('operations.placement', {files: TransferTrace.listPreview(fileList), dropCoordinates});
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
@@ -149,6 +151,7 @@ const DesktopDropOperations = class {
         isInAppDrag,
         event
     ) {
+        TransferTrace.transferTrace('operations.fileDrop', {globalPosition, referenceFormat, selectedAction, isInAppDrag, transferId: event?.transferId});
         const forceCopy = selectedAction === Gdk.DragAction.COPY;
         const fileList = this.fileURIsFromReferences(
             fileReferences,
@@ -184,55 +187,61 @@ const DesktopDropOperations = class {
         );
     }
 
-    async copyOrMoveUris(uriList, destinationUri, event, {forceCopy = false} = {}) {
-        if (forceCopy) {
-            this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
-                uriList,
-                destinationUri,
-                event
-            );
-            return Gdk.DragAction.COPY;
-        }
-
-        const moveFiles = [];
-        const copyFiles = [];
-        await Promise.all(uriList.map(async uri => {
-            const file = Gio.File.new_for_uri(uri);
-            const onDesktopFileSystem =
-                await this._fileIsOnDesktopFileSystem(file);
-
-            if (onDesktopFileSystem === null) {
-                console.error(`Cannot Copy/Move, ${uri} does not exist`);
-                const header = _('Copy/Move Failed');
-                const text = _('{0} Does not exist').replace('{0}', uri);
-                this._dbusManager.doNotify(header, text);
-            } else if (onDesktopFileSystem) {
-                moveFiles.push(uri);
-            } else {
-                copyFiles.push(uri);
+    copyOrMoveUris(uriList, destinationUri, event, {forceCopy = false} = {}) {
+        return TransferTrace.observeTransfer('operations.files', async () => {
+            if (forceCopy) {
+                this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
+                    uriList,
+                    destinationUri,
+                    event
+                );
+                TransferTrace.transferTrace('operations.files.dispatched', {transferId: event?.transferId, action: 'copy', files: TransferTrace.listPreview(uriList), destinationUri, completion: 'remote-dispatch'});
+                return Gdk.DragAction.COPY;
             }
-        }));
 
-        if (moveFiles.length) {
-            this._DBusUtils.RemoteFileOperations.MoveURIsRemote(
-                moveFiles,
-                destinationUri,
-                event
-            );
-        }
+            const moveFiles = [];
+            const copyFiles = [];
+            await Promise.all(uriList.map(async uri => {
+                const file = Gio.File.new_for_uri(uri);
+                const onDesktopFileSystem =
+                    await this._fileIsOnDesktopFileSystem(file);
 
-        if (copyFiles.length) {
-            this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
-                copyFiles,
-                destinationUri,
-                event
-            );
-        }
+                if (onDesktopFileSystem === null) {
+                    console.error(`Cannot Copy/Move, ${uri} does not exist`);
+                    const header = _('Copy/Move Failed');
+                    const text = _('{0} Does not exist').replace('{0}', uri);
+                    this._dbusManager.doNotify(header, text);
+                } else if (onDesktopFileSystem) {
+                    moveFiles.push(uri);
+                } else {
+                    copyFiles.push(uri);
+                }
+            }));
 
-        return moveFiles.length ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY;
+            TransferTrace.transferTrace('operations.files.partitioned', {transferId: event?.transferId, move: TransferTrace.listPreview(moveFiles), copy: TransferTrace.listPreview(copyFiles), destinationUri});
+            if (moveFiles.length) {
+                this._DBusUtils.RemoteFileOperations.MoveURIsRemote(
+                    moveFiles,
+                    destinationUri,
+                    event
+                );
+                TransferTrace.transferTrace('operations.files.dispatched', {transferId: event?.transferId, action: 'move', files: TransferTrace.listPreview(moveFiles), destinationUri, completion: 'remote-dispatch'});
+            }
+
+            if (copyFiles.length) {
+                this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
+                    copyFiles,
+                    destinationUri,
+                    event
+                );
+                TransferTrace.transferTrace('operations.files.dispatched', {transferId: event?.transferId, action: 'copy', files: TransferTrace.listPreview(copyFiles), destinationUri, completion: 'remote-dispatch'});
+            }
+
+            return moveFiles.length ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY;
+        }, {transferId: event?.transferId, files: TransferTrace.listPreview(uriList), destinationUri, forceCopy}, action => ({action, completion: 'remote-dispatch'}));
     }
 
-    async askWhatToDoWithFiles(
+    askWhatToDoWithFiles(
         fileList,
         destinationUri,
         X,
@@ -240,96 +249,103 @@ const DesktopDropOperations = class {
         event,
         {desktopActions = true} = {}
     ) {
-        const window = this._desktopManager.getDialogParentWindow();
-        this._mainApp.activate_action('textEntryAccelsTurnOff', null);
-        const chooser = new Gtk.AlertDialog();
-        chooser.set_message(_('Choose Action for Files'));
-        chooser.buttons = [_('Move'), _('Copy'), _('Link'), _('Cancel')];
-        chooser.set_modal(false);
-        chooser.set_cancel_button(3);
-        chooser.set_default_button(3);
+        return TransferTrace.observeTransfer('operations.chooser', async () => {
+            const window = this._desktopManager.getDialogParentWindow();
+            this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+            const chooser = new Gtk.AlertDialog();
+            chooser.set_message(_('Choose Action for Files'));
+            chooser.buttons = [_('Move'), _('Copy'), _('Link'), _('Cancel')];
+            chooser.set_modal(false);
+            chooser.set_cancel_button(3);
+            chooser.set_default_button(3);
 
-        const cancellable = Gio.Cancellable.new();
-        this.dialogCancellable?.cancel();
-        this.dialogCancellable = cancellable;
+            const cancellable = Gio.Cancellable.new();
+            this.dialogCancellable?.cancel();
+            this.dialogCancellable = cancellable;
 
-        const selectedAction = await new Promise(resolve => {
-            chooser.choose(window, cancellable, async (actor, result) => {
-                let action = Gtk.ResponseType.CANCEL;
-                try {
-                    const selectedButton = actor.choose_finish(result);
-                    if (cancellable.is_cancelled()) {
-                        resolve(Gdk.DragAction.NONE);
-                        return;
-                    }
-
-                    if (selectedButton === 0) {
-                        action = Gdk.DragAction.MOVE;
-                        if (desktopActions) {
-                            await this.prepareIncomingFilePlacement(
-                                fileList,
-                                [X, Y]
-                            );
-                        }
+            const selectedAction = await new Promise(resolve => {
+                chooser.choose(window, cancellable, async (actor, result) => {
+                    let action = Gtk.ResponseType.CANCEL;
+                    try {
+                        const selectedButton = actor.choose_finish(result);
+                        TransferTrace.transferTrace('operations.chooser.selected', {transferId: event?.transferId, selectedButton, cancelled: cancellable.is_cancelled()});
                         if (cancellable.is_cancelled()) {
                             resolve(Gdk.DragAction.NONE);
                             return;
                         }
-                        await this.copyOrMoveUris(
-                            fileList,
-                            destinationUri,
-                            event
-                        );
-                    } else if (selectedButton === 1) {
-                        action = Gdk.DragAction.COPY;
-                        if (desktopActions) {
-                            await this.prepareIncomingFilePlacement(
+
+                        if (selectedButton === 0) {
+                            action = Gdk.DragAction.MOVE;
+                            if (desktopActions) {
+                                await this.prepareIncomingFilePlacement(
+                                    fileList,
+                                    [X, Y]
+                                );
+                            }
+                            if (cancellable.is_cancelled()) {
+                                resolve(Gdk.DragAction.NONE);
+                                return;
+                            }
+                            await this.copyOrMoveUris(
                                 fileList,
-                                [X, Y]
+                                destinationUri,
+                                event
+                            );
+                        } else if (selectedButton === 1) {
+                            action = Gdk.DragAction.COPY;
+                            if (desktopActions) {
+                                await this.prepareIncomingFilePlacement(
+                                    fileList,
+                                    [X, Y],
+                                    {filesWillBeCopied: true}
+                                );
+                            }
+                            if (cancellable.is_cancelled()) {
+                                resolve(Gdk.DragAction.NONE);
+                                return;
+                            }
+                            await this.copyOrMoveUris(
+                                fileList,
+                                destinationUri,
+                                event,
+                                {forceCopy: true}
+                            );
+                        } else if (selectedButton === 2) {
+                            action = Gdk.DragAction.LINK;
+                            await this.createSymbolicLinks(
+                                fileList,
+                                destinationUri,
+                                desktopActions ? [X, Y] : null,
+                                {transferId: event?.transferId}
                             );
                         }
-                        if (cancellable.is_cancelled()) {
-                            resolve(Gdk.DragAction.NONE);
-                            return;
+                    } catch (error) {
+                        TransferTrace.transferTrace('operations.chooser.error', {transferId: event?.transferId, error: String(error), cancelled: cancellable.is_cancelled()});
+                        if (!error.matches(
+                            Gio.IOErrorEnum,
+                            Gio.IOErrorEnum.CANCELLED
+                        )) {
+                            console.error(
+                                error,
+                                'Error choosing what to do with dropped files'
+                            );
                         }
-                        await this.copyOrMoveUris(
-                            fileList,
-                            destinationUri,
-                            event,
-                            {forceCopy: true}
-                        );
-                    } else if (selectedButton === 2) {
-                        action = Gdk.DragAction.LINK;
-                        await this.createSymbolicLinks(
-                            fileList,
-                            destinationUri,
-                            desktopActions ? [X, Y] : null
-                        );
                     }
-                } catch (error) {
-                    if (!error.matches(
-                        Gio.IOErrorEnum,
-                        Gio.IOErrorEnum.CANCELLED
-                    )) {
-                        console.error(
-                            error,
-                            'Error choosing what to do with dropped files'
-                        );
-                    }
-                }
-                resolve(cancellable.is_cancelled() ? Gdk.DragAction.NONE : action);
+                    resolve(cancellable.is_cancelled() ? Gdk.DragAction.NONE : action);
+                });
             });
-        });
 
-        if (this.dialogCancellable === cancellable)
-            this.dialogCancellable = null;
+            if (this.dialogCancellable === cancellable)
+                this.dialogCancellable = null;
 
-        this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+            this._mainApp.activate_action('textEntryAccelsTurnOn', null);
 
-        return selectedAction;
+            return selectedAction;
+        }, {transferId: event?.transferId, files: TransferTrace.listPreview(fileList), destinationUri}, action => ({action}));
     }
 
-    async createSymbolicLinks(fileList, destinationUri, dropPosition = null) {
+    async createSymbolicLinks(fileList, destinationUri, dropPosition = null, diagnostics = {}) {
+        TransferTrace.transferTrace('operations.links.begin', {...diagnostics, files: TransferTrace.listPreview(fileList), destinationUri, dropPosition});
         const destination = Gio.File.new_for_uri(destinationUri);
         const pendingPlacement = dropPosition
             ? this._createFilePlacementCallbacks(dropPosition)
@@ -341,7 +357,9 @@ const DesktopDropOperations = class {
                 fileList,
                 pendingPlacement
             );
+            TransferTrace.transferTrace('operations.links.complete', diagnostics);
         } catch (error) {
+            TransferTrace.transferTrace('operations.links.error', {...diagnostics, error: String(error)});
             console.error(error, 'Error making symbolic links');
             const header = _('Making SymLink Failed');
             const text = _('Could not create symbolic link');

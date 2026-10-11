@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
+const {createTransferTracing} = require('./transfer-trace-fixture.cjs');
+const transferTracing = createTransferTracing();
 
 const readSource = file => fs.readFileSync(path.join(__dirname, '../app', file), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export \{.*\};\n/gm, '').replace(/^export /gm, '');
@@ -113,12 +115,14 @@ const Gio = {
 };
 const ContentReader = vm.runInNewContext(
     `${readSource('contentReader.js')}\nContentReader`, {
+        ...transferTracing,
         Enums, WebUtils, Gdk, Gio,
         GLib: {}, GdkPixbuf: {},
         console: {log() {}, error() {}},
     });
 const DropSession = vm.runInNewContext(
     `${readSource('dropSession.js')}\nDropSession`, {
+        ...transferTracing,
         ContentReader, Enums, WebUtils, Gdk, Gio,
         GLib: {}, GdkPixbuf: {},
         console: {log() {}, error() {}},
@@ -130,6 +134,7 @@ const DragManager = vm.runInNewContext(
     });
 const DesktopDropOperations = vm.runInNewContext(
     `${readSource('desktopDropOperations.js')}\nDesktopDropOperations`, {
+        ...transferTracing,
         Gdk, Gio, GLib: {}, Gtk: {},
         _: text => text,
         console: {log() {}, error() {}},
@@ -139,6 +144,7 @@ const dropOperations = new DesktopDropOperations({Enums});
 const gridSource = readSource('desktopGrid.js');
 const controlSource = gridSource.slice(gridSource.indexOf('const ControlGrid ='), gridSource.indexOf('const OffsetPicture ='));
 const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
+    ...transferTracing,
     DrawGrid: class {},
     console: {log() {}, error() {}},
     Gio, TextEncoder,
@@ -865,4 +871,27 @@ test('picture/file creation rejects item destinations, MOVE-only offers and unkn
     }
     assert.equal(fixture(['application/unknown'], {type: 'unsupported'}).emit('accept'), false);
     assert.equal(fixture(['application/octet-stream'], {type: 'unsupported'}).emit('accept'), false);
+});
+
+test('drop traces link offered payload, decoded contents, writing and native completion without motion noise', async () => {
+    const start = transferTracing.records.length;
+    const f = fixture(['text/plain'], {type: 'text', text: 'diagnostic payload'});
+    f.emit('accept');
+    f.emit('drag-enter');
+    f.emit('drag-motion', 10, 20);
+    f.emit('drag-motion', 11, 21);
+    f.emit('drop', 11, 21);
+    await settle();
+    const records = transferTracing.records.slice(start);
+    const offered = records.find(r => r.stage === 'drop.offered');
+    const decoded = records.find(r => r.stage === 'drop.read' && r.result === 'complete');
+    const written = records.find(r => r.stage === 'operations.content.write' && r.result === 'complete');
+    const finished = records.find(r => r.stage === 'drop.finish');
+    assert.equal(decoded.transferId, offered.transferId);
+    assert.equal(written.transferId, offered.transferId);
+    assert.equal(written.written, true);
+    assert.equal(decoded.payload.text, 'diagnostic payload');
+    assert.equal(finished.sourceId, offered.sourceId);
+    assert.equal(finished.action, actions.COPY);
+    assert.equal(records.filter(r => r.stage === 'drop.action').length, 1);
 });

@@ -79,6 +79,39 @@ regular desktop updates continue to produce diagnostic records in this branch.
 Item IDs do not expose filenames; the surrounding journal can contain normal
 application paths, window titles, and other applications' messages.
 
+## Clipboard and drag/drop diagnostics
+
+Transfers use the same always-on `DING-STARTUP` journal records:
+
+- `clipboard.*`: published copy/cut references, offered formats, paste/link
+  eligibility, captured positions, outcomes, cancellation, and destruction.
+- `drop.*`: offered MIME/typed formats and actions, routing, classification,
+  destination decisions, captured context, execution, cancellation, and native
+  finish. `drop.finish.begin` records the attempt; `drop.finish` confirms the
+  native finish call returned. Repeated hover decisions are suppressed.
+- `content.*`: requested and returned MIME types, typed reads, transferred byte
+  counts, read limits, timeouts, stream closure, text encoding and decoded
+  previews, cached reuse, URI classification, image dimensions, and fallback
+  errors. These records observe existing reads without requesting extra data.
+- `operations.*`: normalized references, placement, copy/move partitioning,
+  chooser responses, symbolic links, and content writes.
+
+Match `sourceId` and `transferId` across records. A source identifies the
+clipboard or native drop; a transfer identifies its cancellation scope. Span
+`id`, `result`, and `duration_ms` link operation beginnings to their outcomes.
+Replaced or cancelled transfers retain their original identities.
+
+Payload diagnostics include text/HTML, URLs, titles, filenames and file URIs.
+Text previews are limited to 1,024 characters; lists show at most 20 entries,
+with original counts and truncation flags. Binary bodies are omitted; size,
+format and available image dimensions are logged. These logs can contain
+clipboard content and local paths, so inspect them before sharing.
+
+`completion: "remote-dispatch"` means a copy/move request was handed to the
+remote file-operation service. It does not confirm filesystem completion.
+`operations.content.write` reports the local writer's returned `written` value;
+`operations.links.complete` reports completion of local symbolic-link creation.
+
 ## Maintaining the branch
 
 Keep diagnostics on `debug/startup-branch` and rebase its committed changes

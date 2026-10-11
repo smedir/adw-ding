@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {TransferTrace} from '../dependencies/localFiles.js';
 import {trace, traceId, widgetState} from '../utils/startupTrace.js';
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
@@ -1654,6 +1655,7 @@ const ControlGrid = class extends DrawGrid {
             destination.globalPosition
         );
 
+        TransferTrace.transferTrace('drop.internal.move', {...TransferTrace.transferIdentity(drop), origin: [xOrigin, yOrigin], destination: [X, Y], selectedAction});
         this._dragManager.doMoveWithDragAndDrop(xOrigin, yOrigin, X, Y);
         this._dropSession.completeDrop(drop, selectedAction);
         this.receiveLeave();
@@ -1666,10 +1668,9 @@ const ControlGrid = class extends DrawGrid {
         let performedAction = noAction;
         try {
             const dropContents = await session.readDropContents(dropContext);
-            performedAction = await this._performSelectedDropAction(
-                dropContext,
-                dropContents
-            ) ?? noAction;
+            performedAction = await TransferTrace.observeTransfer('drop.execute', () => this._performSelectedDropAction(
+                dropContext, dropContents
+            ), {...TransferTrace.transferIdentity(dropContext.drop, dropContext.cancellable), selectedAction: dropContext.selectedAction, ...TransferTrace.payloadSummary(dropContents)}, action => ({action})) ?? noAction;
         } catch (e) {
             session.reportDropError(dropContext, e);
         } finally {
@@ -1696,23 +1697,26 @@ const ControlGrid = class extends DrawGrid {
                 drop,
                 dropContents,
                 effectiveDestination,
-                selectedAction
+                selectedAction,
+                TransferTrace.transferIdentity(drop, dropContext.cancellable)
             );
         }
 
         return this._dropOperations.createDroppedContent(
             dropContents,
-            effectiveDestination
+            effectiveDestination,
+            TransferTrace.transferIdentity(drop, dropContext.cancellable)
         );
     }
 
-    _routeFileReferences(drop, fileReferences, destination, selectedAction) {
+    _routeFileReferences(drop, fileReferences, destination, selectedAction, diagnostics = {}) {
         const {fileItem, localPosition, globalPosition} = destination;
         const [x, y] = localPosition;
         const [X, Y] = globalPosition;
         const event = {
             parentWindow: this._window,
             timestamp: Gdk.CURRENT_TIME,
+            transferId: diagnostics.transferId,
         };
         const isInAppDrag = drop.get_drag() !== null;
         const sharedArguments = [

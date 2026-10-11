@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
+const {createTransferTracing} = require('./transfer-trace-fixture.cjs');
+const transferTracing = createTransferTracing();
 
 const source = fs.readFileSync(
     path.join(__dirname, '../app/clipboardManager.js'), 'utf8'
@@ -41,6 +43,7 @@ function fixture(mime, contents, gtypes = []) {
         },
     };
     const ClipboardManager = vm.runInNewContext(`${source}\nClipboardManager`, {
+        ...transferTracing,
         Gdk: {
             FileList: {
                 $gtype: 'file-list',
@@ -109,13 +112,15 @@ function fixture(mime, contents, gtypes = []) {
         },
         dropOperations: {
             fileURIsFromReferences: refs => refs.split('\r\n'),
-            createSymbolicLinks: (...args) => {
-                operations.push(['link', ...args]);
+            createSymbolicLinks: (files, destination, position, diagnostics) => {
+                assert.ok(diagnostics.transferId);
+                operations.push(['link', files, destination, position]);
                 return Promise.resolve();
             },
             desktopPositionForDrop: position => position,
-            writeTransferContent: (...args) => {
-                operations.push(['write', ...args]);
+            writeTransferContent: (payload, position, diagnostics) => {
+                assert.ok(diagnostics.transferId);
+                operations.push(['write', payload, position]);
                 return Promise.resolve(true);
             },
             prepareIncomingFilePlacement: (...args) =>

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Sundeep Mediratta (smedius@gmail.com) */
 import {Gdk, Gio} from '../dependencies/gi.js';
-import {ContentReader, WebUtils} from '../dependencies/localFiles.js';
+import {TransferTrace, ContentReader, WebUtils} from '../dependencies/localFiles.js';
 
 export {ClipboardManager};
 
@@ -16,6 +16,7 @@ const ClipboardManager = class {
         this._linkCancellable = null;
         this._clipboard = Gdk.Display.get_default().get_clipboard();
 
+        TransferTrace.transferTrace('clipboard.created', TransferTrace.transferIdentity(this._clipboard));
         this._clipboardChangedId = this._clipboard.connect(
             'changed', this._onClipboardChanged.bind(this)
         );
@@ -29,6 +30,11 @@ const ClipboardManager = class {
         this._canPaste = this._routeForFormats(formats) !==
             this._Enums.DndOfferRoute.UNSUPPORTED;
 
+        TransferTrace.transferTrace('clipboard.offered', {
+            ...TransferTrace.transferIdentity(this._clipboard), mimeTypes: formats.get_mime_types(),
+            typedFormats: formats.to_string?.(), route: this._routeForFormats(formats),
+            canPaste: this._canPaste,
+        });
         this._desktopManager.mainApp.lookup_action('doPaste')
             .set_enabled(this._canPaste);
 
@@ -36,38 +42,48 @@ const ClipboardManager = class {
             .set_enabled(false);
     }
 
-    async updatePasteAsLink() {
-        if (this._linkCancellable)
-            this._linkCancellable.cancel();
+    updatePasteAsLink() {
+        const diagnostics = TransferTrace.transferIdentity(this._clipboard);
+        return TransferTrace.observeTransfer('clipboard.linkCheck', async () => {
+            if (this._linkCancellable)
+                this._linkCancellable.cancel();
 
-        const cancellable = new Gio.Cancellable();
-        this._linkCancellable = cancellable;
+            const cancellable = new Gio.Cancellable();
+            this._linkCancellable = cancellable;
+            Object.assign(diagnostics, TransferTrace.transferIdentity(this._clipboard, cancellable));
 
-        try {
-            const formats = this._clipboard.get_formats();
-            const targets = this._Enums.DndTargetInfo;
-            const mimes = formats.get_mime_types();
+            try {
+                const formats = this._clipboard.get_formats();
+                const targets = this._Enums.DndTargetInfo;
+                const mimes = formats.get_mime_types();
 
-            if (!mimes.includes('x-special/gnome-copied-files') &&
-                !mimes.includes(targets.URI_LIST) &&
-                !formats.contain_gtype(Gdk.FileList.$gtype) &&
-                !formats.contain_gtype(Gio.File.$gtype) &&
-                !targets.TEXT_FORMATS.some(mime => mimes.includes(mime)))
-                return;
+                if (!mimes.includes('x-special/gnome-copied-files') &&
+                    !mimes.includes(targets.URI_LIST) &&
+                    !formats.contain_gtype(Gdk.FileList.$gtype) &&
+                    !formats.contain_gtype(Gio.File.$gtype) &&
+                    !targets.TEXT_FORMATS.some(mime => mimes.includes(mime)))
+                    return;
 
-            const contents = await this._readClipboardContents(cancellable);
+                const contents = await this._readClipboardContents(cancellable);
 
-            if (!cancellable.is_cancelled()) {
-                this._desktopManager.mainApp.lookup_action('doPasteAsLink')
-                    .set_enabled(!!this._getLinkableFileURIs(contents));
+                if (!cancellable.is_cancelled()) {
+                    const eligible = !!this._getLinkableFileURIs(contents);
+                    this._desktopManager.mainApp.lookup_action('doPasteAsLink')
+                        .set_enabled(eligible);
+                    diagnostics.eligible = eligible;
+                    TransferTrace.transferTrace('clipboard.linkEligibility', {...TransferTrace.transferIdentity(this._clipboard, cancellable), eligible});
+                }
+            } catch (e) {
+                diagnostics.error = String(e);
+                TransferTrace.transferTrace('clipboard.linkCheck.error', {...diagnostics, cancelled: cancellable.is_cancelled()});
+                if (!cancellable.is_cancelled())
+                    console.error(e, 'Error checking clipboard files for links');
+            } finally {
+                diagnostics.cancelled = cancellable.is_cancelled();
+                if (this._linkCancellable === cancellable)
+                    this._linkCancellable = null;
             }
-        } catch (e) {
-            if (!cancellable.is_cancelled())
-                console.error(e, 'Error checking clipboard files for links');
-        } finally {
-            if (this._linkCancellable === cancellable)
-                this._linkCancellable = null;
-        }
+        }, diagnostics, () => ({}));
     }
 
     // Clipboard management
@@ -173,77 +189,104 @@ const ClipboardManager = class {
                 textUtf8ListContentProvider,
             ]);
 
+        TransferTrace.transferTrace('clipboard.publish', {
+            ...TransferTrace.transferIdentity(clipboard), action: action ? 'copy' : 'cut',
+            files: TransferTrace.listPreview(uris),
+            mimeTypes: ['x-special/gnome-copied-files', 'text/uri-list', 'text/plain', 'text/plain;charset=utf-8'],
+            typedFormats: ['Gdk.FileList'],
+        });
         clipboard.set_content(clipboardContentProvider);
     }
 
-    async paste(asLink = false) {
-        // Capture the desktop anchor [globalX, globalY] before reading.
-        const position = [
-            this._desktopManager._clickX,
-            this._desktopManager._clickY,
-        ];
+    paste(asLink = false) {
+        const diagnostics = {...TransferTrace.transferIdentity(this._clipboard), asLink};
+        return TransferTrace.observeTransfer('clipboard.paste', async () => {
+            // Capture the desktop anchor [globalX, globalY] before reading.
+            const position = [
+                this._desktopManager._clickX,
+                this._desktopManager._clickY,
+            ];
 
-        if (position.some(coordinate => coordinate === null ||
-            coordinate === undefined))
-            return false;
-
-        const pastePosition =
-            this._dropOperations.desktopPositionForDrop(position);
-
-        if (this._pasteCancellable)
-            this._pasteCancellable.cancel();
-
-        const cancellable = new Gio.Cancellable();
-        this._pasteCancellable = cancellable;
-
-        try {
-            if (!this._canPaste)
+            if (position.some(coordinate => coordinate === null ||
+                coordinate === undefined)) {
+                diagnostics.reason = 'missing-paste-position';
                 return false;
-
-            const contents = await this._readClipboardContents(cancellable);
-
-            if (cancellable.is_cancelled())
-                return false;
-
-            if (asLink) {
-                const files = this._getLinkableFileURIs(contents);
-
-                if (!files)
-                    return false;
-
-                await this._dropOperations.createSymbolicLinks(
-                    files,
-                    this._desktopManager.desktopDir.get_uri(),
-                    pastePosition
-                );
-
-                return true;
             }
 
-            const types = this._Enums.DropContentsType;
+            const pastePosition =
+                this._dropOperations.desktopPositionForDrop(position);
 
-            if (contents.type === types.UNSUPPORTED)
-                return false;
+            if (this._pasteCancellable)
+                this._pasteCancellable.cancel();
 
-            if (contents.type === types.FILE_REFERENCES)
-                return this._pasteFiles(contents, position);
+            const cancellable = new Gio.Cancellable();
+            this._pasteCancellable = cancellable;
+            Object.assign(diagnostics, TransferTrace.transferIdentity(this._clipboard, cancellable));
+            TransferTrace.transferTrace('clipboard.paste.begin', {...TransferTrace.transferIdentity(this._clipboard, cancellable), asLink, position, pastePosition});
 
-            return await this._dropOperations.writeTransferContent(
-                contents,
-                pastePosition
-            );
-        } catch (e) {
-            if (cancellable.is_cancelled())
-                return false;
+            try {
+                if (!this._canPaste) {
+                    diagnostics.reason = 'unsupported-offer';
+                    return false;
+                }
 
-            throw e;
-        } finally {
-            if (this._pasteCancellable === cancellable)
-                this._pasteCancellable = null;
-        }
+                const contents = await this._readClipboardContents(cancellable);
+
+                if (cancellable.is_cancelled()) {
+                    TransferTrace.transferTrace('clipboard.paste.cancelled', TransferTrace.transferIdentity(this._clipboard, cancellable));
+                    return false;
+                }
+
+                if (asLink) {
+                    const files = this._getLinkableFileURIs(contents);
+
+                    if (!files) {
+                        diagnostics.reason = 'files-not-linkable';
+                        return false;
+                    }
+
+                    await this._dropOperations.createSymbolicLinks(
+                        files,
+                        this._desktopManager.desktopDir.get_uri(),
+                        pastePosition, diagnostics
+                    );
+
+                    return true;
+                }
+
+                const types = this._Enums.DropContentsType;
+
+                if (contents.type === types.UNSUPPORTED) {
+                    diagnostics.reason = contents.reason ?? 'unsupported-contents';
+                    return false;
+                }
+
+                if (contents.type === types.FILE_REFERENCES) {
+                    diagnostics.completion = 'remote-dispatch';
+                    return this._pasteFiles(contents, position);
+                }
+
+                return await this._dropOperations.writeTransferContent(
+                    contents,
+                    pastePosition, diagnostics
+                );
+            } catch (e) {
+                TransferTrace.transferTrace('clipboard.paste.error', {...TransferTrace.transferIdentity(this._clipboard, cancellable), error: String(e), cancelled: cancellable.is_cancelled()});
+                if (cancellable.is_cancelled())
+                    return false;
+
+                throw e;
+            } finally {
+                diagnostics.cancelled = cancellable.is_cancelled();
+                TransferTrace.transferTrace('clipboard.paste.settled', {...TransferTrace.transferIdentity(this._clipboard, cancellable), cancelled: cancellable.is_cancelled()});
+                if (this._pasteCancellable === cancellable)
+                    this._pasteCancellable = null;
+            }
+        }, diagnostics, result => ({succeeded: result}));
     }
 
     destroy() {
+        TransferTrace.transferTrace('clipboard.destroy', {...TransferTrace.transferIdentity(this._clipboard), pendingPaste: !!this._pasteCancellable, pendingLinkCheck: !!this._linkCancellable, pasteTransferId: TransferTrace.transferIdentity(null, this._pasteCancellable).transferId, linkTransferId: TransferTrace.transferIdentity(null, this._linkCancellable).transferId});
         this._pasteCancellable?.cancel();
         this._linkCancellable?.cancel();
         this._pasteCancellable = null;
@@ -258,6 +301,7 @@ const ClipboardManager = class {
     // Private methods
 
     _onClipboardChanged() {
+        TransferTrace.transferTrace('clipboard.changed', {...TransferTrace.transferIdentity(this._clipboard), pendingPaste: !!this._pasteCancellable, pendingLinkCheck: !!this._linkCancellable, pasteTransferId: TransferTrace.transferIdentity(null, this._pasteCancellable).transferId, linkTransferId: TransferTrace.transferIdentity(null, this._linkCancellable).transferId});
         this._pasteCancellable?.cancel();
         this._linkCancellable?.cancel();
         this.updateClipboard();
@@ -332,7 +376,7 @@ const ClipboardManager = class {
             this._clipboard, context, this._desktopManager.ThumbnailLoader
         );
 
-        return reader.readClipboardContents();
+        return TransferTrace.observeTransfer('clipboard.read', () => reader.readClipboardContents(), TransferTrace.transferIdentity(this._clipboard, cancellable), TransferTrace.payloadSummary);
     }
 
     // Returns ['file:///path', ...] for copied local files, otherwise null.
@@ -374,6 +418,11 @@ const ClipboardManager = class {
             remoteOperations.CopyURIsRemote(files, desktopDir);
         }
 
+        TransferTrace.transferTrace('clipboard.files.dispatched', {
+            ...TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable),
+            action: contents.isCut ? 'move' : 'copy', files: TransferTrace.listPreview(files),
+            destination: desktopDir, completion: 'remote-dispatch',
+        });
         return true;
     }
 
