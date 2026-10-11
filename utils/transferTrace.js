@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import {trace, beginTrace, traceId} from './startupTrace.js';
+import {trace, beginTrace, traceId, registerTransferTrace} from './startupTrace.js';
 
 const PREVIEW_LIMIT = 1024;
 const LIST_LIMIT = 20;
@@ -134,3 +134,5 @@ export function observeTransfer(stage, callback, details = {}, summarize = () =>
         return fail(error);
     }
 }
+
+export {registerTransferTrace};

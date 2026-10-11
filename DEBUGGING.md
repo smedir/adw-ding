@@ -1,11 +1,3 @@
-## Startup diagnostics branch
-
-`debug/startup-branch` provides always-on startup logging in GNOME Shell and
-the DING subprocess. It is a separate diagnostics branch intended to be
-rebased onto the latest `main` as needed. Logs are recorded in the systemd
-journal. See [STARTUP-DEBUG.md](STARTUP-DEBUG.md#capture-a-reproduction) for
-startup capture instructions and commands to export the journal records.
-
 ## Internal architecture
 
 The code is divided into two parts: a Gtk4/libadwaita program that manages and draws the desktop, with `app/ding.js` and its supporting classes, and a small GNOME Shell extension. The extension starts the application, identifies its desktop windows, integrates them with Mutter, and passes monitor geometry and margins to the application. Adw-DING now requires a Wayland session.
@@ -141,3 +133,24 @@ If the branch is not checked out locally, use `git switch --track origin/debug/s
 **Read the detailed “Startup debug branch” documentation on that branch before collecting logs.** It explains the `trace.json` selectors, runtime changes without restarting, journal capture commands and how to interpret the `DING-STARTUP` records. By default, tracing is fully enabled when `~/.config/com.desktop.ding/trace.json` is absent; a valid file selects specific operations, while `{"operations": []}` disables diagnostic tracing. Logs are written to the systemd journal, not to `trace.json`. The separate `dingtest` application uses `~/.config/com.desktop.dingtest/trace.json`.
 
 When finished, switch back to `main` with `git switch main`. The diagnostics branch is maintained separately; its tracing code and documentation are not part of the normal `main` build.
+
+
+
+## Startup diagnostics branch
+
+`debug/startup-branch` provides startup logging in GNOME Shell and the DING subprocess. It is a separate diagnostics branch intended to be rebased onto the latest `main` as needed. Logs are recorded in the systemd journal.
+
+Tracing is full by default. An optional runtime file selects operations without restarting:
+
+* Desktop app and GNOME Shell extension: `~/.config/com.desktop.ding/trace.json`.
+* Command-line test app: `~/.config/com.desktop.dingtest/trace.json`.
+* `XDG_CONFIG_HOME` overrides the `~/.config` root.
+
+Reading and monitoring happen in `utils/startupTrace.js`:
+
+* GNOME Shell and the desktop app each have their own instance of this utility. They independently read and reload the same desktop trace file.
+* The test app's instance reads and monitors its own test trace file independently.
+
+See [runtime tracing controls](STARTUP-DEBUG.md#select-tracing-at-runtime) for the format, operation names, verbosity and payload-preview controls.
+
+See [capture a reproduction](STARTUP-DEBUG.md#capture-a-reproduction) for startup capture instructions and commands to export the journal records.

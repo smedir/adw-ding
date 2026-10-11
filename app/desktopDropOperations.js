@@ -97,7 +97,7 @@ const DesktopDropOperations = class {
     }
 
     // Normalize the representations accepted by file drop routes.
-    fileURIsFromReferences(fileReferences, referenceFormat) {
+    fileURIsFromReferences(fileReferences, referenceFormat, diagnostics = {}) {
         if (!fileReferences)
             return null;
 
@@ -118,12 +118,12 @@ const DesktopDropOperations = class {
         }
 
         fileList = fileList.filter(Boolean);
-        TransferTrace.transferTrace('operations.references.normalized', {referenceFormat, files: TransferTrace.listPreview(fileList)});
+        TransferTrace.transferTrace('operations.references.normalized', {...diagnostics, referenceFormat, files: TransferTrace.listPreview(fileList)});
         return fileList.length ? fileList : null;
     }
 
-    prepareIncomingFilePlacement(fileList, dropCoordinates) {
-        TransferTrace.transferTrace('operations.placement', {files: TransferTrace.listPreview(fileList), dropCoordinates});
+    prepareIncomingFilePlacement(fileList, dropCoordinates, {transferId} = {}) {
+        TransferTrace.transferTrace('operations.placement', {transferId, files: TransferTrace.listPreview(fileList), dropCoordinates});
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
@@ -155,7 +155,8 @@ const DesktopDropOperations = class {
         const forceCopy = selectedAction === Gdk.DragAction.COPY;
         const fileList = this.fileURIsFromReferences(
             fileReferences,
-            referenceFormat
+            referenceFormat,
+            {transferId: event?.transferId}
         );
         const [X, Y] = this.desktopPositionForDrop(globalPosition);
 
@@ -166,7 +167,8 @@ const DesktopDropOperations = class {
             if (!isInAppDrag || forceCopy) {
                 await this.prepareIncomingFilePlacement(
                     fileList,
-                    [X, Y]
+                    [X, Y],
+                    {transferId: event?.transferId}
                 );
             }
 

@@ -179,6 +179,7 @@ const DropSession = class {
         this._cancellableSignalId = cancellable.connect(() =>
             this._cancelDrop(drop, cancellable));
         this._cancellable = cancellable;
+        TransferTrace.registerTransferTrace(cancellable, 'drag-drop');
         this._traceAction = null;
         TransferTrace.transferTrace('drop.offered', {
             ...TransferTrace.transferIdentity(drop, cancellable), mimeTypes: this._mimeTypes,

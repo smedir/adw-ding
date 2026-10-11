@@ -50,6 +50,7 @@ const ClipboardManager = class {
 
             const cancellable = new Gio.Cancellable();
             this._linkCancellable = cancellable;
+            TransferTrace.registerTransferTrace(cancellable, 'clipboard');
             Object.assign(diagnostics, TransferTrace.transferIdentity(this._clipboard, cancellable));
 
             try {
@@ -67,7 +68,7 @@ const ClipboardManager = class {
                 const contents = await this._readClipboardContents(cancellable);
 
                 if (!cancellable.is_cancelled()) {
-                    const eligible = !!this._getLinkableFileURIs(contents);
+                    const eligible = !!this._getLinkableFileURIs(contents, cancellable);
                     this._desktopManager.mainApp.lookup_action('doPasteAsLink')
                         .set_enabled(eligible);
                     diagnostics.eligible = eligible;
@@ -221,6 +222,7 @@ const ClipboardManager = class {
 
             const cancellable = new Gio.Cancellable();
             this._pasteCancellable = cancellable;
+            TransferTrace.registerTransferTrace(cancellable, asLink ? 'paste-as-link' : 'paste');
             Object.assign(diagnostics, TransferTrace.transferIdentity(this._clipboard, cancellable));
             TransferTrace.transferTrace('clipboard.paste.begin', {...TransferTrace.transferIdentity(this._clipboard, cancellable), asLink, position, pastePosition});
 
@@ -238,7 +240,7 @@ const ClipboardManager = class {
                 }
 
                 if (asLink) {
-                    const files = this._getLinkableFileURIs(contents);
+                    const files = this._getLinkableFileURIs(contents, cancellable);
 
                     if (!files) {
                         diagnostics.reason = 'files-not-linkable';
@@ -380,13 +382,13 @@ const ClipboardManager = class {
     }
 
     // Returns ['file:///path', ...] for copied local files, otherwise null.
-    _getLinkableFileURIs(contents) {
+    _getLinkableFileURIs(contents, cancellable) {
         if (contents.type !== this._Enums.DropContentsType.FILE_REFERENCES ||
             contents.isCut)
             return null;
 
         const files = this._dropOperations.fileURIsFromReferences(
-            contents.references, contents.format
+            contents.references, contents.format, TransferTrace.transferIdentity(this._clipboard, cancellable)
         );
 
         return files?.length && files.every(uri =>
@@ -398,7 +400,8 @@ const ClipboardManager = class {
     _pasteFiles(contents, position) {
         const files = this._dropOperations.fileURIsFromReferences(
             contents.references,
-            contents.format
+            contents.format,
+            TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable)
         );
 
         if (!files?.length)
@@ -412,7 +415,8 @@ const ClipboardManager = class {
         } else {
             this._dropOperations.prepareIncomingFilePlacement(
                 files,
-                position
+                position,
+                {...TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable)}
             );
 
             remoteOperations.CopyURIsRemote(files, desktopDir);

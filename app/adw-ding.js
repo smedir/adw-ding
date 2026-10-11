@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {trace, watchStartup} from '../utils/startupTrace.js';
+import {trace, watchStartup, setTraceApplicationId} from '../utils/startupTrace.js';
 import {Gio, GLib, Adw, GObject, Gtk, Gdk} from '../dependencies/gi.js';
 import * as Gettext from 'gettext';
 import {
@@ -652,8 +652,9 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
-trace('app.entry', {build: '100.29-startup-debug', gjs: System.version});
 const asDesktop = ARGV.includes('-E');
+setTraceApplicationId(asDesktop ? appID : testAppID);
+trace('app.entry', {build: '100.29-startup-debug', gjs: System.version});
 const app = new adWDingApp(asDesktop);
 
 System.exit(await app.runAsync(ARGV));
