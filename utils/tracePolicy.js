@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 export const TRACE_OPERATIONS = [
     'startup', 'shutdown', 'windows', 'widgets', 'files', 'icons',
-    'drag-drop', 'clipboard', 'copy', 'paste', 'paste-as-link', 'file-operations',
+    'drag-drop', 'shell-drag-drop', 'clipboard', 'copy', 'paste', 'paste-as-link', 'file-operations',
 ];
 
 // Pure policy: safe to share between Shell, the app, and diagnostic tests.
@@ -31,6 +31,8 @@ export function parseTraceConfiguration(text) {
  * @param {object} details
  */
 export function traceCategory(stage, details = {}) {
+    if (stage.startsWith('shell.drag.'))
+        return 'shell-drag-drop';
     if (/destroy|terminate|shutdown|disable|unmap|unrealize/.test(stage))
         return 'shutdown';
     if (stage.startsWith('clipboard.publish'))
@@ -45,7 +47,7 @@ export function traceCategory(stage, details = {}) {
         return 'file-operations';
     if (/^(widgets?|shell\.widget)\./.test(stage))
         return 'widgets';
-    if (/^(windows?|grid|shell\.window|shell\.geometry)\./.test(stage))
+    if (/^(windows?|grid|geometry|shell\.window|shell\.geometry)\./.test(stage))
         return 'windows';
     if (stage.startsWith('icon.'))
         return 'icons';
@@ -67,10 +69,14 @@ export function traceAllowed(configuration, stage, details = {}, category = trac
         return true;
     if (!configuration.operations.includes(category))
         return false;
+    if (stage.startsWith('shell.drag.') && !configuration.verbose &&
+        (details.verboseOnly || details.repeated) && details.result !== 'error' &&
+        !details.error && !stage.endsWith('.slow'))
+        return false;
     const decoded = details.result === 'complete' &&
         (stage === 'content.decoded' && category === 'drag-drop' ||
          stage === 'content.clipboard.decoded' && ['clipboard', 'paste', 'paste-as-link'].includes(category));
-    return configuration.verbose || decoded || details.result === 'error' || /error|cancel|reject/.test(stage) ||
+    return configuration.verbose || decoded || details.result === 'error' || /error|cancel|reject|\.slow$/.test(stage) ||
         !/firstSnapshot|placement\.|stream\.open|bytes\.read|text\.decoded|\.read$|\.decoded$|\.queue$|\.mutation$/.test(stage);
 }
 
@@ -91,7 +97,18 @@ export function traceDetails(configuration, details) {
             return value.map(clean);
         const result = {};
         for (const [key, entry] of Object.entries(value)) {
-            if (!['text', 'values', 'destinationUri', 'destination', 'file', 'uri', 'url', 'title', 'name'].includes(key))
+            if (['returnedValue', 'target'].includes(key)) {
+                const redact = item => {
+                    if (typeof item === 'string' && item !== 'null')
+                        return {characters: item.length, redacted: true};
+                    if (Array.isArray(item))
+                        return item.map(redact);
+                    return clean(item);
+                };
+                result[key] = redact(entry);
+                continue;
+            }
+            if (!['text', 'values', 'executable', 'destinationUri', 'destination', 'file', 'uri', 'url', 'title', 'name'].includes(key))
                 result[key] = clean(entry);
         }
         return result;

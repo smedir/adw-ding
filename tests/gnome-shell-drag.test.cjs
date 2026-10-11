@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
+const {createShellDragTracing} = require('./transfer-trace-fixture.cjs');
+const shellTracing = createShellDragTracing();
 
 const source = fs.readFileSync(
     path.join(__dirname, '../app/gnomeShellDragDrop.js'),
@@ -29,11 +31,13 @@ const Gdk = {
         get_default: () => ({get_app_launch_context: () => ({})}),
     },
 };
-const Gio = {AppInfo: {launch_default_for_uri() {}}};
+const Gio = {Cancellable: class {}, AppInfo: {launch_default_for_uri() {}}};
 const DesktopAppInfo = {new_from_filename: () => null};
 const GnomeShellDrag = vm.runInNewContext(
     `${source}\nGnomeShellDrag`,
     {
+        ShellDragTrace: shellTracing.ShellDragTrace,
+        TransferTrace: shellTracing.tracing,
         Gdk,
         Gio,
         GLib,
@@ -200,6 +204,7 @@ function shellCursorFixture() {
     const CursorService = vm.runInNewContext(
         `(class {${setCursorMethod}})`,
         {
+            ShellDragTrace: shellTracing.ShellDragTrace,
             Clutter: {CursorType: cursorTypes},
             Main: main,
             global: {stage, get_stage: () => stage},

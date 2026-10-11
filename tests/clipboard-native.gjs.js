@@ -84,8 +84,14 @@ const manager = new ClipboardManager({
     ThumbnailLoader: new Thumbnails.ThumbnailLoader(FileUtils),
     DBusUtils: {
         RemoteFileOperations: {
-            CopyURIsRemote: (...args) => operations.push(['copy', ...args]),
-            MoveURIsRemote: (...args) => operations.push(['move', ...args]),
+            CopyURIsRemote: (files, uri, diagnostics) => {
+                assert(typeof diagnostics?.transferId === 'number', 'Missing copy transfer identity');
+                operations.push(['copy', files, uri]);
+            },
+            MoveURIsRemote: (files, uri, diagnostics) => {
+                assert(typeof diagnostics?.transferId === 'number', 'Missing move transfer identity');
+                operations.push(['move', files, uri]);
+            },
         },
     },
     dropOperations: {

@@ -411,7 +411,7 @@ const ClipboardManager = class {
         const remoteOperations = this._DBusUtils.RemoteFileOperations;
 
         if (contents.isCut) {
-            remoteOperations.MoveURIsRemote(files, desktopDir);
+            remoteOperations.MoveURIsRemote(files, desktopDir, TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable));
         } else {
             this._dropOperations.prepareIncomingFilePlacement(
                 files,
@@ -419,7 +419,7 @@ const ClipboardManager = class {
                 {...TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable)}
             );
 
-            remoteOperations.CopyURIsRemote(files, desktopDir);
+            remoteOperations.CopyURIsRemote(files, desktopDir, TransferTrace.transferIdentity(this._clipboard, this._pasteCancellable));
         }
 
         TransferTrace.transferTrace('clipboard.files.dispatched', {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import {trace, beginTrace, traceId, registerTransferTrace} from './startupTrace.js';
+import {trace, beginTrace, traceId, registerTransferTrace, reportShutdownSummary} from './startupTrace.js';
 
 const PREVIEW_LIMIT = 1024;
 const LIST_LIMIT = 20;
@@ -135,4 +135,13 @@ export function observeTransfer(stage, callback, details = {}, summarize = () =>
     }
 }
 
-export {registerTransferTrace};
+export {registerTransferTrace, reportShutdownSummary};
+
+/**
+ * Observe the remote service reply independently of local dispatch completion.
+ *
+ * @param {object} details
+ */
+export function beginRemoteOperation(details) {
+    return beginTrace('operations.remote', details);
+}

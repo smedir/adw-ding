@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
+const {createTransferTracing} = require('./transfer-trace-fixture.cjs');
+const tracing = createTransferTracing();
 
 class Surface {
     constructor() {
@@ -26,6 +28,7 @@ class Surface {
 const source = fs.readFileSync(path.join(__dirname, '../app/utils/dbusUtils.js'), 'utf8')
 .replace(/^import .*;\n/gm, '').replace(/^export .*;\n/gm, '');
 const Manager = vm.runInNewContext(`${source}\nRemoteFileOperationsManager`, {
+    TransferTrace: tracing,
     imports: {signals: {addSignalMethods() {}}},
     GdkWayland: {WaylandToplevel: Surface},
     Gdk: {CURRENT_TIME: 0},
@@ -333,4 +336,32 @@ test('unavailable operation cannot leave its event for the next request', async 
     assert.equal(received.length, 1);
     assert.equal(received[0].timestamp, 0);
     assert.equal(received[0].parentWindow.get_surface(), f.surface);
+});
+
+
+test('remote file traces distinguish service replies and dispatch failures', async () => {
+    tracing.records.length = 0;
+    const f = fixture();
+    let reply;
+    f.fileOperations.proxy.CopyURIsRemote = (...args) => {
+        reply = args.at(-1);
+    };
+    await f.manager.CopyURIsRemote(['file:///a'], 'file:///destination', {transferId: 501});
+    assert.equal(tracing.records.filter(record => record.stage === 'operations.remote' && record.result === 'complete').length, 0);
+    reply(null, null);
+    const completed = tracing.records.find(record => record.result === 'complete');
+    assert.equal(completed.transferId, 501);
+    assert.equal(completed.completion, 'dbus-reply');
+    assert.equal(completed.acknowledged, true);
+    f.fileOperations.proxy.MoveURIsRemote = (...args) => args.at(-1)(null, new Error('denied'));
+    await f.manager.MoveURIsRemote([], 'file:///destination', {transferId: 502});
+    assert.equal(tracing.records.find(record => record.transferId === 502 && record.result === 'error').acknowledged, false);
+    f.fileOperations.proxy.CopyURIsRemote = () => {
+        throw new Error('dispatch failed');
+    };
+    await f.manager.CopyURIsRemote([], 'file:///destination', {transferId: 503});
+    assert.equal(tracing.records.find(record => record.transferId === 503 && record.result === 'error').completion, 'dispatch-error');
+    f.fileOperations.proxy = null;
+    await f.manager.CopyURIsRemote([], 'file:///destination', {transferId: 504});
+    assert.equal(tracing.records.find(record => record.transferId === 504 && record.result === 'error').completion, 'not-dispatched');
 });

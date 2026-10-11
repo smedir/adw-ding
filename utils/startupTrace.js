@@ -19,8 +19,29 @@ let monitor = null;
 let monitoredPath = null;
 let reloadSource = 0;
 let lastWarning = null;
+let lastConfigurationEvent = null;
+let configurationRevision = 0;
+const SLOW_OPERATION_MS = 1000;
 
-function reloadConfiguration() {
+function publishConfiguration() {
+    const details = {
+        applicationId: configFile.get_parent().get_basename(),
+        path: configFile.get_path(),
+        mode: configuration ? 'selected' : 'full',
+        operations: configuration ? [...configuration.operations].sort() : ['all'],
+        verbose: configuration?.verbose ?? true,
+        payloadPreviews: configuration?.payloadPreviews ?? true,
+    };
+    const fingerprint = JSON.stringify(details);
+    if (fingerprint === lastConfigurationEvent)
+        return;
+    lastConfigurationEvent = fingerprint;
+    configurationRevision++;
+    // Control acknowledgement remains visible even when tracing is switched off.
+    writeTrace('trace.configuration', details, {configuration: null});
+}
+
+function reloadConfiguration(announce = true) {
     try {
         const [, bytes] = configFile.load_contents(null);
         configuration = parseTraceConfiguration(new TextDecoder().decode(bytes));
@@ -36,6 +57,8 @@ function reloadConfiguration() {
             lastWarning = warning;
         }
     }
+    if (announce)
+        publishConfiguration();
     // Watch the nearest existing directory, including creation of the application directory.
     let directory = configFile.get_parent();
     while (directory && !directory.query_exists(null))
@@ -89,7 +112,7 @@ export function setTraceApplicationId(applicationId) {
 }
 
 try {
-    reloadConfiguration();
+    reloadConfiguration(false);
 } catch (error) {
     console.warn(`DING-STARTUP trace monitor: ${error}`);
 }
@@ -137,10 +160,28 @@ function writeTrace(stage, details, policy) {
  */
 export function trace(stage, details = {}) {
     try {
+        publishConfiguration();
         writeTrace(stage, details, policyFor(stage, details));
     } catch (e) {
         console.error(`DING-STARTUP logging error: ${e.message}`);
     }
+}
+
+/**
+ * Check selection before collecting optional diagnostic object details.
+ *
+ * @param {string} stage
+ */
+export function isTraceEnabled(stage) {
+    publishConfiguration();
+    return traceAllowed(configuration, stage);
+}
+
+/**
+ * Identify effective configuration changes for diagnostic deduplication.
+ */
+export function traceConfigurationRevision() {
+    return configurationRevision;
 }
 
 /**
@@ -161,18 +202,29 @@ export function traceId(object) {
  * @param {object} details
  */
 export function beginTrace(stage, details = {}) {
+    publishConfiguration();
     const policy = policyFor(stage, details);
-    if (!traceAllowed(policy.configuration, stage, details, policy.category)) {
-        return (result = 'complete', extra = {}) => {
-            if (result === 'error' || traceAllowed(policy.configuration, stage, {...details, result}, policy.category))
-                writeTrace(stage, {result, ...details, ...extra}, policy);
-        };
-    }
+    if (policy.configuration && !policy.configuration.operations.includes(policy.category))
+        return () => {};
     const id = ++operation;
     const time = GLib.get_monotonic_time();
     pending.set(id, {stage, ...details, time});
     writeTrace(stage, {id, result: 'begin', ...details}, policy);
+    let slowSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SLOW_OPERATION_MS, () => {
+        slowSource = 0;
+        writeTrace(`${stage}.slow`, {
+            ...details, id, waiting_stage: stage, threshold_ms: SLOW_OPERATION_MS,
+            waiting_ms: Math.round((GLib.get_monotonic_time() - time) / 1000),
+        }, policy);
+        return GLib.SOURCE_REMOVE;
+    });
+    let finished = false;
     return (result = 'complete', extra = {}) => {
+        if (finished)
+            return;
+        finished = true;
+        if (slowSource)
+            GLib.source_remove(slowSource);
         pending.delete(id);
         writeTrace(stage, {
             id, result,
@@ -199,6 +251,25 @@ export async function traceAsync(stage, callback, details = {}) {
         finish('error', {error: String(e), stack: e?.stack});
         throw e;
     }
+}
+
+/**
+ * Snapshot outstanding diagnostic work before shutdown cancellation begins.
+ *
+ * @param {object} details
+ */
+export function reportShutdownSummary(details = {}) {
+    const now = GLib.get_monotonic_time();
+    const spans = [...pending].map(([id, entry]) => ({
+        id, stage: entry.stage, transferId: entry.transferId ?? null,
+        waiting_ms: Math.round((now - entry.time) / 1000),
+    }));
+    trace('shutdown.summary', {
+        ...details, outstandingSpans: spans.length,
+        outstandingReadSpans: spans.filter(span => /content\.(bytes|typed).*read/.test(span.stage)).length,
+        tracedTransferIds: [...new Set(spans.map(span => span.transferId).filter(Boolean))],
+        spans: spans.slice(0, 20), spansTruncated: spans.length > 20,
+    });
 }
 
 /**

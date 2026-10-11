@@ -19,6 +19,7 @@
  */
 /* exported init, enable, disable */
 import {trace, traceId} from './utils/startupTrace.js';
+import * as ShellDragTrace from './utils/shellDragTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
@@ -1149,7 +1150,19 @@ var DingExtensionService = class {
         this.setWidgetLayerRaisedCB?.(raised);
     }
 
-    getDropTargetAppInfoDesktopFile([dropX, dropY]) {
+    getDropTargetAppInfoDesktopFile(coordinates) {
+        const finish = ShellDragTrace.call(this, 'getDropTargetAppInfoDesktopFile', {side: 'server', coordinates});
+        try {
+            const result = this._findShellDropTarget(coordinates, finish.requestId);
+            finish(result);
+            return result;
+        } catch (error) {
+            finish(undefined, error);
+            throw error;
+        }
+    }
+
+    _findShellDropTarget([dropX, dropY], requestId) {
         let droptarget = null;
         let actor = null;
 
@@ -1161,6 +1174,9 @@ var DingExtensionService = class {
             .get_stage()
             .get_actor_at_pos(Clutter.PickMode.REACTIVE, dropX, dropY);
 
+        const pickedActor = ShellDragTrace.objectSummary(actor);
+        const effectiveCoordinates = [dropX, dropY];
+        let matchReason = 'none';
         let i = 0;
         let checkactor;
 
@@ -1170,12 +1186,18 @@ var DingExtensionService = class {
             else
                 checkactor = actor;
 
+            ShellDragTrace.event(this, 'actor.scan', {
+                requestId, depth: i, actor: ShellDragTrace.objectSummary(actor),
+                delegate: ShellDragTrace.objectSummary(checkactor),
+            }, {verboseOnly: true});
             if (checkactor?.app?.appInfo?.get_filename()) {
+                matchReason = 'appInfo';
                 droptarget = checkactor.app.appInfo.get_filename();
                 break;
             }
 
             if (checkactor?.location?.get_uri()) {
+                matchReason = 'location';
                 droptarget = checkactor.location.get_uri();
                 break;
             }
@@ -1184,6 +1206,12 @@ var DingExtensionService = class {
             actor = actor.get_parent();
         }
 
+        const matchedActor = droptarget ? ShellDragTrace.objectSummary(actor) : null;
+        const matchedDelegate = droptarget ? ShellDragTrace.objectSummary(checkactor) : null;
+        ShellDragTrace.event(this, 'target', {
+            requestId, effectiveCoordinates, pickedActor, matchedActor, matchedDelegate,
+            depth: i, matchReason, target: droptarget ?? 'null',
+        }, {signature: {matchedActor, matchedDelegate, matchReason, target: droptarget}});
         if (droptarget) {
             this.synthesizeHover.hoverOver(checkactor);
             return droptarget;
@@ -1193,6 +1221,18 @@ var DingExtensionService = class {
     }
 
     setDragCursor(cursor) {
+        const finish = ShellDragTrace.call(this, 'setDragCursor', {side: 'server', cursor});
+        try {
+            const result = this._setDragCursor(cursor);
+            finish(result);
+            return result;
+        } catch (error) {
+            finish(undefined, error);
+            throw error;
+        }
+    }
+
+    _setDragCursor(cursor) {
         const currentGrabActor = global.get_stage().get_grab_actor();
         const CursorType = Clutter.CursorType;
         let cursorType;
@@ -1218,8 +1258,10 @@ var DingExtensionService = class {
             // Mutter resets and destroys its drag actor when the grab ends.
             // Only reset our override while that same grab is still current;
             // never call methods on an actor retained from an earlier grab.
-            if (currentGrabActor && currentGrabActor === ownedActor)
+            const applied = !!currentGrabActor && currentGrabActor === ownedActor;
+            if (applied)
                 currentGrabActor.set_cursor_type(cursorType);
+            ShellDragTrace.event(this, 'cursor', {cursor, cursorType, applied, reason: applied ? 'owned-grab-reset' : 'no-owned-current-grab', actor: ShellDragTrace.objectSummary(currentGrabActor)});
             return;
         }
 
@@ -1227,17 +1269,31 @@ var DingExtensionService = class {
         // drag cursor on that actor, or on another Shell modal grab: it can
         // outlive the drag and leave the cursor stuck across the desktop.
         if (!currentGrabActor || currentGrabActor === global.stage ||
-            Main.modalCount > 0)
+            Main.modalCount > 0) {
+            let reason = 'modal-grab';
+            if (!currentGrabActor)
+                reason = 'no-grab';
+            else if (currentGrabActor === global.stage)
+                reason = 'shell-stage-grab';
+            ShellDragTrace.event(this, 'cursor', {cursor, cursorType, applied: false, reason});
             return;
+        }
 
         this._shellDragCursorActorRef = new WeakRef(currentGrabActor);
         currentGrabActor.set_cursor_type(cursorType);
+        ShellDragTrace.event(this, 'cursor', {cursor, cursorType, applied: true, actor: ShellDragTrace.objectSummary(currentGrabActor)});
     }
 
     getShellGlobalCoordinates() {
-        const x = global.get_pointer();
-
-        return x;
+        const finish = ShellDragTrace.call(this, 'getShellGlobalCoordinates', {side: 'server'});
+        try {
+            const x = global.get_pointer();
+            finish(x);
+            return x;
+        } catch (error) {
+            finish(undefined, error);
+            throw error;
+        }
     }
 };
 
@@ -1253,13 +1309,16 @@ var SynthesizeHover = class {
     disable() {
         this._cancelCurrentTimer();
 
-        if (this._hoveredActor)
+        if (this._hoveredActor) {
+            ShellDragTrace.event(this, 'hover.clear', {reason: 'disable', actor: ShellDragTrace.objectSummary(this._hoveredActor)});
             this._hoveredActor.set_hover(false);
+        }
 
         this._hoveredActor = null;
     }
 
     hoverOver(newactor) {
+        ShellDragTrace.event(this, 'hover', {action: newactor === this._hoveredActor ? 'refresh' : 'enter', actor: ShellDragTrace.objectSummary(newactor)}, {verboseOnly: newactor === this._hoveredActor});
         // eslint-disable-next-line eqeqeq
         if (newactor == this._hoveredActor) {
             this._resetHoverTimer();
@@ -1267,8 +1326,10 @@ var SynthesizeHover = class {
             return;
         }
 
-        if (this._hoveredActor)
+        if (this._hoveredActor) {
+            ShellDragTrace.event(this, 'hover.clear', {reason: 'target-change', actor: ShellDragTrace.objectSummary(this._hoveredActor)});
             this._hoveredActor.set_hover(false);
+        }
 
         this._cancelCurrentTimer();
         this._hoveredActor = newactor;
@@ -1294,8 +1355,10 @@ var SynthesizeHover = class {
                 GLib.PRIORITY_DEFAULT,
                 500,
                 () => {
-                    if (this._hoveredActor)
+                    if (this._hoveredActor) {
+                        ShellDragTrace.event(this, 'hover.clear', {reason: 'expiry', actor: ShellDragTrace.objectSummary(this._hoveredActor)});
                         this._hoveredActor.set_hover(false);
+                    }
 
                     this._hoveredActor = null;
                     this._hoverTimeoutID = 0;

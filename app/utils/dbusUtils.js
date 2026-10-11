@@ -18,7 +18,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 import {Gdk, Gio, GLib, GdkWayland} from '../../dependencies/gi.js';
-import {DBusInterfaces, GsConnect} from '../../dependencies/localFiles.js';
+import {DBusInterfaces, GsConnect, TransferTrace, ShellDragTrace} from '../../dependencies/localFiles.js';
 import {_} from '../../dependencies/gettext.js';
 
 const Signals = imports.signals;
@@ -1081,8 +1081,14 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
 
     async MoveURIsRemote(fileList, uri, event = null, callback = null) {
         let platformData;
+        const diagnostics = {
+            action: 'move', transferId: event?.transferId,
+            files: TransferTrace.listPreview(fileList), destinationUri: uri,
+        };
+        const finish = TransferTrace.beginRemoteOperation(diagnostics);
         try {
             if (!this.fileOperationsManager.proxy) {
+                finish('error', {error: 'File operation service unavailable', completion: 'not-dispatched'});
                 this._sendNoProxyError(callback);
 
                 return;
@@ -1095,6 +1101,7 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                 uri,
                 platformData.data,
                 (result, error) => {
+                    finish(error ? 'error' : 'complete', {completion: 'dbus-reply', acknowledged: !error, error: error ? String(error) : undefined});
                     platformData.freePlatformData();
                     if (callback)
                         callback(result, error);
@@ -1104,6 +1111,7 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                 }
             );
         } catch (e) {
+            finish('error', {error: String(e), completion: 'dispatch-error'});
             platformData?.freePlatformData();
             console.error(e);
         }
@@ -1111,8 +1119,14 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
 
     async CopyURIsRemote(fileList, uri, event = null, callback = null) {
         let platformData;
+        const diagnostics = {
+            action: 'copy', transferId: event?.transferId,
+            files: TransferTrace.listPreview(fileList), destinationUri: uri,
+        };
+        const finish = TransferTrace.beginRemoteOperation(diagnostics);
         try {
             if (!this.fileOperationsManager.proxy) {
+                finish('error', {error: 'File operation service unavailable', completion: 'not-dispatched'});
                 this._sendNoProxyError(callback);
 
                 return;
@@ -1125,6 +1139,7 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                 uri,
                 platformData.data,
                 (result, error) => {
+                    finish(error ? 'error' : 'complete', {completion: 'dbus-reply', acknowledged: !error, error: error ? String(error) : undefined});
                     platformData.freePlatformData();
                     if (callback)
                         callback(result, error);
@@ -1134,6 +1149,7 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                 }
             );
         } catch (e) {
+            finish('error', {error: String(e), completion: 'dispatch-error'});
             platformData?.freePlatformData();
             console.error(e);
         }
@@ -1498,11 +1514,13 @@ class ExtensionControl {
     }
 
     _getShellDevicePointer() {
+        const finish = ShellDragTrace.call(this, 'getShellGlobalCoordinates', {side: 'client'});
         return new Promise(resolve => {
             try {
                 this.RemoteExtensionManager.proxy
                 .getShellGlobalCoordinatesRemote(
                     (coords, error) => {
+                        finish(coords, error);
                         if (error) {
                             console.error(error,
                                 'Unable to get global Coordinates'
@@ -1515,12 +1533,14 @@ class ExtensionControl {
                     }
                 );
             } catch (e) {
+                finish(undefined, e);
                 console.error(e);
             }
         });
     }
 
     getDropTargetAppInfoDesktopFile(dropCoordinates = [0, 0]) {
+        const finish = ShellDragTrace.call(this, 'getDropTargetAppInfoDesktopFile', {side: 'client', coordinates: [...dropCoordinates]});
         return new Promise(resolve => {
             try {
                 let dropX = dropCoordinates[0];
@@ -1530,6 +1550,7 @@ class ExtensionControl {
                 .getDropTargetAppInfoDesktopFileRemote(
                     [dropX, dropY],
                     (desktopFileAppPath, error) => {
+                        finish(desktopFileAppPath, error);
                         if (error) {
                             console.error(error, 'Unable to get .desktop file');
 
@@ -1543,19 +1564,27 @@ class ExtensionControl {
                     }
                 );
             } catch (e) {
+                finish(undefined, e);
                 console.error(e);
             }
         });
     }
 
     setDragCursor(cursor = 'default') {
-        this.RemoteExtensionManager.proxy.setDragCursorRemote(
-            cursor,
-            (result, error) => {
-                if (error)
-                    console.error(error, 'Unable to set Shell Cursor');
-            }
-        );
+        const finish = ShellDragTrace.call(this, 'setDragCursor', {side: 'client', cursor});
+        try {
+            this.RemoteExtensionManager.proxy.setDragCursorRemote(
+                cursor,
+                (result, error) => {
+                    finish(result, error);
+                    if (error)
+                        console.error(error, 'Unable to set Shell Cursor');
+                }
+            );
+        } catch (error) {
+            finish(undefined, error);
+            throw error;
+        }
     }
 
     get isAvailable() {

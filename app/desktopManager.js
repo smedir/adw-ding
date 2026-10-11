@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {trace, traceAsync, beginTrace, traceId, widgetState} from '../utils/startupTrace.js';
+import {trace, traceAsync, beginTrace, traceId, widgetState, reportShutdownSummary} from '../utils/startupTrace.js';
 import {
     AppChooser,
     AskRenamePopup,
@@ -407,6 +407,14 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
+        reportShutdownSummary({
+            phase: 'before-cancellation',
+            clipboardPastePending: !!this.clipboardManager?._pasteCancellable,
+            clipboardLinkCheckPending: !!this.clipboardManager?._linkCancellable,
+            dropSessions: (this._desktops ?? []).filter(grid => grid._dropSession?._drop).length,
+            processingDrops: (this._desktops ?? []).filter(grid => grid._dropSession?._dropBeingProcessed).length,
+            pendingChooser: !!this.dropOperations?.dialogCancellable,
+        });
         this.layoutManager.stopLayoutManager();
         this._stopWidgetDisplay();
         trace('manager.terminate');

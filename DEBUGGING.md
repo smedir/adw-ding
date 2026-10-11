@@ -151,6 +151,18 @@ Reading and monitoring happen in `utils/startupTrace.js`:
 * GNOME Shell and the desktop app each have their own instance of this utility. They independently read and reload the same desktop trace file.
 * The test app's instance reads and monitors its own test trace file independently.
 
-See [runtime tracing controls](STARTUP-DEBUG.md#select-tracing-at-runtime) for the format, operation names, verbosity and payload-preview controls.
+See [runtime tracing controls](STARTUP-DEBUG.md#select-tracing-at-runtime) for the file location and reload behavior, [runtime JSON configuration](STARTUP-DEBUG.md#runtime-json-configuration) for the complete configuration and JSON Schema, and [operation selectors](STARTUP-DEBUG.md#operation-selectors) for the exact scope of each accepted `operations` value.
 
 See [capture a reproduction](STARTUP-DEBUG.md#capture-a-reproduction) for startup capture instructions and commands to export the journal records.
+
+The following event names are emitted into the log as `stage` values. They are output records, not configuration keys or values accepted in `operations`:
+
+* `trace.configuration` acknowledges each process's effective selection, including when diagnostic tracing is turned off.
+* `<operation>.slow` reports a traced span still outstanding after one second, once per span.
+* `operations.remote` distinguishes copy/move dispatch from a D-Bus reply or error; a successful reply does not prove filesystem completion.
+* `widget.backend.*` records backend launch, protocol responsiveness, exit and teardown with widget identity.
+* `shutdown.summary` reports outstanding traced work and pending transfer/chooser state before cancellation begins.
+
+See [targeted diagnostic events](STARTUP-DEBUG.md#targeted-diagnostic-events) for correlation fields and the limits of each event.
+
+Shell dock/actor drag diagnostics use the separate `shell-drag-drop` selector. It covers `app/gnomeShellDragDrop.js`, the app's D-Bus client and the extension's target/hover/cursor handlers in `dingManager.js`. Normal mode reports changed decisions and outcomes; verbose mode includes every query and the bounded actor search. See [GNOME Shell drag/drop diagnostics](STARTUP-DEBUG.md#gnome-shell-dragdrop-diagnostics) for events, configuration and cross-process correlation.

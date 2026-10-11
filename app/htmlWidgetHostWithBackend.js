@@ -16,13 +16,14 @@
 */
 
 import {Gio, GLib} from '../dependencies/gi.js';
-import {HtmlWidgetHost} from '../dependencies/localFiles.js';
+import {HtmlWidgetHost, TransferTrace} from '../dependencies/localFiles.js';
 
 export {HtmlWidgetHostWithBackend};
 
 const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     constructor(params) {
         super(params);
+        this._backendReady = false;
         this._backendProc = null;
         this._backendIn = null;
         this._backendOut = null;
@@ -147,12 +148,22 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         }
     }
 
+    _traceBackend(stage, inst, details = {}) {
+        TransferTrace.transferTrace(`widget.backend.${stage}`, {
+            hostId: TransferTrace.transferIdentity(this).sourceId,
+            widgetId: inst?.widgetId ?? this._widgetId ?? null, instanceId: inst?.instanceId ?? this._instanceId ?? null,
+            ...details,
+        });
+    }
+
     async _startBackend(inst) {
         let spec = inst?.backendSpec;
         if (!spec)
             spec = await this._buildBackendSpec(inst);
 
+        this._traceBackend('selected', inst, {configured: !!spec?.argv?.length});
         if (!spec?.argv?.length) {
+            this._traceBackend('missing.error', inst, {error: 'E_NO_BACKEND'});
             console.error(
                 'HtmlWidgetHostWithBackend: no backend configured for widget',
                 inst?.widgetId ?? '<unknown>'
@@ -183,7 +194,10 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
             const argv = Array.isArray(spec.argv) ? [...spec.argv] : [];
 
+            this._traceBackend('launch', inst, {executable: argv[0]});
+            this._backendReady = false;
             this._backendProc = launcher.spawnv(argv);
+            this._traceBackend('spawned', inst, {backendPid: this._backendProc.get_identifier()});
 
             try {
                 const backendPid = Number(this._backendProc.get_identifier());
@@ -264,6 +278,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 'HtmlWidgetHostWithBackend: failed to start backend:', e
             );
 
+            this._traceBackend('launch.error', inst, {error: String(e)});
             this._handleBackendExit(inst, {
                 code: 'E_BACKEND_START',
                 message: e?.message ?? 'Failed to start backend',
@@ -373,6 +388,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         this._backendReading = false;
 
         const proc = this._backendProc;
+        this._traceBackend('disconnected', inst, {error: error?.code, destroyed: this._destroyed});
         this._backendProc = null;
         this._backendIn = null;
         this._backendOut = null;
@@ -468,6 +484,11 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         if (!msg || typeof msg !== 'object')
             return;
 
+        if (!this._backendReady && ['response', 'event'].includes(msg.type)) {
+            this._backendReady = true;
+            this._traceBackend('ready', inst, {evidence: 'protocol-message', messageType: msg.type});
+        }
+
         switch (msg.type) {
         case 'response': {
             const requestId = msg.id;
@@ -548,6 +569,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     }
 
     destroy() {
+        this._traceBackend('shutdown', null, {running: !!this._backendProc, pendingRequests: this._backendPending.size, queuedRequests: this._pendingBackendRequests.length});
         this._destroyed = true;
 
         try {
@@ -634,6 +656,18 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 inst?.instanceId ?? '<unknown>',
                 e?.message ?? e
             );
+        } finally {
+            try {
+                const exited = proc.get_if_exited();
+                const signaled = proc.get_if_signaled();
+                this._traceBackend('exit', inst, {
+                    exited, signaled, status: exited ? proc.get_exit_status() : null,
+                    signal: signaled ? proc.get_term_sig() : null,
+                    destroyed: this._destroyed,
+                });
+            } catch (error) {
+                this._traceBackend('wait.error', inst, {error: String(error)});
+            }
         }
     }
 
