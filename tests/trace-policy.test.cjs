@@ -111,3 +111,17 @@ test('documentation lists every operations selector exactly once', () => {
     const listed = [...documentation.matchAll(/^\* \*\*`([^`]+)`\*\* —/gm)].map(match => match[1]);
     assert.deepEqual(listed.sort(), Array.from(policy.TRACE_OPERATIONS).sort());
 });
+
+
+test('desktop mutation selection is independent of file tracing at normal verbosity', () => {
+    const mutations = policy.parseTraceConfiguration('{"operations":["desktop-mutation"]}');
+    const files = policy.parseTraceConfiguration('{"operations":["files"]}');
+    for (const stage of ['queued', 'acquired', 'released', 'wait.slow', 'hold.slow']) {
+        assert.equal(policy.traceAllowed(mutations, `desktop.mutation.${stage}`), true);
+        assert.equal(policy.traceAllowed(files, `desktop.mutation.${stage}`), false);
+    }
+    assert.equal(policy.traceAllowed(mutations, 'desktop.mutation.hold'), false);
+    assert.equal(policy.traceAllowed(mutations, 'desktop.mutation.hold', {result: 'error'}), true);
+    assert.equal(policy.traceAllowed({...mutations, verbose: true}, 'desktop.mutation.wait'), true);
+    assert.equal(policy.traceAllowed(mutations, 'desktop.draw'), false);
+});

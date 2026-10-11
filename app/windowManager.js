@@ -195,7 +195,7 @@ const WindowManager = class {
                             this._geometryNeedsRecovery = false;
                             this._lastAppliedGeometry = geometry;
                             this._lastReceivedDesktopUpdate = nextUpdate;
-                        }
+                        }, 'geometry-change'
                     );
                     lastError = null;
                 } catch (e) {

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 export const TRACE_OPERATIONS = [
-    'startup', 'shutdown', 'windows', 'widgets', 'files', 'icons',
+    'startup', 'shutdown', 'windows', 'widgets', 'files', 'icons', 'desktop-mutation',
     'drag-drop', 'shell-drag-drop', 'clipboard', 'copy', 'paste', 'paste-as-link', 'file-operations',
 ];
 
@@ -31,6 +31,8 @@ export function parseTraceConfiguration(text) {
  * @param {object} details
  */
 export function traceCategory(stage, details = {}) {
+    if (stage.startsWith('desktop.mutation.'))
+        return 'desktop-mutation';
     if (stage.startsWith('shell.drag.'))
         return 'shell-drag-drop';
     if (/destroy|terminate|shutdown|disable|unmap|unrealize/.test(stage))
@@ -77,7 +79,7 @@ export function traceAllowed(configuration, stage, details = {}, category = trac
         (stage === 'content.decoded' && category === 'drag-drop' ||
          stage === 'content.clipboard.decoded' && ['clipboard', 'paste', 'paste-as-link'].includes(category));
     return configuration.verbose || decoded || details.result === 'error' || /error|cancel|reject|\.slow$/.test(stage) ||
-        !/firstSnapshot|placement\.|stream\.open|bytes\.read|text\.decoded|\.read$|\.decoded$|\.queue$|\.mutation$/.test(stage);
+        !/desktop\.mutation\.(wait|hold)$|firstSnapshot|placement\.|stream\.open|bytes\.read|text\.decoded|\.read$|\.decoded$|\.queue$|\.mutation$/.test(stage);
 }
 
 /**

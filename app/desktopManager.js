@@ -122,6 +122,9 @@ const DesktopManager = class {
         this._displayList = [];
         this._desktopUpdateQueue = Promise.resolve();
         this._pendingIconSizeDirection = null;
+        this._desktopMutationSequence = 0;
+        this._desktopMutationOwner = null;
+        this._desktopMutationPending = new Map();
         // Track last seen keyboard modifier state so accelerators can query it
         this._lastModifierState = 0;
         this.ignoreKeys = this.Enums.IgnoreKeys.map(_k => Gdk[_k]);
@@ -179,26 +182,61 @@ const DesktopManager = class {
         return activeWindow;
     }
 
-    runSerializedDesktopMutation(updateFn) {
-        // Run desktop updates one at a time. Each call keeps its own turn, so
-        // this serializes updates but does not merge them into a single call.
-        //
-        // Callers must pass a function with the correct `this` binding already
-        // applied; `then()` invokes it directly.
-        const queued = beginTrace('desktop.queue', {operation: updateFn.name});
-        const nextUpdate = this._desktopUpdateQueue.then(() => {
+    runSerializedDesktopMutation(updateFn, trigger = 'unspecified') {
+        // Preserve every queued call and keep failures visible to its caller.
+        const details = {
+            mutationId: ++this._desktopMutationSequence,
+            trigger, operation: updateFn.name,
+        };
+        this._desktopMutationPending.set(details.mutationId, details);
+        const updateState = () => {
+            const owner = this._desktopMutationOwner;
+            for (const entry of this._desktopMutationPending.values()) {
+                Object.assign(entry, {
+                    locked: Boolean(owner), ownerId: owner?.mutationId ?? null,
+                    ownerTrigger: owner?.trigger ?? null,
+                    waitingCount: this._desktopMutationPending.size - (owner ? 1 : 0),
+                });
+            }
+        };
+        updateState();
+        trace('desktop.mutation.queued', details);
+        const queuedAt = GLib.get_monotonic_time();
+        const queued = beginTrace('desktop.mutation.wait', details);
+        const nextUpdate = this._desktopUpdateQueue.then(async () => {
             queued();
-            return traceAsync('desktop.mutation', updateFn, {operation: updateFn.name});
+            this._desktopMutationOwner = details;
+            updateState();
+            const acquiredAt = GLib.get_monotonic_time();
+            details.wait_ms = Math.round((acquiredAt - queuedAt) / 1000);
+            trace('desktop.mutation.acquired', details);
+            const held = beginTrace('desktop.mutation.hold', details);
+            let result = 'complete';
+            let error;
+            try {
+                return await updateFn();
+            } catch (e) {
+                result = 'error';
+                error = String(e);
+                throw e;
+            } finally {
+                this._desktopMutationOwner = null;
+                this._desktopMutationPending.delete(details.mutationId);
+                updateState();
+                Object.assign(details, {
+                    locked: false, ownerId: null, ownerTrigger: null,
+                    waitingCount: this._desktopMutationPending.size,
+                    held_ms: Math.round((GLib.get_monotonic_time() - acquiredAt) / 1000),
+                });
+                held(result, {error});
+                trace('desktop.mutation.released', {...details, result, error});
+            }
         });
-
-        // Keep the queue chain alive even if one update fails; callers still
-        // get the rejection from `nextUpdate`.
         this._desktopUpdateQueue = nextUpdate.catch(() => {});
-
         return nextUpdate;
     }
 
-    _runSerializedDrawDesktop(fileList, layoutRequest = {}) {
+    _runSerializedDrawDesktop(fileList, layoutRequest = {}, trigger) {
         return this.runSerializedDesktopMutation(async () => {
             if (this.windowsPromiseResolve || !fileList)
                 return;
@@ -218,7 +256,7 @@ const DesktopManager = class {
             }
 
             await this._drawAndRememberDesktop(fileList, layoutRequest);
-        });
+        }, trigger);
     }
 
     async _drawAndRememberDesktop(fileList, layoutRequest) {
@@ -272,7 +310,8 @@ const DesktopManager = class {
         };
 
         await this.runSerializedDesktopMutation(
-            this._displayStartupDesktop.bind(this, fileList, layoutRequest)
+            this._displayStartupDesktop.bind(this, fileList, layoutRequest),
+            'startup-draw'
         ).catch(e => logError(e));
 
         // First intitiation complete, valid file read from
@@ -1523,7 +1562,7 @@ const DesktopManager = class {
                 this._finishRelayoutGlides();
                 throw error;
             }
-        });
+        }, 'sort-by-position');
     }
 
     _rememberArrangedLayout() {
@@ -1784,7 +1823,7 @@ const DesktopManager = class {
         const layoutRequest = {operationFlags: {redisplay: true}};
         const fileList = [...this.desktopMonitor.fileList];
 
-        await this._runSerializedDrawDesktop(fileList, layoutRequest).catch(e => {
+        await this._runSerializedDrawDesktop(fileList, layoutRequest, 'redraw').catch(e => {
             console.error(
                 `Error while redrawing desktop: ${e.message}\n${e.stack}`
             );
@@ -1802,7 +1841,7 @@ const DesktopManager = class {
         const layoutRequest = {operationFlags: {initialRead: true}};
         const fileList = [...this.desktopMonitor.fileList];
 
-        await this._runSerializedDrawDesktop(fileList, layoutRequest).catch(e => {
+        await this._runSerializedDrawDesktop(fileList, layoutRequest, 'folder-refresh').catch(e => {
             console.error(`Error while refreshing desktop: ${e.message}`);
         });
     }
@@ -1851,7 +1890,7 @@ const DesktopManager = class {
                     this._finishRelayoutGlides();
                     throw error;
                 }
-            });
+            }, 'preference-keep-arranged');
         }
     }
 
@@ -1869,7 +1908,7 @@ const DesktopManager = class {
                     this._finishRelayoutGlides();
                     throw error;
                 }
-            });
+            }, 'preference-unstacked-types');
         }
     }
 
@@ -1889,7 +1928,7 @@ const DesktopManager = class {
                 this._finishRelayoutGlides();
                 throw error;
             }
-        });
+        }, 'preference-keep-stacked');
     }
 
     _getStackMarkerMap() {
@@ -1911,7 +1950,7 @@ const DesktopManager = class {
                 this._finishRelayoutGlides();
                 throw error;
             }
-        });
+        }, 'preference-sort-order');
     }
 
     async onIconSizeChanged(direction) {
@@ -1927,7 +1966,7 @@ const DesktopManager = class {
 
         await this._runSerializedDrawDesktop(fileList, {
             operationFlags: {initialRead: true},
-        });
+        }, 'preference-icon-size');
     }
 
     async _drawDesktopAfterIconSizeChange(fileList, layoutRequest, direction) {

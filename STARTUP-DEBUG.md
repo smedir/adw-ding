@@ -65,7 +65,8 @@ This is the complete configuration with all accepted keys and all available oper
     "copy",
     "paste",
     "paste-as-link",
-    "file-operations"
+    "file-operations",
+    "desktop-mutation"
   ],
   "verbose": true,
   "payloadPreviews": true
@@ -115,7 +116,8 @@ The following JSON Schema describes the accepted input. It is a schema reference
           "copy",
           "paste",
           "paste-as-link",
-          "file-operations"
+          "file-operations",
+          "desktop-mutation"
         ]
       }
     },
@@ -141,7 +143,8 @@ The `operations` array accepts the following exact strings. Select any combinati
 * **`shutdown`** — Manager termination, extension disable, destruction, window unmap/unrealize and widget backend shutdown requests, plus the pre-cancellation `shutdown.summary`. Generic teardown events take precedence over their usual windows/widgets/files/clipboard groups. Shell drag cleanup remains under `shell-drag-drop`.
 * **`windows`** — `windows.*`, `grid.*`, `geometry.*`, Shell window policy/management and Shell geometry delivery: creation, mapping, allocation, readiness/fallback and compositor policy observations. Generic teardown events belong to `shutdown`.
 * **`widgets`** — Widget state loading, startup/layout, widget window events and backend selection, launch, protocol responsiveness, disconnection and process exit. Generic destruction/shutdown events belong to `shutdown`.
-* **`files`** — Desktop folder monitoring, enumeration/metadata updates, refresh requests, desktop draw results and queue/mutation events. It does not enable file-transfer commands; those follow their transfer scope or `file-operations`.
+* **`files`** — Desktop folder monitoring, enumeration/metadata updates, refresh requests, desktop draw results. It does not enable file-transfer commands; those follow their transfer scope or `file-operations`.
+* **`desktop-mutation`** — Serialized desktop update requests, lock acquisition/release, trigger, mutation ID, current owner, waiting count, wait/hold durations and errors. Outstanding wait/hold spans emit slow diagnostics after 1,000 ms. Verbose mode includes their begin/completion records. Independent of `files`.
 * **`icons`** — Individual icon creation, loading, first snapshot, placement waits and placement resolution. Generic destruction belongs to `shutdown`. Normal verbosity suppresses intermediate snapshots and placement events.
 * **`drag-drop`** — Desktop GTK drop offers, acceptance, classification, action/destination selection, execution, native finish and release. Its registered transfer scope also selects related content reads/decoding, placement, local writes/link creation and remote file-operation replies. It does not select Shell dock/actor discovery.
 * **`shell-drag-drop`** — The Shell drag path in `app/gnomeShellDragDrop.js`, the app's extension-control D-Bus calls and the extension's service/hover handlers in `dingManager.js`. Selects target queries/results, actor/delegate matching, hover/cursor decisions, spring-open decisions and drop outcomes/cleanup. File operations dispatched by a registered Shell drag scope also follow this selection.
@@ -173,6 +176,7 @@ The names below are emitted into the log as the JSON `stage` field in `DING-STAR
 | --- | --- | --- |
 | `trace.configuration` | No selector required; emitted even when `operations` is empty. | The process-local active configuration: app ID, file path, mode, selected operations, verbosity and payload-preview setting. |
 | `<stage>.slow`, for example `content.bytes.read.slow` | The operation owning that traced span. | A span is still outstanding after 1,000 ms, with span/transfer IDs, original stage and elapsed waiting time. |
+| `desktop.mutation.*` | `desktop-mutation`. | Queued/acquired/released lock state, request trigger and owner, waiting count, wait/hold durations and failures; wait/hold slow events after one second. |
 | `operations.remote` | The originating `drag-drop`, `shell-drag-drop`, `paste` or `paste-as-link` scope when present; otherwise `file-operations`. | Copy/move request begins, then receives a D-Bus reply or encounters an availability/dispatch error. |
 | `widget.backend.*` | `widgets`; `widget.backend.shutdown` uses `shutdown`. | Backend selection, launch attempt, spawned PID, protocol responsiveness, disconnection, actual exit status/signal and shutdown request state. |
 | `shutdown.summary` | `shutdown`. | Outstanding diagnostic spans, read spans, traced transfer IDs, active drop sessions, pending clipboard work and chooser state before cancellation. |
@@ -236,7 +240,7 @@ The Shell forwards subprocess output, so the PID inside each JSON record is more
 - `shell.*` records session readiness, D-Bus name ownership, geometry delivery, child creation/exit/respawn, and management of desktop/widget windows.
 - `files.*` records monitor registration/events, refresh overlap, enumeration, metadata queries, cancellations, errors, and result counts.
 - `windows.*` and `grid.*` distinguish creation, mapping, allocation, the existing two-second fallback, and the first overlay snapshot.
-- `desktop.queue` separates queued operations from running `desktop.mutation`.
+- `desktop.mutation.queued`, `desktop.mutation.acquired` and `desktop.mutation.released` show queue requests and lock ownership under the separate `desktop-mutation` selector.
 - `icon.load`, `icon.placement.wait`, and `icon.placement.resolved` identify each anonymous item and distinguish snapshot completion from destruction or the cannot-be-shown fallback.
 - `widgets.*` and `widget.window.*` show widget state loading, layout, and pinned window mapping.
 - `startup.state` reports window/container/overlay allocations and pending icon state at 5, 15, and 30 seconds. `startup.pending` gives each outstanding span and how long it has waited. Timers cannot report while the main thread is blocked.
@@ -283,3 +287,13 @@ Normal mode suppresses unchanged targets/results/cursor decisions. Verbose mode 
 ## Maintaining the branch
 
 Keep diagnostics on `debug/startup-branch` and rebase its committed changes onto the latest `main` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
+
+## Desktop mutation lock diagnostics
+
+Use `{"operations":["desktop-mutation"]}` to trace only serialized desktop updates. The lock is the existing promise queue: every request keeps its turn, and failures release ownership before the next request runs.
+
+`desktop.mutation.queued` records a request and the current lock owner; `desktop.mutation.acquired` records ownership with `locked: true`; `desktop.mutation.released` records `locked: false`, success/error and hold duration. `mutationId` identifies the request, `ownerId` and `ownerTrigger` identify the current holder, `waitingCount` excludes the holder, `wait_ms` measures time until acquisition, and `held_ms` measures execution time. An unlocked release can still have waiting requests; the next request acquires in the following promise turn.
+
+Triggers are `startup-draw`, `redraw` (appearance/theme or drag redisplay), `folder-refresh` (updated folder contents), `sort-by-position`, `geometry-change`, `preference-keep-arranged`, `preference-unstacked-types`, `preference-keep-stacked`, `preference-sort-order`, and `preference-icon-size`. Callers without an explicit trigger are labeled `unspecified`; `operation` also records the callback function name.
+
+`desktop.mutation.wait.slow` reports a request waiting at least 1,000 ms, including the current owner's ID/trigger and waiting count. `desktop.mutation.hold.slow` reports a holder still running after 1,000 ms. Each fires once per span; these diagnostics do not time out, cancel or unlock work. Set `verbose` to `true` to include `desktop.mutation.wait` and `desktop.mutation.hold` begin/completion records. Payload previews do not change these records.
