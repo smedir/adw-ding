@@ -214,7 +214,10 @@ const DesktopManager = class {
             let result = 'complete';
             let error;
             try {
-                return await updateFn();
+                const value = await updateFn();
+                if (details.drawOutcome === 'skipped')
+                    result = 'skipped';
+                return value;
             } catch (e) {
                 result = 'error';
                 error = String(e);
@@ -1039,8 +1042,20 @@ const DesktopManager = class {
 
     async _drawDesktop(fileList, layoutRequest) {
         trace('desktop.draw.begin', {count: fileList?.length ?? null});
-        if (this.windowsPromiseResolve || !fileList)
+        if (this.windowsPromiseResolve || !fileList) {
+            const skipReasons = [];
+            if (this.windowsPromiseResolve)
+                skipReasons.push('waiting-for-startup');
+            if (!fileList)
+                skipReasons.push('no-file-list');
+            if (this._desktopMutationOwner) {
+                Object.assign(this._desktopMutationOwner, {
+                    drawOutcome: 'skipped', skipReasons,
+                });
+            }
+            trace('desktop.draw.skipped', {waitingForWindows: Boolean(this.windowsPromiseResolve), nullFileList: !fileList, skipReasons});
             return;
+        }
 
         const {operationFlags} = layoutRequest;
         const selectedFiles = this.getCurrentSelectionAsUri();
@@ -1103,6 +1118,8 @@ const DesktopManager = class {
         //* Reposition open Menus, renameFileItem pop up's **//
         //* Any task after complete desktop draw can now be done *//
         this._refreshMenus();
+        if (this._desktopMutationOwner)
+            this._desktopMutationOwner.drawOutcome = 'complete';
     }
 
     _refreshMenus() {
