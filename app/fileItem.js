@@ -442,7 +442,7 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
         if (this._isDirectory) {
             try {
-                DBusUtils.RemoteFileOperations.ShowFolderRemote(this.file.get_uri(), 0, null);
+                DBusUtils.RemoteFileOperations.ShowFolderRemote(this.file.get_uri());
                 return;
             } catch (err) {
                 console.log(`Couldn't launch default file manager to open a folder: ${err.message}\n${err}`);
