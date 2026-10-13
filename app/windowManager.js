@@ -137,6 +137,7 @@ const WindowManager = class {
                                 return;
 
                             const desktopList = nextUpdate.recursiveUnpack();
+                            this.validateDesktopInfo(desktopList);
                             try {
                                 await this._applyGridWindowsUpdate(desktopList);
                             } catch (e) {
@@ -167,6 +168,30 @@ const WindowManager = class {
 
         if (this._pendingGridWindowsUpdate != null)
             await this.updateGridWindows(this._pendingGridWindowsUpdate);
+    }
+
+    validateDesktopInfo(desktopList) {
+        if (!Array.isArray(desktopList) || desktopList.length === 0)
+            throw new TypeError('Expected a non-empty desktop list');
+
+        const fields = ['x', 'y', 'width', 'height', 'zoom',
+            'marginTop', 'marginBottom', 'marginLeft', 'marginRight'];
+        const monitorIndices = new Set();
+        for (const desktop of desktopList) {
+            if (!desktop || typeof desktop !== 'object' || Array.isArray(desktop) ||
+                !fields.every(field => Number.isFinite(desktop[field])) ||
+                desktop.width <= 0 || desktop.height <= 0 || desktop.zoom <= 0 ||
+                (desktop.scaleFactor !== undefined &&
+                    (!Number.isFinite(desktop.scaleFactor) || desktop.scaleFactor <= 0)) ||
+                !Number.isInteger(desktop.monitorIndex) || desktop.monitorIndex < 0 ||
+                monitorIndices.has(desktop.monitorIndex) ||
+                !Number.isInteger(desktop.primaryMonitor) || desktop.primaryMonitor < 0 ||
+                desktop.primaryMonitor >= desktopList.length ||
+                desktop.primaryMonitor !== desktopList[0].primaryMonitor)
+                throw new TypeError('Invalid desktop geometry');
+
+            monitorIndices.add(desktop.monitorIndex);
+        }
     }
 
     async _applyGridWindowsUpdate(newdesktoplist) {
@@ -316,7 +341,7 @@ const WindowManager = class {
 
         // Find the new primary monitor
         this._primaryScreen = this._desktopList[this._primaryIndex] ?? null;
-        this._primaryMonitorIndex = this._primaryScreen.monitorIndex ?? null;
+        this._primaryMonitorIndex = this._primaryScreen?.monitorIndex ?? null;
 
         const previousScaleFactor = this._priorScaleFactor;
         const currentScaleFactor = this._desktopList[0]?.scaleFactor ?? null;

@@ -31,6 +31,7 @@ function fixture() {
     manager._gridWindowsUpdatePromise = null;
     manager._lastAppliedGeometry = null;
     manager._desktopManager = {runSerializedDesktopMutation: callback => Promise.resolve().then(callback)};
+    manager.validateDesktopInfo = () => {};
     const applied = [];
     manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));
     return {manager, applied};
@@ -95,6 +96,7 @@ test('different variants are applied and replace the cached geometry', async () 
 function realApplyFixture() {
     const {manager} = fixture();
     delete manager._applyGridWindowsUpdate;
+    delete manager.validateDesktopInfo;
     const area = {
         x: 0, y: 0, width: 1920, height: 1080, zoom: 1,
         scaleFactor: 1, monitorIndex: 0, primaryMonitor: 0,
@@ -141,6 +143,14 @@ test('identical geometry rebuilds after a partial apply failure and retries fail
     assert.equal(manager._lastAppliedGeometry, geometry);
 });
 
+test('empty geometry and absent primary monitor do not throw during change calculation', () => {
+    const {manager, area} = realApplyFixture();
+    assert.doesNotThrow(() => manager._computeDesktopChangeInfo([]));
+    assert.equal(manager._primaryMonitorIndex, null);
+    assert.doesNotThrow(() => manager._computeDesktopChangeInfo([{...area, primaryMonitor: 9}]));
+    assert.equal(manager._primaryMonitorIndex, null);
+});
+
 test('successful pending recovery resolves the shared drain after an earlier failure', async () => {
     const {manager} = fixture();
     let pending;
@@ -155,4 +165,31 @@ test('successful pending recovery resolves the shared drain after an earlier fai
     await pending;
     assert.equal(manager._lastAppliedGeometry.value, 'B');
     assert.equal(manager._geometryNeedsRecovery, false);
+});
+
+
+test('desktop validation accepts supported payloads and rejects invalid fields', () => {
+    const {manager, area} = realApplyFixture();
+    const {scaleFactor: unusedScaleFactor, ...commandLineArea} = area;
+    assert.doesNotThrow(() => manager.validateDesktopInfo([commandLineArea]));
+    assert.doesNotThrow(() => manager.validateDesktopInfo([area, {...area, monitorIndex: 1, x: -1920}]));
+    for (const payload of [null, [], [null], ['invalid'], [area, area],
+        [{...area, width: 0}], [{...area, zoom: -1}], [{...area, x: NaN}],
+        [{...area, marginTop: undefined}], [{...area, height: '1080'}],
+        [{...area, scaleFactor: Infinity}], [{...area, primaryMonitor: 1}],
+        [{...area, monitorIndex: 0.5}]])
+        assert.throws(() => manager.validateDesktopInfo(payload), /desktop/i);
+});
+
+test('invalid received geometry preserves cache and recovery state', async () => {
+    const {manager, area} = realApplyFixture();
+    const initial = new Variant(area);
+    manager._lastAppliedGeometry = initial;
+    manager._applyGridWindowsUpdate = () => assert.fail('invalid geometry must not apply');
+    await assert.rejects(manager.updateGridWindows(new Variant({...area, width: 0})), /Invalid desktop geometry/);
+    assert.equal(manager._lastAppliedGeometry, initial);
+    assert.equal(manager._geometryNeedsRecovery, false);
+    manager._geometryNeedsRecovery = true;
+    await assert.rejects(manager.updateGridWindows(new Variant(null)), /Invalid desktop geometry/);
+    assert.equal(manager._geometryNeedsRecovery, true);
 });
