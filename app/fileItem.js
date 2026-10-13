@@ -440,12 +440,12 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             this._launchAppImageFile(context, fileList);
 
 
-        if (this._isDirectory && this._desktopManager.useNemo) {
+        if (this._isDirectory) {
             try {
-                DesktopIconsUtil.trySpawn(GLib.get_home_dir(), ['nemo', this.file.get_uri()], DesktopIconsUtil.getFilteredEnviron());
+                DBusUtils.RemoteFileOperations.ShowFolderRemote(this.file.get_uri(), 0, null);
                 return;
             } catch (err) {
-                console.log(`Couldn't launch Nemo: ${err.message}\n${err}`);
+                console.log(`Couldn't launch default file manager to open a folder: ${err.message}\n${err}`);
             }
         }
 
