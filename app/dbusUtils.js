@@ -482,7 +482,7 @@ class DbusOperationsManager {
             return;
         }
         this.freeDesktopFileManager.proxy.ShowFoldersRemote([folderToShow],
-            this._getStartupId(folderToShow, timestamp),
+            this._getStartupId([folderToShow], timestamp),
             (result, error) => {
                 if (callback)
                     callback(result, error);
