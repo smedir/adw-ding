@@ -10,8 +10,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-09-14 15:48+0000\n"
-"Last-Translator: Anonymous <noreply@weblate.org>\n"
+"PO-Revision-Date: 2026-10-15 13:58+0000\n"
+"Last-Translator: Daniel Östervall <snotax@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/sv/>\n"
 "Language: sv\n"
@@ -19,37 +19,31 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2026.11.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
-#, fuzzy
 msgid "Desktop"
 msgstr "Skrivbord"
 
 #: app/adwPreferencesWindow.js:176 app/adwPreferencesWindow.js:177
-#, fuzzy
 msgid "Files"
 msgstr "Filer"
 
 #: app/adwPreferencesWindow.js:181 app/adwPreferencesWindow.js:182
 #: app/adwPreferencesWindow.js:212
-#, fuzzy
 msgid "Tweaks"
-msgstr "Tweaks"
+msgstr "Justeringar"
 
 #: app/adwPreferencesWindow.js:186 app/adwPreferencesWindow.js:187
-#, fuzzy
 msgid "About"
-msgstr "Handla om"
+msgstr "Om"
 
 #: app/adwPreferencesWindow.js:197
-#, fuzzy
 msgid "Desktop Settings"
 msgstr "Skrivbordsinställningar"
 
 # TODO: *ON* the desktop?
 #: app/adwPreferencesWindow.js:198
-#, fuzzy
 msgid "Settings for the Desktop Program"
 msgstr "Inställningar för skrivbordsprogrammet"
 
@@ -64,73 +58,59 @@ msgid "Desktop volumes display"
 msgstr "Skrivbordsvolymer visas"
 
 #: app/adwPreferencesWindow.js:207
-#, fuzzy
 msgid "Files Settings"
 msgstr "Filinställningar"
 
 #: app/adwPreferencesWindow.js:208
-#, fuzzy
 msgid "Settings shared with Gnome Files"
-msgstr "Inställningar som delas med Gnome Files"
+msgstr "Inställningar delade med Gnome Filer"
 
 #: app/adwPreferencesWindow.js:213
-#, fuzzy
 msgid "Miscellaneous Tweaks"
-msgstr "Diverse tweaks"
+msgstr "Diverse justeringar"
 
 # TODO: *ON* the desktop?
 #: app/adwPreferencesWindow.js:224
-#, fuzzy
 msgid "Size for the desktop icons"
-msgstr "Storlek för skrivbordsikonerna"
+msgstr "Skrivbordsikonernas storlek"
 
 #: app/adwPreferencesWindow.js:226
-#, fuzzy
 msgid "Tiny"
 msgstr "Mycket liten"
 
 #: app/adwPreferencesWindow.js:227
-#, fuzzy
 msgid "Small"
-msgstr "Små"
+msgstr "Liten"
 
 #: app/adwPreferencesWindow.js:228
-#, fuzzy
 msgid "Standard"
 msgstr "Standard"
 
 #: app/adwPreferencesWindow.js:229
-#, fuzzy
 msgid "Large"
 msgstr "Stor"
 
 #: app/adwPreferencesWindow.js:234
-#, fuzzy
 msgid "New icons alignment"
-msgstr "Ny ikonjustering"
+msgstr "Justering för nya ikoner"
 
 #: app/adwPreferencesWindow.js:236
-#, fuzzy
 msgid "Top left corner"
 msgstr "Övre vänstra hörnet"
 
 #: app/adwPreferencesWindow.js:237
-#, fuzzy
 msgid "Top right corner"
-msgstr "Översta högra hörnet"
+msgstr "Övre högra hörnet"
 
 #: app/adwPreferencesWindow.js:238
-#, fuzzy
 msgid "Bottom left corner"
 msgstr "Nedre vänstra hörnet"
 
 #: app/adwPreferencesWindow.js:239
-#, fuzzy
 msgid "Bottom right corner"
 msgstr "Nedre högra hörnet"
 
 #: app/adwPreferencesWindow.js:242
-#, fuzzy
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Lägg till nya ikoner till sekundära bildskärmar först, om tillgängliga"
 
@@ -142,7 +122,6 @@ msgstr "Visa den personliga mappen på skrivbordet"
 
 # TODO: *ON* the desktop?
 #: app/adwPreferencesWindow.js:245
-#, fuzzy
 msgid "Show the trash icon on the desktop"
 msgstr "Visa papperskorgen på skrivbordet"
 
@@ -157,7 +136,6 @@ msgid "Show network drives on the desktop"
 msgstr "Visa nätverksenheter på skrivbordet"
 
 #: app/adwPreferencesWindow.js:248
-#, fuzzy
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Lägg till nya enheter på den motsatta sidan av skrivbordet"
 
@@ -187,39 +165,32 @@ msgid "Action to Open Items"
 msgstr "Åtgärd för att öppna objekt"
 
 #: app/adwPreferencesWindow.js:259
-#, fuzzy
 msgid "Single click"
-msgstr "Ett enda klick"
+msgstr "Enkelklick"
 
 #: app/adwPreferencesWindow.js:260
-#, fuzzy
 msgid "Double click"
-msgstr "Dubbelklicka"
+msgstr "Dubbelklick"
 
 #: app/adwPreferencesWindow.js:264
-#, fuzzy
 msgid "Show image thumbnails"
-msgstr "Visa bildminiatyrer"
+msgstr "Visa miniatyrbilder"
 
 #: app/adwPreferencesWindow.js:266
-#, fuzzy
 msgid "Always"
 msgstr "Alltid"
 
 #: app/adwPreferencesWindow.js:267
-#, fuzzy
 msgid "On this computer only"
-msgstr "Endast på den här datorn"
+msgstr "Endast på denna dator"
 
 #: app/adwPreferencesWindow.js:268
-#, fuzzy
 msgid "Never"
 msgstr "Aldrig"
 
 #: app/adwPreferencesWindow.js:270
-#, fuzzy
 msgid "Show a context menu item to delete permanently"
-msgstr "Visa en snabbmeny som ska raderas permanent"
+msgstr "Visa ett menyalternativ för att radera permanent"
 
 #: app/adwPreferencesWindow.js:271
 #, fuzzy
@@ -338,9 +309,8 @@ msgid "Extracting files"
 msgstr "Extrahera filer"
 
 #: app/autoAr.js:220
-#, fuzzy
 msgid "Compressing files"
-msgstr "Komprimera filer"
+msgstr "Komprimerar filer"
 
 #: app/autoAr.js:291 app/autoAr.js:620 app/desktopManager.js:802
 #: app/desktopManager.js:1243 app/fileItemMenu.js:633
@@ -358,12 +328,10 @@ msgid "Removing partial file '${outputFile}'"
 msgstr "Tar bort delfilen '${outputFile}'"
 
 #: app/autoAr.js:373
-#, fuzzy
 msgid "Creating destination folder"
 msgstr "Skapar målmapp"
 
 #: app/autoAr.js:405
-#, fuzzy
 msgid "Extracting files into '${outputPath}'"
 msgstr "Extraherar filer till '${outputPath}'"
 
@@ -378,17 +346,14 @@ msgid "Extracting '${fullPathFile}' has been completed."
 msgstr "Extraheringen av '${fullPathFile}' har slutförts."
 
 #: app/autoAr.js:442
-#, fuzzy
 msgid "Extraction cancelled"
 msgstr "Extraktion avbruten"
 
 #: app/autoAr.js:443
-#, fuzzy
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
 msgstr "Att extrahera '${fullPathFile}' har avbrutits av användaren."
 
 #: app/autoAr.js:453
-#, fuzzy
 msgid "Passphrase required for ${filename}"
 msgstr "Lösenfras krävs för ${filename}"
 
@@ -398,37 +363,30 @@ msgid "Error during extraction"
 msgstr "Fel under extraktion"
 
 #: app/autoAr.js:483
-#, fuzzy
 msgid "Compressing files into '${outputFile}'"
 msgstr "Komprimerar filer till '${outputFile}'"
 
 #: app/autoAr.js:496
-#, fuzzy
 msgid "Compression completed"
 msgstr "Kompressionen klar"
 
 #: app/autoAr.js:497
-#, fuzzy
 msgid "Compressing files into '${outputFile}' has been completed."
 msgstr "Komprimeringen av filer till '${outputFile}' har slutförts."
 
 #: app/autoAr.js:501 app/autoAr.js:508
-#, fuzzy
 msgid "Cancelled compression"
 msgstr "Avbruten komprimering"
 
 #: app/autoAr.js:502
-#, fuzzy
 msgid "The output file '${outputFile}' already exists."
 msgstr "Utdatafilen '${outputFile}' finns redan."
 
 #: app/autoAr.js:509
-#, fuzzy
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
 msgstr "Att komprimera filer till '${outputFile}' har avbrutits av användaren."
 
 #: app/autoAr.js:512
-#, fuzzy
 msgid "Error during compression"
 msgstr "Fel under komprimering"
 
@@ -458,7 +416,6 @@ msgid "Compatible with all operating systems."
 msgstr "Kompatibel med alla operativsystem."
 
 #: app/autoAr.js:694
-#, fuzzy
 msgid "Password protected .zip, must be installed on Windows and Mac."
 msgstr "Lösenordsskyddad .zip, måste installeras på Windows och Mac."
 
@@ -473,9 +430,8 @@ msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "Mindre arkiv men måste installeras på Windows och Mac."
 
 #: app/desktopManager.js:134
-#, fuzzy
 msgid "GNOME Files not found"
-msgstr "GNOME-filer hittades inte"
+msgstr "GNOME Filer hittades inte"
 
 #: app/desktopManager.js:135
 #, fuzzy
@@ -512,7 +468,6 @@ msgid "Could not create symbolic link"
 msgstr "Det gick inte att skapa symbolisk länk"
 
 #: app/desktopManager.js:1199
-#, fuzzy
 msgid "Clear current selection before new search"
 msgstr "Rensa aktuellt val innan ny sökning"
 
@@ -521,9 +476,8 @@ msgid "Find Files on Desktop"
 msgstr "Hitta filer på skrivbordet"
 
 #: app/desktopManager.js:1500
-#, fuzzy
 msgid "Name"
-msgstr "namn"
+msgstr "Namn"
 
 #: app/desktopManager.js:1501
 #, fuzzy
@@ -556,9 +510,8 @@ msgid "Keep Stacked by Type…"
 msgstr "Håll staplade efter typ…"
 
 #: app/desktopManager.js:1512
-#, fuzzy
 msgid "Sort Home/Drives/Trash…"
-msgstr "Sortera hem/enheter/sopor…"
+msgstr "Sortera hem/enheter/papperskorgen…"
 
 #: app/desktopManager.js:1517 app/desktopManager.js:2536
 msgid "New Folder"
@@ -589,7 +542,6 @@ msgid "Arrange Icons"
 msgstr "Arrangera ikonerna"
 
 #: app/desktopManager.js:1541
-#, fuzzy
 msgid "Arrange By…"
 msgstr "Ordna efter…"
 
@@ -608,18 +560,16 @@ msgid "Change Background…"
 msgstr "Ändra bakgrund…"
 
 #: app/desktopManager.js:1557
-#, fuzzy
 msgid "Desktop Icon Settings"
-msgstr "Inställningar för skrivbordsikon"
+msgstr "Skrivbordsikoninställningar"
 
 #: app/desktopManager.js:1558
 msgid "Display Settings"
 msgstr "Visningsinställningar"
 
 #: app/desktopManager.js:1601
-#, fuzzy
 msgid "Preferences Window is Open"
-msgstr "Fönstret med inställningar är öppet"
+msgstr "Inställningsfönstret är öppet"
 
 #: app/desktopManager.js:1601
 #, fuzzy
@@ -631,17 +581,14 @@ msgid "Settings"
 msgstr "Inställningar"
 
 #: app/desktopManager.js:2559
-#, fuzzy
 msgid "Folder Creation Failed"
 msgstr "Det gick inte att skapa mappar"
 
 #: app/desktopManager.js:2560
-#, fuzzy
 msgid "Could not create folder"
 msgstr "Det gick inte att skapa mappen"
 
 #: app/desktopManager.js:2603
-#, fuzzy
 msgid "Template Creation Error"
 msgstr "Fel vid skapande av mall"
 
@@ -674,7 +621,6 @@ msgid "There is no application installed to open \"{foo}\" type of files"
 msgstr "Det finns inget program installerat för att öppna \"{foo}\"-filer"
 
 #: app/fileItem.js:344 app/gnomeShellDragDrop.js:228
-#, fuzzy
 msgid "Could not open File"
 msgstr "Kunde inte öppna filen"
 
@@ -842,7 +788,6 @@ msgid "Email to..."
 msgstr "Mejla till..."
 
 #: app/fileItemMenu.js:397
-#, fuzzy
 msgid "Send to Mobile Device"
 msgstr "Skicka till mobil enhet"
 
