@@ -77,7 +77,7 @@ const DesktopManager = class {
             new DesktopDropOperations.DesktopDropOperations(this);
         this.dragManager = new DragManager.DragManager(this);
         this.clipboardManager = new ClipboardManager(this);
-        this.layoutManager = new LayoutManager();
+        this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
             asDesktop,
@@ -330,6 +330,8 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
+        this.layoutManager.stopLayoutManager();
+        this._stopWidgetDisplay();
         this.windowManager.stopDragHandling();
         this.clipboardManager.destroy();
         this.dragManager.destroy();
@@ -349,7 +351,6 @@ const DesktopManager = class {
             this._displayList.forEach(f => f.onDestroy());
         }
 
-        this._stopWidgetDisplay();
         this.windowManager.destroyDesktops();
     }
 

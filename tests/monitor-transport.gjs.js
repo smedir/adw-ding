@@ -44,8 +44,22 @@ producer.visibleArea = {getMonitorGeometry: () => ({
 })};
 
 const manager = Object.create(Manager.prototype);
-const Layout = eval(`(${read('app/layoutManager.js').replace('export class LayoutManager', 'class LayoutManager')})`);
-const layoutManager = new Layout();
+const Layout = eval(`(${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`);
+let finishStorageRead;
+const storageRead = new Promise(resolve => { finishStorageRead = resolve; });
+let finishStorageWrite;
+const storageWrite = new Promise(resolve => { finishStorageWrite = resolve; });
+let storageReadFinished = false;
+const layoutManager = new Layout({
+    getLayoutsStateFile: () => 'test-layouts.json',
+    readJsonFile: async () => {
+        const state = await storageRead;
+        storageReadFinished = true;
+        return state;
+    },
+    writeJsonFile: () => storageWrite,
+});
+const storageReady = layoutManager._loadProfilesPromise;
 manager._desktopManager = {
     runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
     layoutManager,
@@ -100,7 +114,11 @@ let failure = null;
     await manager.updateGridWindows(snapshot);
     assert(applied.length === 1, 'identity-only update recomputed geometry');
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
-    assert(layoutManager.profile.monitors[0].members.length === 2, 'layout manager missed identity-only update');
+    assert(layoutManager.activeProfile.monitors[0].members.length === 2, 'layout manager missed identity-only update');
+    assert(!storageReadFinished, 'Geometry waited for disk read');
+    finishStorageRead({version: 1, profiles: []});
+    await storageReady;
+    const pendingWrite = layoutManager.savePendingProfiles();
     const changed = new GLib.Variant('av', [
         new GLib.Variant('av', [new GLib.Variant('a{sd}', {
             ...desktopList[0], width: 1280,
@@ -134,7 +152,7 @@ let failure = null;
     manager._applyGridWindowsUpdate = async () => { recovered = manager._geometryNeedsRecovery; };
     await manager.updateGridWindows(snapshot);
     assert(recovered && !manager._geometryNeedsRecovery, 'failed geometry not recovered');
-    const previousProfile = layoutManager.profile;
+    const previousProfile = layoutManager.activeProfile;
     layoutManager.updateMonitorConfiguration = () => {
         throw new Error('profile failed');
     };
@@ -144,8 +162,10 @@ let failure = null;
     assert(rendered, 'profile failure blocked geometry');
     assert(profileErrors.some(args => args[0].message === 'profile failed'),
         'profile failure was not reported');
-    assert(layoutManager.profile === previousProfile, 'profile failure discarded prior state');
+    assert(layoutManager.activeProfile === previousProfile, 'profile failure discarded prior state');
     assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
+    finishStorageWrite();
+    await pendingWrite;
 })().catch(error => { failure = error; }).finally(() => loop.quit());
 loop.run();
 if (failure)
