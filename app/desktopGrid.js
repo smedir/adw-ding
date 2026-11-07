@@ -339,27 +339,30 @@ const DisplayGrid = class {
     }
 
     _createGrids() {
-        this._width = Math.floor(this._width / this._sizer);
-        this._height = Math.floor(this._height / this._sizer);
-        this._marginTop = Math.floor(this._marginTop / this._sizer);
-        this._marginBottom = Math.floor(this._marginBottom / this._sizer);
-        this._marginLeft = Math.floor(this._marginLeft / this._sizer);
-        this._marginRight = Math.floor(this._marginRight / this._sizer);
+        const gridDimensions =
+            this._desktopManager.layoutManager.calculateGridDimensions({
+                width: this._width,
+                height: this._height,
+                scaleDivisor: this._sizer,
+                marginTop: this._marginTop,
+                marginBottom: this._marginBottom,
+                marginLeft: this._marginLeft,
+                marginRight: this._marginRight,
+                desiredCellWidth: this.Prefs.DesiredWidth,
+                desiredCellHeight: this.Prefs.DesiredHeight,
+                spacing: this.elementSpacing,
+            });
 
-        this._maxColumns =
-            Math.floor(
-                this._width /
-                (this.Prefs.DesiredWidth + 4 * this.elementSpacing)
-            );
-
-        this._maxRows =
-            Math.floor(
-                this._height /
-                (this.Prefs.DesiredHeight + 4 * this.elementSpacing)
-            );
-
-        this._elementWidth = Math.floor(this._width / this._maxColumns);
-        this._elementHeight = Math.floor(this._height / this._maxRows);
+        this._width = gridDimensions.width;
+        this._height = gridDimensions.height;
+        this._marginTop = gridDimensions.marginTop;
+        this._marginBottom = gridDimensions.marginBottom;
+        this._marginLeft = gridDimensions.marginLeft;
+        this._marginRight = gridDimensions.marginRight;
+        this._maxColumns = gridDimensions.columnCount;
+        this._maxRows = gridDimensions.rowCount;
+        this._elementWidth = gridDimensions.cellWidth;
+        this._elementHeight = gridDimensions.cellHeight;
     }
 
     _updateGridRectangle() {
@@ -604,13 +607,12 @@ const DisplayGrid = class {
     // Functions for computing postion/Geometry
 
     _getColumnRowFromLocal(x, y) {
-        // Returns the column, row of the grid that holds the local x, y
-        let placeX = Math.floor(x / this._elementWidth);
-        let placeY = Math.floor(y / this._elementHeight);
-        placeX = this.DesktopIconsUtil.clamp(placeX, 0, this._maxColumns - 1);
-        placeY = this.DesktopIconsUtil.clamp(placeY, 0, this._maxRows - 1);
-
-        return [placeX, placeY];
+        return this._desktopManager.layoutManager.getCellAtPosition(x, y, {
+            columnCount: this._maxColumns,
+            rowCount: this._maxRows,
+            cellWidth: this._elementWidth,
+            cellHeight: this._elementHeight,
+        });
     }
 
     _getGridLocalCoordinates(x, y) {
@@ -622,10 +624,14 @@ const DisplayGrid = class {
     }
 
     _getLocalCoordinatesForGrid(column, row) {
-        const localX = Math.floor(this._width * column / this._maxColumns);
-        const localY = Math.floor(this._height * row / this._maxRows);
-
-        return [localX, localY];
+        return this._desktopManager.layoutManager.getCellLocalPosition(
+            column, row, {
+                width: this._width,
+                height: this._height,
+                columnCount: this._maxColumns,
+                rowCount: this._maxRows,
+            }
+        );
     }
 
     getDistance(x) {

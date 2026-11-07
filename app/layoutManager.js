@@ -100,6 +100,66 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
+    calculateGridDimensions({
+        width, height, scaleDivisor,
+        marginTop, marginBottom, marginLeft, marginRight,
+        desiredCellWidth, desiredCellHeight, spacing,
+    }) {
+        // Inputs are the usable extents and margins before DesktopGrid's
+        // scaling step. Preserve each floor operation and its original order.
+        const scaledWidth = Math.floor(width / scaleDivisor);
+        const scaledHeight = Math.floor(height / scaleDivisor);
+        const scaledMarginTop = Math.floor(marginTop / scaleDivisor);
+        const scaledMarginBottom = Math.floor(marginBottom / scaleDivisor);
+        const scaledMarginLeft = Math.floor(marginLeft / scaleDivisor);
+        const scaledMarginRight = Math.floor(marginRight / scaleDivisor);
+
+        // Preserve the existing floor-based grid calculation, including its
+        // zero-capacity behavior. This extraction adds no minimum cell count.
+        const columnCount =
+            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing));
+
+        const rowCount =
+            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing));
+
+        return {
+            width: scaledWidth,
+            height: scaledHeight,
+            marginTop: scaledMarginTop,
+            marginBottom: scaledMarginBottom,
+            marginLeft: scaledMarginLeft,
+            marginRight: scaledMarginRight,
+            columnCount,
+            rowCount,
+            cellWidth: Math.floor(scaledWidth / columnCount),
+            cellHeight: Math.floor(scaledHeight / rowCount),
+        };
+    }
+
+    getCellAtPosition(localX, localY, {
+        columnCount, rowCount, cellWidth, cellHeight,
+    }) {
+        const requestedColumn = Math.floor(localX / cellWidth);
+        const requestedRow = Math.floor(localY / cellHeight);
+
+        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
+        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
+        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
+
+        return [column, row];
+    }
+
+    getCellLocalPosition(column, row, {
+        width, height, columnCount, rowCount,
+    }) {
+        // Use the full extent instead of rounded cell size, preserving the
+        // existing distribution of remainder pixels. All arithmetic is O(1).
+        const localX = Math.floor(width * column / columnCount);
+        const localY = Math.floor(height * row / rowCount);
+
+        return [localX, localY];
+    }
+
     stopLayoutManager() {
         this.savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));
