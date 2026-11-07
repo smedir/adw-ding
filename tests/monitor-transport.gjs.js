@@ -135,7 +135,9 @@ let failure = null;
     await manager.updateGridWindows(snapshot);
     assert(recovered && !manager._geometryNeedsRecovery, 'failed geometry not recovered');
     const previousProfile = layoutManager.profile;
-    layoutManager.updateSnapshot = () => { throw new Error('profile failed'); };
+    layoutManager.updateMonitorConfiguration = () => {
+        throw new Error('profile failed');
+    };
     let rendered = false;
     manager._applyGridWindowsUpdate = async () => { rendered = true; };
     await manager.updateGridWindows(changed);

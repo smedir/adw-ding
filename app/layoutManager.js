@@ -1,9 +1,11 @@
 // Standalone monitor snapshots and deterministic layout profile keys.
-// No GI, renderer, persistence, or icon-placement dependencies.
+// No GI, renderer, disk-storage, or icon-placement dependencies.
 export class LayoutManager {
     constructor() {
         this.profile = null;
         this.namespace = null;
+        this.profiles = new Map();
+        this.activeProfileKey = null;
     }
 
     setNamespace(desktopNamespace) {
@@ -19,11 +21,13 @@ export class LayoutManager {
                 namespace: desktopNamespace,
                 key: profileKey,
             });
+
+            this._registerCurrentProfile();
         }
 
     }
 
-    updateSnapshot(desktopList, monitorMembers) {
+    updateMonitorConfiguration(desktopList, monitorMembers) {
         const logicalMonitors = desktopList.map(monitorGeometry => {
             // Preserve DesktopGrid's conversion to logical dimensions.
             // Margins are excluded from these monitor-local bounds.
@@ -86,6 +90,19 @@ export class LayoutManager {
             monitors: Object.freeze(logicalMonitors),
         });
 
+        this._registerCurrentProfile();
+    }
+
+    _registerCurrentProfile() {
+        const profileKey = this.profile.key;
+
+        // Remember the first snapshot for each exact key. Later snapshots
+        // retain current indices in this.profile without replacing history.
+        // Saved monitor indices are historical, not rendering destinations.
+        if (!this.profiles.has(profileKey))
+            this.profiles.set(profileKey, this.profile);
+
+        this.activeProfileKey = profileKey;
     }
 
     _createProfileKey(desktopNamespace, logicalMonitors) {

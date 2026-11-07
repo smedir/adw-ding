@@ -43,7 +43,7 @@ function fixture() {
     manager._lastAppliedGeometry = null;
     manager._desktopManager = {
         runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
-        layoutManager: {updateSnapshot() {}},
+        layoutManager: {updateMonitorConfiguration() {}},
     };
     const applied = [];
     manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));

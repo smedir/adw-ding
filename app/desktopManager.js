@@ -86,7 +86,7 @@ const DesktopManager = class {
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
 
         try {
-            this.layoutManager.updateSnapshot(desktopList, {});
+            this.layoutManager.updateMonitorConfiguration(desktopList, {});
         } catch (error) {
             console.error(error, 'Failed to initialize layout profile');
         }

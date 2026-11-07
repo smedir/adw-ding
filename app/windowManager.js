@@ -149,7 +149,8 @@ const WindowManager = class {
 
                             try {
                                 this._desktopManager.layoutManager
-                                    .updateSnapshot(desktopList, monitorMembers);
+                                    .updateMonitorConfiguration(
+                                        desktopList, monitorMembers);
                             } catch (error) {
                                 console.error(error,
                                     'Failed to update layout profile');
