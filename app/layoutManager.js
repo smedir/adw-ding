@@ -377,6 +377,61 @@ export class LayoutManager {
         };
     }
 
+    getPreferredDesktop(desktops, primaryMonitorIndex,
+        showOnSecondaryMonitor) {
+
+        if (!desktops.length)
+            return null;
+
+        if (desktops.length === 1)
+            return desktops[0];
+
+        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
+            return desktops.filter(desktop =>
+                desktop.monitorIndex === primaryMonitorIndex)[0];
+
+        // Preserve the existing array-index-based secondary policy. Array
+        // position and monitorIndex are deliberately not interchanged here.
+        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
+            arrayIndex !== primaryMonitorIndex);
+
+        if (desktops.length > 1) {
+
+            if (secondaryDesktops.length === 1)
+                return secondaryDesktops[0];
+
+            if (secondaryDesktops.length <= primaryMonitorIndex)
+                return secondaryDesktops[0];
+
+            return secondaryDesktops[secondaryDesktops.length - 1];
+        }
+
+        return desktops[0];
+    }
+
+    getClosestDesktop(desktops, itemPositionX) {
+        let closestDesktop = null;
+        let closestDistance = 100000000000;
+
+        // Preserve the original distance cap, strict tie-breaking and surface
+        // distance function; do not replace it with a new spatial heuristic.
+        for (const desktop of desktops) {
+
+            if (!desktop.isAvailable())
+                continue;
+
+            const distance = desktop.getDistance(itemPositionX);
+
+            if (distance < closestDistance) {
+                closestDesktop = desktop;
+                closestDistance = distance;
+            }
+
+        }
+
+        return closestDesktop;
+    }
+
     recomputeGridPositions(fileList, desktops) {
         fileList.forEach(fileItem => {
             if (fileItem.savedCoordinates === null)
@@ -608,7 +663,7 @@ export class LayoutManager {
     }
 
     _placeFilesOnFallbackDesktop(fileList, storeMode, preferredDesktop,
-        {storedCoordinates, getClosestDesktop}) {
+        {storedCoordinates, desktops}) {
         for (let fileItem of fileList) {
             let desktopX;
             let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
@@ -624,7 +679,7 @@ export class LayoutManager {
 
             // Find the closest desktop to given position, is null
             // if not available
-            const newDesktop = getClosestDesktop(x);
+            const newDesktop = this.getClosestDesktop(desktops, x);
 
             if (newDesktop) {
                 desktopX = newDesktop.gridGlobalRectangle.x;

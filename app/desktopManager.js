@@ -658,7 +658,6 @@ const DesktopManager = class {
             primaryMonitorIndex: this._primaryMonitorIndex,
             showOnSecondaryMonitor: this.Prefs.showOnSecondaryMonitor,
             storedCoordinates: this.Enums.StoredCoordinates,
-            getClosestDesktop: x => this.windowManager.getClosestDesktop(x),
         };
     }
 

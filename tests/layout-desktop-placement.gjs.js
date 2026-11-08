@@ -326,6 +326,7 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             coordinatesBelongToThisGrid: (x, y) =>
                 x >= origin + 10 && x < origin + 390 && y >= 10 && y < 290,
             isAvailable: () => available > 0,
+            getDistance: () => monitorIndex,
             addFileItemCloseTo: (item, x, y, mode) => {
                 events.push(['place', item.id, monitorIndex, x, y, mode]);
                 available--;
@@ -345,7 +346,6 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
         Prefs: {showOnSecondaryMonitor: secondary},
         Enums: {StoredCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2}},
         windowManager: {getClosestDesktop: x => {
-            events.push(['fallback', x]);
             return desktops.find(desktop => desktop.isAvailable()) ?? null;
         }},
         events,
