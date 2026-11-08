@@ -432,6 +432,43 @@ export class LayoutManager {
         return closestDesktop;
     }
 
+    captureStackCoordinates(fileList) {
+        const savedStackCoordinates = [];
+
+        // Keep coordinate references, as the original stack snapshot did.
+        for (const fileItem of fileList) {
+            savedStackCoordinates.push({
+                fileName: fileItem.fileName,
+                savedCoordinates: fileItem.savedCoordinates,
+                _normalCoordinates: fileItem._normalCoordinates,
+                _monitorIndex: fileItem._monitorIndex,
+            });
+        }
+
+        return savedStackCoordinates;
+    }
+
+    restoreStackCoordinates(fileList, savedStackCoordinates) {
+
+        if (!savedStackCoordinates || !savedStackCoordinates.length)
+            return;
+
+        // Preserve sequential filename matching, including repeated names.
+        for (const fileItem of fileList) {
+            for (const savedCoordinates of savedStackCoordinates) {
+
+                if (savedCoordinates.fileName === fileItem.fileName) {
+                    fileItem.savedCoordinates =
+                        savedCoordinates.savedCoordinates;
+                    fileItem._normalCoordinates =
+                        savedCoordinates._normalCoordinates;
+                    fileItem._monitorIndex = savedCoordinates._monitorIndex;
+                }
+
+            }
+        }
+    }
+
     groupFilesForStacking(fileList) {
         const specialFiles = [];
         const directoryFiles = [];
