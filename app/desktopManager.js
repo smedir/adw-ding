@@ -922,53 +922,11 @@ const DesktopManager = class {
     }
 
     _sortByName(fileList) {
-        /**
-         * @param {string} a fileItem filename for A
-         * @param {string} b fileItem filename for B
-         */
-        function byName(a, b) {
-            // sort by label name instead of the the fileName or displayName so
-            // that the "Home" folder is sorted in the correct order
-            // alphabetical sort taking into account accent characters &
-            // locale, natural language sort for numbers, ie 10.etc before 2.etc
-            // other options for locale are best fit, or by specifying directly
-            // in function below for translators
-            return a.labelText
-                .localeCompare(
-                    b.labelText,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-        }
-        fileList.sort(byName);
+        this.layoutManager.sortFilesByName(fileList);
     }
 
     _sortByKindByName(fileList) {
-        /**
-         * Sort by Kind, then by name
-         *
-         * @param {string} a fileItem
-         * @param {string} b fileItem
-         */
-        function byKindByName(a, b) {
-            return (
-                a.attributeContentType
-                    .localeCompare(b.attributeContentType) ||
-                a.labelText
-                    .localeCompare(
-                        b.labelText,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    )
-            );
-        }
-        fileList.sort(byKindByName);
+        this.layoutManager.sortFilesByKindThenName(fileList);
     }
 
     _sortAllFilesFromGridsByName(order) {
@@ -980,115 +938,15 @@ const DesktopManager = class {
     }
 
     _sortByOriginalPosition() {
-        let cornerInversion = this.Prefs.StartCorner;
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.X < b.X)
-                    return -1;
-                if (a.X > b.X)
-                    return 1;
-                if (a.Y < b.Y)
-                    return -1;
-                if (a.Y > b.Y)
-                    return 1;
-                return 0;
-            });
-        }
-        if (cornerInversion[0] && cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.X < b.X)
-                    return 1;
-                if (a.X > b.X)
-                    return -1;
-                if (a.Y < b.Y)
-                    return 1;
-                if (a.Y > b.Y)
-                    return -1;
-                return 0;
-            });
-        }
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.X < b.X)
-                    return 1;
-                if (a.X > b.X)
-                    return -1;
-                if (a.Y < b.Y)
-                    return -1;
-                if (a.Y > b.Y)
-                    return 1;
-                return 0;
-            });
-        }
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.X < b.X)
-                    return -1;
-                if (a.X > b.X)
-                    return 1;
-                if (a.Y < b.Y)
-                    return 1;
-                if (a.Y > b.Y)
-                    return -1;
-                return 0;
-            });
-        }
+        this.layoutManager.sortFilesByOriginalPosition(
+            this._displayList, this.Prefs.StartCorner
+        );
     }
 
     _sortByCurrentPosition() {
-        let cornerInversion = this.Prefs.StartCorner;
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.x < b.x)
-                    return -1;
-                if (a.x > b.x)
-                    return 1;
-                if (a.y < b.y)
-                    return -1;
-                if (a.y > b.y)
-                    return 1;
-                return 0;
-            });
-        }
-        if (cornerInversion[0] && cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.x < b.x)
-                    return 1;
-                if (a.x > b.x)
-                    return -1;
-                if (a.y < b.y)
-                    return 1;
-                if (a.y > b.y)
-                    return -1;
-                return 0;
-            });
-        }
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.x < b.x)
-                    return 1;
-                if (a.x > b.x)
-                    return -1;
-                if (a.y < b.y)
-                    return -1;
-                if (a.y > b.y)
-                    return 1;
-                return 0;
-            });
-        }
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            this._displayList.sort((a, b) => {
-                if (a.x < b.x)
-                    return -1;
-                if (a.x > b.x)
-                    return 1;
-                if (a.y < b.y)
-                    return 1;
-                if (a.y > b.y)
-                    return -1;
-                return 0;
-            });
-        }
+        this.layoutManager.sortFilesByCurrentPosition(
+            this._displayList, this.Prefs.StartCorner
+        );
     }
 
     _reassignFilesToDesktop() {
@@ -1281,26 +1139,12 @@ const DesktopManager = class {
     }
 
     _sortAllFilesFromGridsByModifiedTime() {
-        /**
-         * @param {integer} a fileItem file modified time
-         * @param {integer} b fileItem file modified time
-         */
-        function byTime(a, b) {
-            return a._modifiedTime - b._modifiedTime;
-        }
-        this._displayList.sort(byTime);
+        this.layoutManager.sortFilesByModifiedTime(this._displayList);
         this._reassignFilesToDesktop();
     }
 
     _sortAllFilesFromGridsBySize() {
-        /**
-         * @param {integer} a fileItem fileSize
-         * @param {integer} b fileItem fileSize
-         */
-        function bySize(a, b) {
-            return a.fileSize - b.fileSize;
-        }
-        this._displayList.sort(bySize);
+        this.layoutManager.sortFilesBySize(this._displayList);
         this._reassignFilesToDesktop();
     }
 

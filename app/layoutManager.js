@@ -432,6 +432,228 @@ export class LayoutManager {
         return closestDesktop;
     }
 
+    sortFilesByName(fileList) {
+        /**
+         * @param {string} firstFile fileItem filename for A
+         * @param {string} secondFile fileItem filename for B
+         */
+        function byName(firstFile, secondFile) {
+            // sort by label name instead of the the fileName or displayName so
+            // that the "Home" folder is sorted in the correct order
+            // alphabetical sort taking into account accent characters &
+            // locale, natural language sort for numbers.
+            // other options for locale are best fit, or by specifying directly
+            // in function below for translators
+            return firstFile.labelText
+                .localeCompare(
+                    secondFile.labelText,
+                    {
+                        sensitivity: 'accent',
+                        numeric: 'true',
+                        localeMatcher: 'lookup',
+                    }
+                );
+        }
+        fileList.sort(byName);
+    }
+
+    sortFilesByKindThenName(fileList) {
+        /**
+         * Sort by Kind, then by name
+         *
+         * @param {string} firstFile fileItem
+         * @param {string} secondFile fileItem
+         */
+        function byKindByName(firstFile, secondFile) {
+            return (
+                firstFile.attributeContentType
+                    .localeCompare(secondFile.attributeContentType) ||
+                firstFile.labelText
+                    .localeCompare(
+                        secondFile.labelText,
+                        {
+                            sensitivity: 'accent',
+                            numeric: 'true',
+                            localeMatcher: 'lookup',
+                        }
+                    )
+            );
+        }
+        fileList.sort(byKindByName);
+    }
+
+    sortFilesByOriginalPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    sortFilesByCurrentPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    sortFilesByModifiedTime(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile._modifiedTime - secondFile._modifiedTime
+        );
+    }
+
+    sortFilesBySize(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile.fileSize - secondFile.fileSize
+        );
+    }
+
     recomputeGridPositions(fileList, desktops) {
         fileList.forEach(fileItem => {
             if (fileItem.savedCoordinates === null)
