@@ -8,6 +8,7 @@ export class LayoutManager {
         this._namespace = null;
         this._profiles = new Map();
         this._gridGeometries = new Map();
+        this._gridOccupancy = new Map();
         this._pendingSave = null;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
@@ -116,6 +117,79 @@ export class LayoutManager {
 
     removeGridGeometry(gridIndex) {
         this._gridGeometries.delete(gridIndex);
+        this._gridOccupancy.delete(gridIndex);
+    }
+
+    resetGridOccupancy(gridIndex) {
+        const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
+        const occupiedCells = new Map();
+
+        for (let row = 0; row < rowCount; row++) {
+
+            for (let column = 0; column < columnCount; column++)
+                occupiedCells.set(row * columnCount + column, new Set());
+
+        }
+
+        this._gridOccupancy.set(gridIndex, occupiedCells);
+    }
+
+    isCellEmpty(gridIndex, column, row) {
+        return this._getCellItems(gridIndex, column, row).size === 0;
+    }
+
+    getItemAtCell(gridIndex, column, row) {
+        const cellItems = this._getCellItems(gridIndex, column, row);
+
+        for (const item of cellItems)
+            return item;
+
+        return null;
+    }
+
+    hasAvailableCell(gridIndex) {
+
+        for (const cellItems of this._gridOccupancy.get(gridIndex).values()) {
+
+            if (!cellItems.size)
+                return true;
+
+        }
+
+        return false;
+    }
+
+    occupyCell(gridIndex, column, row, item) {
+        this._getCellItems(gridIndex, column, row).add(item);
+    }
+
+    occupyOverlappingCells(gridIndex, item, column, row,
+        bottomRightColumn, bottomRightRow) {
+        // Extend the already occupied origin cell using the original corner
+        // bookkeeping. Preserve gaps and the original insertion order.
+        if (bottomRightColumn !== column && bottomRightRow !== row) {
+            this.occupyCell(gridIndex, bottomRightColumn,
+                bottomRightRow, item);
+            this.occupyCell(gridIndex, column, bottomRightRow, item);
+            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+
+            return;
+        }
+
+        if (bottomRightColumn === column && bottomRightRow !== row) {
+            this.occupyCell(gridIndex, column, bottomRightRow, item);
+
+            return;
+        }
+
+        if (bottomRightColumn !== column && bottomRightRow === row)
+            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+
+    }
+
+    removeItemFromGrid(gridIndex, item) {
+        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
+            cellItems.delete(item));
     }
 
     calculateGridDimensions({
@@ -181,7 +255,7 @@ export class LayoutManager {
     }
 
     findAvailableCell(gridIndex, localX, localY, {
-        startCorner, reverseHorizontal, assignNewPosition, isCellEmpty,
+        startCorner, reverseHorizontal, assignNewPosition,
     }) {
         const {columnCount, rowCount, cellWidth, cellHeight} =
             this.getGridGeometry(gridIndex);
@@ -193,7 +267,8 @@ export class LayoutManager {
         const [requestedColumn, requestedRow] =
             this.getCellAtPosition(gridIndex, localX, localY);
 
-        if (isCellEmpty(requestedColumn, requestedRow) && !assignNewPosition)
+        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
+            !assignNewPosition)
             return [requestedColumn, requestedRow];
 
         let closestColumn = null;
@@ -214,7 +289,7 @@ export class LayoutManager {
                 const row = reverseRows
                     ? rowCount - rowOffset - 1 : rowOffset;
 
-                if (!isCellEmpty(column, row))
+                if (!this.isCellEmpty(gridIndex, column, row))
                     continue;
 
                 const proposedX = column * cellWidth;
@@ -258,6 +333,12 @@ export class LayoutManager {
         }
 
         await this._savingProfiles;
+    }
+
+    _getCellItems(gridIndex, column, row) {
+        const {columnCount} = this.getGridGeometry(gridIndex);
+        return this._gridOccupancy.get(gridIndex)
+            .get(row * columnCount + column);
     }
 
     _initializeProfiles() {

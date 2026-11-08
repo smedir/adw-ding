@@ -386,11 +386,9 @@ const DisplayGrid = class {
 
     _setGridStatus() {
         this._fileItems = new Map();
-        this._gridStatus = new Map();
-        for (let y = 0; y < this._maxRows; y++) {
-            for (let x = 0; x < this._maxColumns; x++)
-                this._gridStatus.set(y * this._maxColumns + x, new Set());
-        }
+        this._desktopManager.layoutManager.resetGridOccupancy(
+            this._desktopIndex
+        );
     }
 
     resizeGrid() {
@@ -747,18 +745,13 @@ const DisplayGrid = class {
     // Functions to query and set grid use by Icons and files
 
     _fileAtColumnRow(column, row) {
-        // only works for grid placement of icons,
-        // with free placements there maybe multiple fileItems per grid
 
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
+        if (this.Prefs.freePositionIcons)
+            return null;
 
-        if (!this.Prefs.freePositionIcons && setOfFileItemsOnGridNumber.size) {
-            for (const fileItem of setOfFileItemsOnGridNumber.keys())
-                return fileItem;
-        }
-
-        return null;
+        return this._desktopManager.layoutManager.getItemAtCell(
+            this._desktopIndex, column, row
+        );
     }
 
     _fileAt(x, y) {
@@ -804,18 +797,9 @@ const DisplayGrid = class {
     }
 
     isAvailable() {
-        // Returns true if there is an available slot in the grid
-        let isFree = false;
-        for (const [, setOfFileItemsOnGridNumber] of this._gridStatus.entries()
-        ) {
-            if (!setOfFileItemsOnGridNumber.size) {
-                isFree = true;
-
-                break;
-            }
-        }
-
-        return isFree;
+        return this._desktopManager.layoutManager.hasAvailableCell(
+            this._desktopIndex
+        );
     }
 
     _setUseColumnRowOverlappingThis(fileItem, column, row, X, Y) {
@@ -826,31 +810,16 @@ const DisplayGrid = class {
         const [bottomRightColumn, bottomRightRow] =
             this._getColumnRowFromLocal(xr, yr);
 
-        if (bottomRightColumn !== column &&
-            bottomRightRow !== row) {
-            this._setGridUse(bottomRightColumn, bottomRightRow, fileItem);
-            this._setGridUse(column, bottomRightRow, fileItem);
-            this._setGridUse(bottomRightColumn, row, fileItem);
-
-            return;
-        }
-
-        if (bottomRightColumn === column && bottomRightRow !== row) {
-            this._setGridUse(column, bottomRightRow, fileItem);
-
-            return;
-        }
-
-        if (bottomRightColumn !== column && bottomRightRow === row)
-            this._setGridUse(bottomRightColumn, row, fileItem);
+        this._desktopManager.layoutManager.occupyOverlappingCells(
+            this._desktopIndex, fileItem, column, row,
+            bottomRightColumn, bottomRightRow
+        );
     }
 
     _isEmptyAt(column, row) {
-        // returns if grid at column row has a file or not
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
-
-        return setOfFileItemsOnGridNumber.size === 0;
+        return this._desktopManager.layoutManager.isCellEmpty(
+            this._desktopIndex, column, row
+        );
     }
 
     _gridInUse(x, y) {
@@ -862,9 +831,9 @@ const DisplayGrid = class {
     }
 
     _setGridUse(column, row, fileItem) {
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
-        setOfFileItemsOnGridNumber.add(fileItem);
+        this._desktopManager.layoutManager.occupyCell(
+            this._desktopIndex, column, row, fileItem
+        );
     }
 
     _getEmptyPlaceClosestTo(x, y, coordinatesAction, reverseHorizontal) {
@@ -874,7 +843,6 @@ const DisplayGrid = class {
                 reverseHorizontal,
                 assignNewPosition:
                     coordinatesAction === this.Enums.StoredCoordinates.ASSIGN,
-                isCellEmpty: (column, row) => this._isEmptyAt(column, row),
             }
         );
     }
@@ -930,9 +898,8 @@ const DisplayGrid = class {
         if (this._fileItems.has(fileItem))
             this._fileItems.delete(fileItem);
 
-        this._gridStatus.forEach(
-            setOfFileItemsOnGridNumber =>
-                setOfFileItemsOnGridNumber.delete(fileItem)
+        this._desktopManager.layoutManager.removeItemFromGrid(
+            this._desktopIndex, fileItem
         );
 
         this._container.remove(fileItem.container);

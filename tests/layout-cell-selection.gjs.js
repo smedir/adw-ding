@@ -81,17 +81,28 @@ layoutManager._gridGeometries = new Map([[0, Object.freeze({
     width: 301, height: 203, columnCount: 3, rowCount: 2,
     cellWidth: 100, cellHeight: 101,
 })]]);
+layoutManager._gridOccupancy = new Map();
 let comparisons = 0;
 
 function outcome(operation) {
     try {
         return JSON.stringify(operation());
     } catch (error) {
-        return error.message;
+        return error instanceof TypeError ? 'TypeError' : error.message;
     }
 }
 
 for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
+    layoutManager.resetGridOccupancy(0);
+
+    for (let cellIndex = 0; cellIndex < 6; cellIndex++) {
+
+        if (occupancyMask & (1 << cellIndex))
+            layoutManager.occupyCell(0, cellIndex % 3,
+                Math.floor(cellIndex / 3), 'occupied');
+
+    }
+
     for (const startCorner of [
         [false, false], [true, false], [false, true], [true, true],
     ]) {
@@ -105,6 +116,10 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
                     const migratedQueries = [];
                     const isEmpty = (queries, column, row) => {
                         queries.push([column, row]);
+
+                        if (Number.isNaN(column) || Number.isNaN(row))
+                            throw new TypeError('Invalid cell');
+
                         return !(occupancyMask & (1 << (row * 3 + column)));
                     };
                     const originalGrid = {
@@ -131,6 +146,12 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
                         _desktopIndex: 0,
                         _isEmptyAt: (column, row) =>
                             isEmpty(migratedQueries, column, row),
+                    };
+                    layoutManager.isCellEmpty = (gridIndex, column, row) => {
+                        migratedQueries.push([column, row]);
+                        return LayoutManager.prototype.isCellEmpty.call(
+                            layoutManager, gridIndex, column, row
+                        );
                     };
                     const expected = outcome(() =>
                         originalMethods.originalSelection.call(originalGrid,

@@ -23,6 +23,7 @@ function originalDimensions(width, height, desiredWidth, desiredHeight,
 
 const layoutManager = Object.create(LayoutManager.prototype);
 layoutManager._gridGeometries = new Map();
+layoutManager._gridOccupancy = new Map();
 const [, gridSourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
     .load_contents(null);
 const gridSource = new TextDecoder().decode(gridSourceBytes);
