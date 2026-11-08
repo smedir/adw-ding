@@ -163,6 +163,13 @@ export class LayoutManager {
         this._getCellItems(gridIndex, column, row).add(item);
     }
 
+    getItemOverlapCorner(gridIndex, globalX, globalY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Preserve the original two-pixel inset before widget conversion.
+        return [globalX + cellWidth - 2, globalY + cellHeight - 2];
+    }
+
     occupyOverlappingCells(gridIndex, item, column, row,
         bottomRightColumn, bottomRightRow) {
         // Extend the already occupied origin cell using the original corner
