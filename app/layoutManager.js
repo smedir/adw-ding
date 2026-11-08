@@ -7,6 +7,7 @@ export class LayoutManager {
         this._profile = null;
         this._namespace = null;
         this._profiles = new Map();
+        this._gridGeometries = new Map();
         this._pendingSave = null;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
@@ -100,6 +101,23 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
+    updateGridGeometry(gridIndex, surfaceMeasurements) {
+        // Runtime surface indices identify live grids, never saved profiles.
+        const gridGeometry = Object.freeze(
+            this.calculateGridDimensions(surfaceMeasurements)
+        );
+
+        this._gridGeometries.set(gridIndex, gridGeometry);
+    }
+
+    getGridGeometry(gridIndex) {
+        return this._gridGeometries.get(gridIndex);
+    }
+
+    removeGridGeometry(gridIndex) {
+        this._gridGeometries.delete(gridIndex);
+    }
+
     calculateGridDimensions({
         width, height, scaleDivisor,
         marginTop, marginBottom, marginLeft, marginRight,
@@ -136,9 +154,10 @@ export class LayoutManager {
         };
     }
 
-    getCellAtPosition(localX, localY, {
-        columnCount, rowCount, cellWidth, cellHeight,
-    }) {
+    getCellAtPosition(gridIndex, localX, localY) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
         const requestedColumn = Math.floor(localX / cellWidth);
         const requestedRow = Math.floor(localY / cellHeight);
 
@@ -149,9 +168,10 @@ export class LayoutManager {
         return [column, row];
     }
 
-    getCellLocalPosition(column, row, {
-        width, height, columnCount, rowCount,
-    }) {
+    getCellLocalPosition(gridIndex, column, row) {
+        const {width, height, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
         // Use the full extent instead of rounded cell size, preserving the
         // existing distribution of remainder pixels. All arithmetic is O(1).
         const localX = Math.floor(width * column / columnCount);

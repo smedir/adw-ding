@@ -22,6 +22,7 @@ function originalDimensions(width, height, desiredWidth, desiredHeight,
 }
 
 const layoutManager = Object.create(LayoutManager.prototype);
+layoutManager._gridGeometries = new Map();
 const [, gridSourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
     .load_contents(null);
 const gridSource = new TextDecoder().decode(gridSourceBytes);
@@ -34,7 +35,13 @@ const extractGridMethod = methodName => {
 const gridMethods = new Function(`return ({
     ${extractGridMethod('_createGrids')},
     ${extractGridMethod('_getColumnRowFromLocal')},
-    ${extractGridMethod('_getLocalCoordinatesForGrid')}
+    ${extractGridMethod('_getLocalCoordinatesForGrid')},
+    ${extractGridMethod('get _gridGeometry')},
+    ${extractGridMethod('get _maxColumns')},
+    ${extractGridMethod('get _maxRows')},
+    ${extractGridMethod('get _elementWidth')},
+    ${extractGridMethod('get _elementHeight')},
+    ${extractGridMethod('destroy')}
 });`)();
 
 let comparisonCount = 0;
@@ -45,11 +52,13 @@ for (const [width, height] of [
     for (const [desiredWidth, desiredHeight, spacing] of [
         [64, 80, 2], [96, 120, 3], [5000, 5000, 4], [0, 0, 0],
     ]) {
-        const dimensions = layoutManager.calculateGridDimensions({
+        layoutManager.updateGridGeometry(0, {
             width, height, desiredCellWidth: desiredWidth,
             desiredCellHeight: desiredHeight, spacing, scaleDivisor: 1,
             marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
         });
+
+        const dimensions = layoutManager.getGridGeometry(0);
 
         assertSameNumbers([
             dimensions.columnCount, dimensions.rowCount,
@@ -71,14 +80,16 @@ for (const [width, height] of [
                 dimensions.rowCount - 1), 0);
 
             assertSameNumbers(layoutManager.getCellAtPosition(
-                localX, localY, dimensions
+                0, localX, localY
             ), [expectedColumn, expectedRow], 'Cell lookup');
             comparisonCount++;
         }
 
         for (const [column, row] of [[0, 0], [1, 2], [-1, -1], [8, 5]]) {
-            assertSameNumbers(layoutManager.getCellLocalPosition(column, row,
-                {width, height, ...dimensions}), [
+            const cellPosition =
+                layoutManager.getCellLocalPosition(0, column, row);
+
+            assertSameNumbers(cellPosition, [
                 Math.floor(
                     Math.floor(width) * column / dimensions.columnCount),
                 Math.floor(
@@ -92,15 +103,15 @@ for (const [width, height] of [
 // Exercise DesktopGrid's real delegates, including its unchanged scaling and
 // margin conversion, without constructing any GTK windows or actors.
 for (const scale of [1, 1.25, 2]) {
-    const desktopGrid = {
-        ...gridMethods,
+    const desktopGrid = Object.assign(Object.create(gridMethods), {
         _desktopManager: {layoutManager},
+        _desktopIndex: 0,
         _width: 1365, _height: 767, _sizer: scale,
         _marginTop: 11, _marginBottom: 21,
         _marginLeft: 13, _marginRight: 23,
         Prefs: {DesiredWidth: 64, DesiredHeight: 80},
         elementSpacing: 2,
-    };
+    });
 
     const calculatedGrid = layoutManager.calculateGridDimensions({
         width: 1365, height: 767, scaleDivisor: scale,
@@ -116,6 +127,16 @@ for (const scale of [1, 1.25, 2]) {
     'LayoutManager scaling and margins');
 
     desktopGrid._createGrids();
+
+    for (const cellField of [
+        '_maxColumns', '_maxRows', '_elementWidth', '_elementHeight',
+    ]) {
+
+        if (Object.hasOwn(desktopGrid, cellField))
+            throw new Error('DesktopGrid duplicated cell geometry');
+
+    }
+
     const scaledWidth = Math.floor(1365 / scale);
     const scaledHeight = Math.floor(767 / scale);
 
@@ -136,4 +157,40 @@ for (const scale of [1, 1.25, 2]) {
         Math.floor(scaledHeight * 2 / desktopGrid._maxRows),
     ], 'DesktopGrid origin delegate');
 }
+
+// Independent surfaces retain separate state; updates replace only one grid.
+layoutManager.updateGridGeometry(1, {
+    width: 1920, height: 1080, scaleDivisor: 1,
+    marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
+    desiredCellWidth: 64, desiredCellHeight: 80, spacing: 2,
+});
+const unchangedGeometry = layoutManager.getGridGeometry(0);
+const separateGeometry = layoutManager.getGridGeometry(1);
+
+if (unchangedGeometry === separateGeometry ||
+    !Object.isFrozen(separateGeometry))
+    throw new Error('Grid geometry is shared or mutable');
+
+layoutManager.updateGridGeometry(1, {
+    width: 1280, height: 720, scaleDivisor: 1,
+    marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
+    desiredCellWidth: 64, desiredCellHeight: 80, spacing: 2,
+});
+
+if (layoutManager.getGridGeometry(1).width !== 1280 ||
+    separateGeometry.width !== 1920 ||
+    layoutManager.getGridGeometry(0) !== unchangedGeometry)
+    throw new Error('Updating one grid changed another grid or old geometry');
+
+const retiringGrid = Object.assign(Object.create(gridMethods), {
+    _desktopManager: {layoutManager},
+    _desktopIndex: 1,
+    _window: {destroy() {}},
+});
+retiringGrid.destroy();
+
+if (layoutManager.getGridGeometry(1) !== undefined ||
+    layoutManager.getGridGeometry(0) !== unchangedGeometry)
+    throw new Error('Removing a grid affected another surface');
+
 print(`${comparisonCount} arithmetic comparisons and grid delegates passed`);

@@ -339,8 +339,8 @@ const DisplayGrid = class {
     }
 
     _createGrids() {
-        const gridDimensions =
-            this._desktopManager.layoutManager.calculateGridDimensions({
+        this._desktopManager.layoutManager.updateGridGeometry(
+            this._desktopIndex, {
                 width: this._width,
                 height: this._height,
                 scaleDivisor: this._sizer,
@@ -351,7 +351,10 @@ const DisplayGrid = class {
                 desiredCellWidth: this.Prefs.DesiredWidth,
                 desiredCellHeight: this.Prefs.DesiredHeight,
                 spacing: this.elementSpacing,
-            });
+            }
+        );
+
+        const gridDimensions = this._gridGeometry;
 
         this._width = gridDimensions.width;
         this._height = gridDimensions.height;
@@ -359,10 +362,6 @@ const DisplayGrid = class {
         this._marginBottom = gridDimensions.marginBottom;
         this._marginLeft = gridDimensions.marginLeft;
         this._marginRight = gridDimensions.marginRight;
-        this._maxColumns = gridDimensions.columnCount;
-        this._maxRows = gridDimensions.rowCount;
-        this._elementWidth = gridDimensions.cellWidth;
-        this._elementHeight = gridDimensions.cellHeight;
     }
 
     _updateGridRectangle() {
@@ -409,6 +408,8 @@ const DisplayGrid = class {
     destroy() {
         this._destroying = true;
         this._window.destroy();
+        this._desktopManager.layoutManager
+            .removeGridGeometry(this._desktopIndex);
     }
 
     recomputeGridPosition(column, row) {
@@ -607,12 +608,9 @@ const DisplayGrid = class {
     // Functions for computing postion/Geometry
 
     _getColumnRowFromLocal(x, y) {
-        return this._desktopManager.layoutManager.getCellAtPosition(x, y, {
-            columnCount: this._maxColumns,
-            rowCount: this._maxRows,
-            cellWidth: this._elementWidth,
-            cellHeight: this._elementHeight,
-        });
+        return this._desktopManager.layoutManager.getCellAtPosition(
+            this._desktopIndex, x, y
+        );
     }
 
     _getGridLocalCoordinates(x, y) {
@@ -625,12 +623,7 @@ const DisplayGrid = class {
 
     _getLocalCoordinatesForGrid(column, row) {
         return this._desktopManager.layoutManager.getCellLocalPosition(
-            column, row, {
-                width: this._width,
-                height: this._height,
-                columnCount: this._maxColumns,
-                rowCount: this._maxRows,
-            }
+            this._desktopIndex, column, row
         );
     }
 
@@ -1133,6 +1126,28 @@ const DisplayGrid = class {
         const newGlobalY = y * this.normalizedHeight;
 
         return [newGlobalX, newGlobalY];
+    }
+
+    // Temporary compatibility getters while occupancy/placement migrates.
+    get _gridGeometry() {
+        return this._desktopManager.layoutManager
+            .getGridGeometry(this._desktopIndex);
+    }
+
+    get _maxColumns() {
+        return this._gridGeometry.columnCount;
+    }
+
+    get _maxRows() {
+        return this._gridGeometry.rowCount;
+    }
+
+    get _elementWidth() {
+        return this._gridGeometry.cellWidth;
+    }
+
+    get _elementHeight() {
+        return this._gridGeometry.cellHeight;
     }
 
     get normalizedWidth() {
