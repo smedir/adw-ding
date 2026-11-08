@@ -180,6 +180,69 @@ export class LayoutManager {
         return [localX, localY];
     }
 
+    findAvailableCell(gridIndex, localX, localY, {
+        startCorner, reverseHorizontal, assignNewPosition, isCellEmpty,
+    }) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const reverseColumns = reverseHorizontal
+            ? !startCorner[0] : startCorner[0];
+
+        const reverseRows = startCorner[1];
+        const [requestedColumn, requestedRow] =
+            this.getCellAtPosition(gridIndex, localX, localY);
+
+        if (isCellEmpty(requestedColumn, requestedRow) && !assignNewPosition)
+            return [requestedColumn, requestedRow];
+
+        let closestColumn = null;
+        let closestRow = null;
+        let minimumDistance = Infinity;
+        let foundAvailableCell = false;
+
+        // Preserve column-first greedy traversal. ASSIGN takes the first empty
+        // cell; other modes minimize squared distance to rounded cell origins.
+        // Strict improvement preserves corner-based ties. O(columns * rows)
+        // time and O(1) space; occupancy is queried, not changed here.
+        for (let columnOffset = 0; columnOffset < columnCount;
+            columnOffset++) {
+            const column = reverseColumns
+                ? columnCount - columnOffset - 1 : columnOffset;
+
+            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
+                const row = reverseRows
+                    ? rowCount - rowOffset - 1 : rowOffset;
+
+                if (!isCellEmpty(column, row))
+                    continue;
+
+                const proposedX = column * cellWidth;
+                const proposedY = row * cellHeight;
+
+                if (assignNewPosition)
+                    return [column, row];
+
+                const distance = Math.pow(proposedX - localX, 2) +
+                    Math.pow(proposedY - localY, 2);
+
+                if (distance < minimumDistance) {
+                    foundAvailableCell = true;
+                    minimumDistance = distance;
+                    closestColumn = column;
+                    closestRow = row;
+                }
+
+            }
+
+        }
+
+        if (!foundAvailableCell)
+            throw new Error('No available space on the monitor');
+
+        return [closestColumn, closestRow];
+    }
+
     stopLayoutManager() {
         this.savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));

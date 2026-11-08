@@ -868,64 +868,15 @@ const DisplayGrid = class {
     }
 
     _getEmptyPlaceClosestTo(x, y, coordinatesAction, reverseHorizontal) {
-        // returns the column row of empty grid available at global X, Y
-        let cornerInversion = this.Prefs.StartCorner;
-
-        if (reverseHorizontal)
-            cornerInversion[0] = !cornerInversion[0];
-
-        const [placeX, placeY] = this._getColumnRowFromLocal(x, y);
-
-        if (this._isEmptyAt(placeX, placeY) &&
-            coordinatesAction !== this.Enums.StoredCoordinates.ASSIGN)
-            return [placeX, placeY];
-
-        let found = false;
-        let resColumn = null;
-        let resRow = null;
-        let minDistance = Infinity;
-        let column, row;
-
-        for (let tmpColumn = 0; tmpColumn < this._maxColumns; tmpColumn++) {
-            if (cornerInversion[0])
-                column = this._maxColumns - tmpColumn - 1;
-            else
-                column = tmpColumn;
-
-            for (let tmpRow = 0; tmpRow < this._maxRows; tmpRow++) {
-                if (cornerInversion[1])
-                    row = this._maxRows - tmpRow - 1;
-                else
-                    row = tmpRow;
-
-                if (!this._isEmptyAt(column, row))
-                    continue;
-
-                let proposedX = column * this._elementWidth;
-                let proposedY = row * this._elementHeight;
-                if (coordinatesAction === this.Enums.StoredCoordinates.ASSIGN)
-                    return [column, row];
-                let distance =
-                    this.DesktopIconsUtil.distanceBetweenPoints(
-                        proposedX,
-                        proposedY,
-                        x, y
-                    );
-
-                if (distance < minDistance) {
-                    found = true;
-                    minDistance = distance;
-                    resColumn = column;
-                    resRow = row;
-                }
+        return this._desktopManager.layoutManager.findAvailableCell(
+            this._desktopIndex, x, y, {
+                startCorner: this.Prefs.StartCorner,
+                reverseHorizontal,
+                assignNewPosition:
+                    coordinatesAction === this.Enums.StoredCoordinates.ASSIGN,
+                isCellEmpty: (column, row) => this._isEmptyAt(column, row),
             }
-        }
-
-        if (!found)
-            throw new Error('No available space on the monitor');
-
-
-        return [resColumn, resRow];
+        );
     }
 
     // Finally the actual code that places and removes icons on the desktop
