@@ -254,6 +254,17 @@ export class LayoutManager {
         return [localX, localY];
     }
 
+    snapDragPosition(gridIndex, localX, localY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Drag previews use rounded cell sizes without clamping. Placement
+        // uses its existing bounds checks separately.
+        return [
+            cellWidth * Math.floor(localX / cellWidth),
+            cellHeight * Math.floor(localY / cellHeight),
+        ];
+    }
+
     findAvailableCell(gridIndex, localX, localY, {
         startCorner, reverseHorizontal, assignNewPosition,
     }) {

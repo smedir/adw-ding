@@ -1336,11 +1336,15 @@ const ControlGrid = class extends DrawGrid {
     receiveMotion(x, y, global) {
         let X;
         let Y;
+
         if (!global) {
-            x = this._elementWidth * Math.floor(x / this._elementWidth);
-            y = this._elementHeight * Math.floor(y / this._elementHeight);
+            [x, y] = this._desktopManager.layoutManager.snapDragPosition(
+                this._desktopIndex, x, y
+            );
+
             [X, Y] = this.coordinatesLocalToGlobal(x, y);
         }
+
         this._dragManager.onDragMotion(X, Y);
     }
 
