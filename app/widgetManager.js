@@ -1391,6 +1391,40 @@ const WidgetManager = class {
         return instances;
     }
 
+    // Layout placement export
+    // Observe desktop widget frames without changing layout or saved state.
+
+    exportPlacements() {
+        const placements = {};
+
+        for (const instance of this._instances.values()) {
+
+            if (instance._isAddButton || instance._isGridToggleButton ||
+                instance.pinned || !this._surfaces.has(instance.monitorIndex))
+                continue;
+
+            const {x, y, width, height} =
+                this.getInstanceFrame(instance.instanceId);
+
+            // Separate icon/widget containers have matching origins and
+            // dimensions, so their local positions correspond numerically.
+            // These are effective frames, not authoritative manual positions.
+            placements[instance.instanceId] = {
+                monitorIndex: instance.monitorIndex,
+                x, y, width, height,
+            };
+        }
+
+        // Shape: {instanceId: {monitorIndex, x, y, width, height}}.
+        // Indices describe live surfaces; LayoutManager must resolve them
+        // before retaining placements in a profile. Pinned windows remain in
+        // exportState() until their global-coordinate handling is defined.
+        return placements;
+    }
+
+    // Full widget state export
+    // Preserve instance configuration and the existing persistence format.
+
     /**
      * Export the full current widget state as a JSON-compatible object.
      *
