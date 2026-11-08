@@ -22,7 +22,7 @@ import {Gio, GLib} from '../dependencies/gi.js';
 // DesktopManager coordinates lifecycle and user-interface operations.
 export class LayoutManager {
     constructor(desktopUtilities) {
-        this._profile = null;
+        this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
         this._gridGeometries = new Map();
@@ -41,13 +41,13 @@ export class LayoutManager {
     setNamespace(desktopNamespace) {
         this._namespace = desktopNamespace;
 
-        if (this._profile) {
+        if (this._currentMonitorConfiguration) {
             const profileKey = this._createProfileKey(
-                desktopNamespace, this._profile.monitors
+                desktopNamespace, this._currentMonitorConfiguration.monitors
             );
 
-            this._profile = Object.freeze({
-                ...this._profile,
+            this._currentMonitorConfiguration = Object.freeze({
+                ...this._currentMonitorConfiguration,
                 namespace: desktopNamespace,
                 key: profileKey,
             });
@@ -114,7 +114,7 @@ export class LayoutManager {
         //     ]}, ...
         // ]}.
         // Live monitor/member order is preserved; only key inputs are sorted.
-        this._profile = Object.freeze({
+        this._currentMonitorConfiguration = Object.freeze({
             namespace: this._namespace,
             key: profileKey,
             monitors: Object.freeze(logicalMonitors),
@@ -1247,13 +1247,13 @@ export class LayoutManager {
     // Remember configurations and canonicalize monitor specifications.
 
     _registerCurrentProfile() {
-        const profileKey = this._profile.key;
+        const profileKey = this._currentMonitorConfiguration.key;
 
-        // Remember the first snapshot for each exact key. Later snapshots
-        // retain current indices in this._profile without replacing history.
+        // Remember the first snapshot for each exact key. Live monitor order
+        // and indices stay in the current configuration, outside history.
         // Saved monitor indices are historical, not rendering destinations.
         if (!this._profiles.has(profileKey)) {
-            this._profiles.set(profileKey, this._profile);
+            this._profiles.set(profileKey, this._currentMonitorConfiguration);
             this._queueSave();
         }
 
@@ -1464,9 +1464,15 @@ export class LayoutManager {
     }
 
     // Public getters
-    // Expose the current profile snapshot.
+    // Expose remembered profile data separately from live monitor indices.
 
     get activeProfile() {
-        return this._profile;
+        const profileKey = this._currentMonitorConfiguration?.key;
+
+        return this._profiles.get(profileKey) ?? null;
+    }
+
+    get currentMonitorConfiguration() {
+        return this._currentMonitorConfiguration;
     }
 }
