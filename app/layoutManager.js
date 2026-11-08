@@ -318,6 +318,65 @@ export class LayoutManager {
         return [closestColumn, closestRow];
     }
 
+    calculateItemPlacement(gridIndex, {
+        localX, localY, column, row, savedCoordinates,
+        freePositionIcons, keepArranged, keepStacked, spacing,
+    }) {
+        const {width, height, cellWidth, cellHeight, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        const snappedToGrid = savedCoordinates == null ||
+            (savedCoordinates[0] === 0 && savedCoordinates[1] === 0) ||
+            !freePositionIcons || keepArranged || keepStacked;
+
+        let positionAdjusted = false;
+
+        if (snappedToGrid) {
+            [localX, localY] =
+                this.getCellLocalPosition(gridIndex, column, row);
+            localX += spacing;
+            localY += spacing;
+        } else {
+            // Preserve the original pre-clamp cell for occupancy bookkeeping.
+            // Clamp axes in the original order; do not add collision handling.
+            [column, row] = this.getCellAtPosition(gridIndex, localX, localY);
+
+            if (column === columnCount - 1 && localX + cellWidth > width) {
+                localX = width - cellWidth;
+                positionAdjusted = true;
+            }
+
+            if (row === rowCount - 1 && localY + cellHeight > height) {
+                localY = height - cellHeight;
+                positionAdjusted = true;
+            }
+
+            if (localX < 0) {
+                localX = 0;
+                positionAdjusted = true;
+            }
+
+            if (localY < 0) {
+                localY = 0;
+                positionAdjusted = true;
+            }
+
+        }
+
+        // O(1) arithmetic; cell extents include the same spacing as before.
+        return {
+            localX,
+            localY,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+            snappedToGrid,
+            positionAdjusted,
+        };
+    }
+
     stopLayoutManager() {
         this.savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));
