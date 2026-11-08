@@ -432,6 +432,154 @@ export class LayoutManager {
         return closestDesktop;
     }
 
+    groupFilesForStacking(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const validDesktopFiles = [];
+        const otherFiles = [];
+        const stackedFiles = [];
+
+        this.sortFilesByName(fileList);
+
+        for (const fileItem of fileList) {
+
+            if (fileItem.isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem.isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                validDesktopFiles.push(fileItem);
+                continue;
+            } else {
+                const contentType = fileItem.attributeContentType;
+                let hasRepresentative = false;
+
+                for (const representativeFile of otherFiles) {
+
+                    if (contentType ===
+                        representativeFile.attributeContentType) {
+                        stackedFiles.push(fileItem);
+                        hasRepresentative = true;
+                    }
+                }
+
+                if (!hasRepresentative) {
+                    fileItem.isStackTop = true;
+                    otherFiles.push(fileItem);
+                }
+
+                continue;
+            }
+        }
+
+        for (const representativeFile of otherFiles) {
+            let hasStackMembers = false;
+
+            for (const stackedFile of stackedFiles) {
+
+                if (stackedFile.attributeContentType ===
+                    representativeFile.attributeContentType) {
+                    hasStackMembers = true;
+                    break;
+                }
+            }
+
+            if (!hasStackMembers)
+                representativeFile.stackUnique = true;
+
+            continue;
+        }
+
+        return {
+            specialFiles, directoryFiles, validDesktopFiles,
+            otherFiles, stackedFiles,
+        };
+    }
+
+    orderStackedFiles(stackGroups, stackTopMarkerFolderList,
+        unstackList, sortOrder, sortOrders) {
+        const {
+            specialFiles, directoryFiles, validDesktopFiles, stackedFiles,
+        } = stackGroups;
+
+        function updateMarkerSortAttributes() {
+
+            for (const visibleFile of otherFiles) {
+
+                if (visibleFile.isStackMarker) {
+
+                    for (const stackMember of stackedFiles) {
+
+                        if (visibleFile.attributeContentType ===
+                            stackMember.attributeContentType) {
+                            visibleFile.size = stackMember.fileSize;
+                            visibleFile.time = stackMember.modifiedTime;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        const otherFiles = [];
+        const orderedFiles = [];
+        this.sortFilesByName(specialFiles);
+        this.sortFilesByName(directoryFiles);
+        this.sortFilesByName(validDesktopFiles);
+        this.sortFilesByKindThenName(stackedFiles);
+        this.sortFilesByKindThenName(stackTopMarkerFolderList);
+        otherFiles.push(...specialFiles);
+        otherFiles.push(...validDesktopFiles);
+        otherFiles.push(...directoryFiles);
+        otherFiles.push(...stackTopMarkerFolderList);
+
+        switch (sortOrder) {
+        case sortOrders.NAME:
+            this.sortFilesByName(otherFiles);
+            break;
+        case sortOrders.DESCENDINGNAME:
+            this.sortFilesByName(otherFiles);
+            otherFiles.reverse();
+            this.sortFilesByName(stackedFiles);
+            stackedFiles.reverse();
+            break;
+        case sortOrders.MODIFIEDTIME:
+            this.sortFilesByModifiedTime(stackedFiles);
+            updateMarkerSortAttributes();
+            this.sortFilesByModifiedTime(otherFiles);
+            break;
+        case sortOrders.KIND:
+            break;
+        case sortOrders.SIZE:
+            this.sortFilesBySize(stackedFiles);
+            updateMarkerSortAttributes();
+            this.sortFilesBySize(otherFiles);
+            break;
+        default:
+            break;
+        }
+
+        for (const visibleFile of otherFiles) {
+            orderedFiles.push(visibleFile);
+            const contentType = visibleFile.attributeContentType;
+
+            for (const stackMember of stackedFiles) {
+
+                if (unstackList.includes(stackMember.attributeContentType) &&
+                    (stackMember.attributeContentType === contentType))
+                    orderedFiles.push(stackMember);
+            }
+        }
+
+        return orderedFiles;
+    }
+
     prepareFilesForReassignment(fileList, sortSpecialFolders,
         storedCoordinates) {
         const specialFiles = [];

@@ -744,53 +744,6 @@ const DesktopManager = class {
     }
 
     _sortAllFilesFromGridsByKindStacked(opts = {redisplay: false}) {
-        /**
-         * Looks through the generated fileItems
-         */
-        function determineStackTopSizeOrTime() {
-            for (let item of otherFiles) {
-                if (item.isStackMarker) {
-                    for (let unstackitem of stackedFiles) {
-                        if (item.attributeContentType ===
-                            unstackitem.attributeContentType) {
-                            item.size = unstackitem.fileSize;
-                            item.time = unstackitem.modifiedTime;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
-        /**
-         * Sorts fileItems by file size
-         *
-         * @param {integer} a the first file size
-         * @param {integer} b the secondfile size
-         */
-        function bySize(a, b) {
-            return a.fileSize - b.fileSize;
-        }
-
-        /**
-         * Sorts fileItems by time
-         *
-         * @param {integer} a the first file timestamp
-         * @param {integer} b the second file timestamp
-         */
-        function byTime(a, b) {
-            return a._modifiedTime - b._modifiedTime;
-        }
-
-        let specialFiles = [];
-        let directoryFiles = [];
-        let validDesktopFiles = [];
-        let otherFiles = [];
-        let stackedFiles = [];
-        let newFileList = [];
-        let stackTopMarkerFolderList = [];
-        let unstackList = this.Prefs.UnstackList;
-
         if (this._compositeStackList && opts.redisplay) {
             this._displayList.forEach(f => {
                 if (f.isStackMarker)
@@ -799,57 +752,10 @@ const DesktopManager = class {
             this._displayList = this._compositeStackList;
         }
 
-        this._sortByName(this._displayList);
-
-        for (let fileItem of this._displayList) {
-            if (fileItem.isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem.isDirectory) {
-                directoryFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isValidDesktopFile) {
-                validDesktopFiles.push(fileItem);
-                continue;
-            } else {
-                let type = fileItem.attributeContentType;
-                let stacked = false;
-
-                for (let item of otherFiles) {
-                    if (type === item.attributeContentType) {
-                        stackedFiles.push(fileItem);
-                        stacked = true;
-                    }
-                }
-
-                if (!stacked) {
-                    fileItem.isStackTop = true;
-                    otherFiles.push(fileItem);
-                }
-
-                continue;
-            }
-        }
-
-        for (let a of otherFiles) {
-            let instack = false;
-
-            for (let c of stackedFiles) {
-                if (c.attributeContentType === a.attributeContentType) {
-                    instack = true;
-                    break;
-                }
-            }
-
-            if (!instack)
-                a.stackUnique = true;
-
-            continue;
-        }
+        const stackGroups =
+            this.layoutManager.groupFilesForStacking(this._displayList);
+        const {otherFiles, stackedFiles} = stackGroups;
+        const stackTopMarkerFolderList = [];
 
         for (let item of otherFiles) {
             if (!item.stackUnique) {
@@ -868,58 +774,20 @@ const DesktopManager = class {
             .catch(e => console.error(e, 'Error loading stackMarker icon'));
         }
 
-        otherFiles = [];
-        this._sortByName(specialFiles);
-        this._sortByName(directoryFiles);
-        this._sortByName(validDesktopFiles);
-        this._sortByKindByName(stackedFiles);
-        this._sortByKindByName(stackTopMarkerFolderList);
-        otherFiles.push(...specialFiles);
-        otherFiles.push(...validDesktopFiles);
-        otherFiles.push(...directoryFiles);
-        otherFiles.push(...stackTopMarkerFolderList);
-
-        switch (this.Prefs.sortOrder) {
-        case this.Enums.SortOrder.NAME:
-            this._sortByName(otherFiles);
-            break;
-        case this.Enums.SortOrder.DESCENDINGNAME:
-            this._sortByName(otherFiles);
-            otherFiles.reverse();
-            this._sortByName(stackedFiles);
-            stackedFiles.reverse();
-            break;
-        case this.Enums.SortOrder.MODIFIEDTIME:
-            stackedFiles.sort(byTime);
-            determineStackTopSizeOrTime();
-            otherFiles.sort(byTime);
-            break;
-        case this.Enums.SortOrder.KIND:
-            break;
-        case this.Enums.SortOrder.SIZE:
-            stackedFiles.sort(bySize);
-            determineStackTopSizeOrTime();
-            otherFiles.sort(bySize);
-            break;
-        default:
-            break;
-        }
-
-        for (let item of otherFiles) {
-            newFileList.push(item);
-            let itemtype = item.attributeContentType;
-            for (let unstackitem of stackedFiles) {
-                if (unstackList.includes(unstackitem.attributeContentType) &&
-                    (unstackitem.attributeContentType === itemtype))
-                    newFileList.push(unstackitem);
-            }
-        }
+        const newFileList = this.layoutManager.orderStackedFiles(
+            stackGroups,
+            stackTopMarkerFolderList,
+            this.Prefs.UnstackList,
+            this.Prefs.sortOrder,
+            this.Enums.SortOrder
+        );
 
         if (this._compositeStackList)
             this._compositeStackList = this._displayList;
 
         this._displayList = newFileList;
     }
+
 
     _sortByName(fileList) {
         this.layoutManager.sortFilesByName(fileList);
