@@ -15,11 +15,22 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/*
+ * Preserve the user's sense of where icons belong when monitors change.
+ *
+ * Treat the desktop as one arrangement across all monitors. Preserve familiar
+ * groups, ordering and relationships to edges. Respect manual placement.
+ *
+ * Profiles remember established arrangements. Temporary adjustments must not
+ * overwrite them or create unnecessary profiles.
+ *
+ * This manager decides icon positions and manages layout memory.
+ * DesktopGrid displays the result; DesktopManager coordinates app operations.
+ * See Layout_Manager_Design.md for the design goals and remaining work.
+ */
+
 import {Gio, GLib} from '../dependencies/gi.js';
 
-// Own icon layout decisions, live grid geometry and occupancy, arrangement,
-// stacking and profile storage. DesktopGrid applies positions to actors;
-// DesktopManager coordinates lifecycle and user-interface operations.
 export class LayoutManager {
     constructor(desktopUtilities) {
         this._currentMonitorConfiguration = null;
@@ -37,6 +48,7 @@ export class LayoutManager {
 
     // Profile configuration
     // Build the current monitor snapshot and deterministic profile key.
+    // Refreshing this snapshot must not replace a remembered profile's data.
 
     setNamespace(desktopNamespace) {
         this._namespace = desktopNamespace;
@@ -1249,8 +1261,9 @@ export class LayoutManager {
     _registerCurrentProfile() {
         const profileKey = this._currentMonitorConfiguration.key;
 
-        // Remember the first snapshot for each exact key. Live monitor order
-        // and indices stay in the current configuration, outside history.
+        // Seed unseen configurations only. Returning to a known key retains
+        // its remembered data, including placements loaded from disk.
+        // Live order and indices continue to update in the current snapshot.
         // Saved monitor indices are historical, not rendering destinations.
         if (!this._profiles.has(profileKey)) {
             this._profiles.set(profileKey, this._currentMonitorConfiguration);
@@ -1467,12 +1480,17 @@ export class LayoutManager {
     // Expose remembered profile data separately from live monitor indices.
 
     get activeProfile() {
+        // Resolve on access so an asynchronous load or registry replacement
+        // exposes the remembered data without caching a stale profile object.
         const profileKey = this._currentMonitorConfiguration?.key;
 
         return this._profiles.get(profileKey) ?? null;
     }
 
     get currentMonitorConfiguration() {
+        // Use this snapshot for current monitor order and runtime indices.
+        // The active profile may describe an earlier enumeration of the same
+        // configuration and must not supply live rendering destinations.
         return this._currentMonitorConfiguration;
     }
 }
