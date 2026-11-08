@@ -432,6 +432,72 @@ export class LayoutManager {
         return closestDesktop;
     }
 
+    prepareFilesForReassignment(fileList, sortSpecialFolders,
+        storedCoordinates) {
+        const specialFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (!sortSpecialFolders && fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            fileItem.temporarySavedPosition = null;
+            fileItem.dropCoordinates = null;
+            otherFiles.push(fileItem);
+        }
+
+        // Preserve the live list when all files are reassigned. Otherwise,
+        // special files keep their coordinates and precede ordinary files.
+        return {
+            fileList: sortSpecialFolders ? fileList :
+                [...specialFiles, ...otherFiles],
+            storeMode: sortSpecialFolders ? storedCoordinates.ASSIGN :
+                storedCoordinates.PRESERVE,
+        };
+    }
+
+    groupAndSortFilesByKind(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const desktopLauncherFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                desktopLauncherFiles.push(fileItem);
+                continue;
+            }
+
+            otherFiles.push(fileItem);
+        }
+
+        this.sortFilesByName(specialFiles);
+        this.sortFilesByName(directoryFiles);
+        this.sortFilesByName(desktopLauncherFiles);
+        this.sortFilesByKindThenName(otherFiles);
+
+        return [
+            ...specialFiles,
+            ...desktopLauncherFiles,
+            ...directoryFiles,
+            ...otherFiles,
+        ];
+    }
+
     sortFilesByName(fileList) {
         /**
          * @param {string} firstFile fileItem filename for A

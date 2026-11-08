@@ -950,51 +950,15 @@ const DesktopManager = class {
     }
 
     _reassignFilesToDesktop() {
-        if (!this.Prefs.sortSpecialFolders) {
-            this._reassignFilesToDesktopPreserveSpecialFiles();
-            return;
-        }
+        const {fileList, storeMode} =
+            this.layoutManager.prepareFilesForReassignment(
+                this._displayList,
+                this.Prefs.sortSpecialFolders,
+                this.Enums.StoredCoordinates
+            );
 
-        for (let fileItem of this._displayList) {
-            fileItem.temporarySavedPosition = null;
-            fileItem.dropCoordinates = null;
-        }
-
-        this._addFilesToDesktop(
-            this._displayList,
-            this.Enums.StoredCoordinates.ASSIGN
-        );
-    }
-
-    _reassignFilesToDesktopPreserveSpecialFiles() {
-        let specialFiles = [];
-        let otherFiles = [];
-        let newFileList = [];
-
-        for (let fileItem of this._displayList) {
-            if (fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            if (!fileItem._isSpecial) {
-                otherFiles.push(fileItem);
-                fileItem.temporarySavedPosition = null;
-                fileItem.dropCoordinates = null;
-                continue;
-            }
-        }
-
-        newFileList.push(...specialFiles);
-        newFileList.push(...otherFiles);
-
-        if (this._displayList.length === newFileList.length)
-            this._displayList = newFileList;
-
-        this._addFilesToDesktop(
-            this._displayList,
-            this.Enums.StoredCoordinates.PRESERVE
-        );
+        this._displayList = fileList;
+        this._addFilesToDesktop(fileList, storeMode);
     }
 
     // Desktop Manager Main methods
@@ -1149,38 +1113,8 @@ const DesktopManager = class {
     }
 
     _sortAllFilesFromGridsByKind() {
-        let specialFiles = [];
-        let directoryFiles = [];
-        let validDesktopFiles = [];
-        let otherFiles = [];
-        let newFileList = [];
-        for (let fileItem of this._displayList) {
-            if (fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-            if (fileItem._isDirectory) {
-                directoryFiles.push(fileItem);
-                continue;
-            }
-            if (fileItem._isValidDesktopFile) {
-                validDesktopFiles.push(fileItem);
-                continue;
-            } else {
-                otherFiles.push(fileItem);
-                continue;
-            }
-        }
-        this._sortByName(specialFiles);
-        this._sortByName(directoryFiles);
-        this._sortByName(validDesktopFiles);
-        this._sortByKindByName(otherFiles);
-        newFileList.push(...specialFiles);
-        newFileList.push(...validDesktopFiles);
-        newFileList.push(...directoryFiles);
-        newFileList.push(...otherFiles);
-        if (this._displayList.length === newFileList.length)
-            this._displayList = newFileList;
+        this._displayList =
+            this.layoutManager.groupAndSortFilesByKind(this._displayList);
 
         this._reassignFilesToDesktop();
     }
