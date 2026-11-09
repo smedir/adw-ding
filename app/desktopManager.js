@@ -561,8 +561,15 @@ const DesktopManager = class {
         this._placeAllFilesOnGrids(opts);
 
         if (this.reconcileLayout(intentionalIconUris)) {
-            for (const fileItem of displayList)
-                fileItem.pendingPlacementReason = null;
+            const rememberedIcons =
+                this.layoutManager.rememberedLayout?.placements.icons ?? {};
+
+            for (const fileItem of displayList) {
+
+                if (Object.hasOwn(rememberedIcons, fileItem.uri))
+                    fileItem.pendingPlacementReason = null;
+
+            }
         }
 
         const drawComplete = displayList.map(async fileItem => {
@@ -791,6 +798,23 @@ const DesktopManager = class {
                     this.Enums.StoredCoordinates.OVERWRITE
                 );
             }
+
+            // New files get individual positions only now, after known files.
+            const intentionalIconUris = this._displayList.filter(fileItem =>
+                fileItem.pendingPlacementReason === 'user-drop'
+            ).map(fileItem => fileItem.uri);
+
+            if (this.reconcileLayout(intentionalIconUris)) {
+                const rememberedIcons =
+                    this.layoutManager.rememberedLayout.placements.icons;
+
+                for (const fileItem of this._displayList) {
+
+                    if (Object.hasOwn(rememberedIcons, fileItem.uri))
+                        fileItem.pendingPlacementReason = null;
+
+                }
+            }
         }
     }
 
@@ -806,8 +830,12 @@ const DesktopManager = class {
 
         this._recomputeWindowPositions(this.stackInitialCoordinates);
 
-        this.stackInitialCoordinates.forEach(o =>
-            (o.savedCoordinates = o.temporarySavedPosition));
+        this.stackInitialCoordinates.forEach(position => {
+
+            if (position.savedCoordinates != null)
+                position.savedCoordinates = position.temporarySavedPosition;
+
+        });
     }
 
     _restoreStackInitialCoordinates() {
@@ -1149,6 +1177,14 @@ const DesktopManager = class {
             }
             opts.redisplay = false;
         }
+
+        const originalFiles = opts.redisplay && this._compositeStackList
+            ? this._compositeStackList : this._displayList;
+
+        this.stackInitialCoordinates =
+            this.layoutManager.extendStackCoordinates(
+                originalFiles, this.stackInitialCoordinates
+            );
 
         if ((opts.monitorschanged ||
             opts.initialRead) &&

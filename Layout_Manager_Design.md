@@ -218,8 +218,10 @@ changing how the windows currently move or save their state.
 Capture remembers the underlying icon arrangement, independent of display
 mode. While stacked, that includes hidden files at their saved original
 positions, rather than generated stack markers. Keep Arranged also uses the
-underlying saved coordinates. If an original position is unavailable, capture
-fails rather than retaining an incomplete arrangement.
+underlying saved coordinates. A known original position that cannot be
+resolved still causes capture to fail. New files with no original position
+are deliberately deferred while stacked; their temporary display positions
+are not accepted as originals.
 
 An explicit `rememberLayout()` call retains the first arrangement in memory,
 with each position marked as a baseline. Repeating it leaves that arrangement
@@ -397,3 +399,13 @@ their remembered positions, and explicit drops keep their chosen destinations.
 Refreshes retain an icon's existing monitor while it is available; fallback
 uses the preferred monitor when necessary. This preference does not create a
 second profile or change the disk representation.
+
+New files arriving during stacking do not need individual layout positions yet.
+We retain their lack of an original position before building the stacked view,
+along with any pending drop destination. On unstack, known positions are
+restored first; the existing placement algorithm then places the new files.
+Reconciliation runs after that placement and records the settled positions as
+baselines, or as user placements when there was an explicit drop destination.
+No separate pre-placement pass or new layout algorithm is needed. Explicit
+restoration still refuses items absent from memory until this unstack placement
+has established their positions.
