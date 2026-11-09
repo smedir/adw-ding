@@ -135,6 +135,93 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
+    // Layout capture
+    // Observe effective positions without changing authoritative profiles.
+
+    /*
+     * Return a JSON-compatible observation; it is not saved to a profile yet.
+     * Shape:
+     * {
+     *     key: '<deterministic profile key>',
+     *     namespace: 'file:///home/user/Desktop',
+     *     placements: {
+     *         icons: {
+     *             'file:///home/user/Desktop/file.txt': {
+     *                 monitor: {width: 1920, height: 1080, members: [
+     *                     {connector: 'DP-1', vendor: '',
+     *                      product: '', serial: ''},
+     *                 ]},
+     *                 x: 120, y: 200,
+     *             },
+     *         },
+     *         widgets: {
+     *             '<instanceId>': {
+     *                 monitor: {width, height, members}, // Same shape above.
+     *                 x: 600, y: 100, width: 320, height: 240,
+     *             },
+     *         },
+     *     },
+     * }
+     * X/Y are container-local pixels; icon and widget containers align.
+     * Mirrored displays share one monitor description with multiple members.
+     * Monitor descriptions are copied and contain no runtime indices.
+     * Stack markers, hidden stacked icons and pinned windows are excluded.
+     * Returns null until a current monitor configuration is available.
+     */
+    captureLayout(desktops, widgetPlacements) {
+
+        if (!this._currentMonitorConfiguration)
+            return null;
+
+        const logicalMonitors =
+            this._currentMonitorConfiguration.monitors;
+
+        const icons = {};
+        const widgets = {};
+
+        for (const desktop of desktops) {
+            const monitor = logicalMonitors.find(logicalMonitor =>
+                logicalMonitor.monitorIndex === desktop.monitorIndex);
+
+            if (!monitor)
+                continue;
+
+            for (const [iconUri, position] of
+                Object.entries(desktop.exportIconPlacements())) {
+                icons[iconUri] = {
+                    monitor: this._copyLayoutMonitor(monitor),
+                    x: position.x,
+                    y: position.y,
+                };
+            }
+        }
+
+        for (const [instanceId, placement] of
+            Object.entries(widgetPlacements)) {
+            const monitor = logicalMonitors.find(logicalMonitor =>
+                logicalMonitor.monitorIndex === placement.monitorIndex);
+
+            if (!monitor)
+                continue;
+
+            widgets[instanceId] = {
+                monitor: this._copyLayoutMonitor(monitor),
+                x: placement.x,
+                y: placement.y,
+                width: placement.width,
+                height: placement.height,
+            };
+        }
+
+        // This is an observation, not a profile update or a manual edit.
+        // Hidden stacked icons and pinned widget windows are not captured.
+        return {
+            key: this._currentMonitorConfiguration.key,
+            namespace: this._namespace,
+            placements: {icons, widgets},
+        };
+    }
+
     // Runtime grid geometry
     // Register live grids and convert between local positions and cells.
 
@@ -1209,6 +1296,17 @@ export class LayoutManager {
     stopLayoutManager() {
         this.savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));
+    }
+
+    // Private layout capture helpers
+    // Copy monitor descriptions without retaining runtime indices or aliases.
+
+    _copyLayoutMonitor(monitor) {
+        return {
+            width: monitor.width,
+            height: monitor.height,
+            members: monitor.members.map(member => ({...member})),
+        };
     }
 
     // Private placement and occupancy helpers

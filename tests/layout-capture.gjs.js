@@ -1,0 +1,134 @@
+// Run: gjs -m tests/layout-capture.gjs.js
+import Gio from 'gi://Gio';
+import {LayoutManager} from './load-layout-manager.gjs.js';
+
+function loadMethod(fileName, methodName) {
+    const [, contents] = Gio.File.new_for_path(fileName).load_contents(null);
+    const source = new TextDecoder().decode(contents);
+    const start = source.indexOf(`    ${methodName}(`);
+    const end = source.indexOf('\n    }', start) + 6;
+    return new Function(`return ({${source.slice(start, end)}});`)()
+        [methodName];
+}
+
+function assert(condition, message) {
+
+    if (!condition)
+        throw new Error(message);
+
+}
+
+const exportIconPlacements = loadMethod(
+    'app/desktopGrid.js', 'exportIconPlacements'
+);
+const exportPlacements = loadMethod('app/widgetManager.js', 'exportPlacements');
+const getInstanceFrame = loadMethod('app/widgetManager.js', 'getInstanceFrame');
+const captureLayout = loadMethod('app/desktopManager.js', 'captureLayout');
+const layoutManager = Object.create(LayoutManager.prototype);
+layoutManager._namespace = 'file:///desktop';
+const firstMonitor = {
+    monitorIndex: 7, width: 1000, height: 800,
+    members: [{connector: 'DP-1', vendor: '', product: '', serial: ''}],
+};
+const mirroredMonitor = {
+    monitorIndex: 2, width: 600, height: 400,
+    members: [
+        {connector: 'DP-2', vendor: '', product: '', serial: ''},
+        {connector: 'HDMI-1', vendor: '', product: '', serial: ''},
+    ],
+};
+layoutManager._currentMonitorConfiguration = {
+    key: 'observed-configuration', monitors: [firstMonitor, mirroredMonitor],
+};
+const makeDesktop = (monitorIndex, items) => ({
+    monitorIndex,
+    _fileItems: new Map(items),
+    exportIconPlacements,
+});
+const firstPosition = [0, 20];
+const firstDesktop = makeDesktop(7, [
+    [{uri: 'file:///desktop/a'}, firstPosition],
+    [{uri: 'file:///desktop/b'}, [234.5, 678]],
+    [{uri: 'stack-marker', isStackMarker: true}, [100, 100]],
+]);
+const secondDesktop = makeDesktop(2, [
+    [{uri: 'file:///desktop/c'}, [500, 300]],
+]);
+const unknownDesktop = makeDesktop(99, [
+    [{uri: 'unknown-monitor'}, [1, 2]],
+]);
+const makeSurface = (width, height) => ({grid: {
+    normalizedWidth: width,
+    normalizedHeight: height,
+    setNormalizedCoordinates: (x, y) => [x * width, y * height],
+}});
+const instances = [
+    {instanceId: 'first', monitorIndex: 7, normX: 0.25, normY: 0.5,
+        width: 200, height: 100},
+    {instanceId: 'clamped', monitorIndex: 2, normX: 0.95, normY: -0.2,
+        width: 150, height: 80},
+    {instanceId: 'control', monitorIndex: 7, _isAddButton: true},
+    {instanceId: 'toggle', monitorIndex: 7, _isGridToggleButton: true},
+    {instanceId: 'pinned', monitorIndex: 7, pinned: true},
+    {instanceId: 'missing', monitorIndex: 99},
+];
+const widgetManager = {
+    _instances: new Map(instances.map(instance =>
+        [instance.instanceId, instance])),
+    _surfaces: new Map([
+        [7, makeSurface(1000, 800)], [2, makeSurface(600, 400)],
+    ]),
+    getInstanceFrame,
+    exportPlacements,
+};
+const manager = {
+    layoutManager, widgetManager,
+    _desktops: [secondDesktop, unknownDesktop, firstDesktop],
+};
+const snapshot = captureLayout.call(manager);
+const {icons, widgets} = snapshot.placements;
+assert(Object.keys(icons).length === 3, 'Eligible icons missing or extras');
+assert(Object.keys(widgets).length === 2, 'Widgets missing or exclusions failed');
+
+for (const [uri, monitor, x, y] of [
+    ['file:///desktop/a', firstMonitor, 0, 20],
+    ['file:///desktop/b', firstMonitor, 234.5, 678],
+    ['file:///desktop/c', mirroredMonitor, 500, 300],
+]) {
+    const position = icons[uri];
+    assert(position.x === x && position.y === y, `Wrong position: ${uri}`);
+    assert(position.monitor.width === monitor.width &&
+        JSON.stringify(position.monitor.members) ===
+        JSON.stringify(monitor.members), `Wrong monitor: ${uri}`);
+    assert(!('monitorIndex' in position.monitor), 'Runtime index retained');
+}
+
+for (const [instanceId, x, y, width, height, memberCount] of [
+    ['first', 250, 400, 200, 100, 1],
+    ['clamped', 450, 0, 150, 80, 2],
+]) {
+    const position = widgets[instanceId];
+    assert(position.x === x && position.y === y &&
+        position.width === width && position.height === height,
+    `Wrong widget frame: ${instanceId}`);
+    assert(position.monitor.members.length === memberCount,
+        `Wrong widget monitor: ${instanceId}`);
+}
+
+assert(snapshot.key === 'observed-configuration' &&
+    snapshot.namespace === 'file:///desktop', 'Wrong snapshot configuration');
+assert(instances[1].normY === -0.2, 'Capture changed widget position');
+icons['file:///desktop/a'].x = 99;
+widgets.first.monitor.members[0].connector = 'changed';
+assert(firstPosition[0] === 0, 'Capture aliases live icon position');
+assert(firstMonitor.members[0].connector === 'DP-1',
+    'Capture aliases live monitor members');
+assert(layoutManager._pendingSave === undefined &&
+    layoutManager._profiles === undefined, 'Capture touched persistence');
+manager._desktops = [];
+widgetManager._instances.clear();
+assert(JSON.stringify(captureLayout.call(manager).placements) ===
+    '{"icons":{},"widgets":{}}', 'Empty capture failed');
+layoutManager._currentMonitorConfiguration = null;
+assert(captureLayout.call(manager) === null, 'Unconfigured capture failed');
+print('All eligible icon/widget positions, clamping and exclusions passed');

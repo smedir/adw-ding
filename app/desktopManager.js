@@ -649,6 +649,12 @@ const DesktopManager = class {
         );
     }
 
+    captureLayout() {
+        return this.layoutManager.captureLayout(
+            this._desktops, this.widgetManager.exportPlacements()
+        );
+    }
+
     _getIconPlacementContext() {
         // Temporary renderer adapters while ordinary placement migrates.
         return {

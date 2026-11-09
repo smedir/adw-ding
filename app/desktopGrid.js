@@ -1007,6 +1007,20 @@ const DisplayGrid = class {
         );
     }
 
+    exportIconPlacements() {
+        const placements = {};
+
+        for (const [fileItem, [x, y]] of this._fileItems) {
+
+            if (fileItem.isStackMarker)
+                continue;
+
+            placements[fileItem.uri] = {x, y};
+        }
+
+        return placements;
+    }
+
     makeTopLayerOnGrid(fileItem) {
         if (!this.Prefs.freePositionIcons)
             return;
