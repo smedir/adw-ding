@@ -155,3 +155,159 @@ I also intend to move away from using GVfs metadata to save icon positions. It h
 Instead, icon positions and their associated profiles will be stored in the application's own configuration under `com.desktop.ding`. This also avoids writing metadata separately for every icon whenever positions change. We can save the complete layout state together in one file, making it easier to keep the profiles consistent and to restore them later.
 
 For now, this will be file-backed storage. We have not decided on the exact file format or structure yet. SQLite may be worth considering in the future if the amount of data or the way we access it justifies a database, but I don't see a reason to introduce that complexity before we need it.
+
+## How I am thinking of storing the arrangement
+
+I would like to keep the positions easy to find and update, while leaving room
+for the spatial information we may calculate later. A map of profiles, with
+icons and widgets identified by their existing IDs, seems sufficient. I don't
+see a need for binary trees or a database at this stage.
+
+Within a profile, I want to describe each logical monitor once and have its
+icons and widgets refer to it. This avoids repeating the monitor information
+for every item. The current in-memory capture now looks like this:
+
+```js
+{
+    key: '<profile key>',
+    namespace: 'file:///home/user/Desktop',
+    monitors: {
+        m0: {
+            members: [
+                {connector: 'DP-1', vendor: 'DEL', product: 'X', serial: '123'},
+            ],
+            width: 1920,
+            height: 1080,
+            usableWidth: 1920,
+            usableHeight: 1040,
+        },
+    },
+    placements: {
+        icons: {
+            'file:///home/user/Desktop/notes.txt': {
+                monitor: 'm0', x: 100, y: 50,
+            },
+        },
+        widgets: {
+            '<instanceId>': {
+                monitor: 'm0', x: -12, y: 200, width: 320, height: 240,
+            },
+        },
+    },
+}
+```
+
+Here, `m0` is just a reference inside this arrangement. It is not a GNOME
+monitor number or a permanent monitor identity, and it may change in another
+capture. Mirrored displays share one entry containing all their physical
+members. We still cannot distinguish monitors whose identifying information
+is identical.
+
+There are two different sizes to remember. The full logical width and height
+identify the monitor configuration. The usable width and height describe the
+space inside the desktop margins. Icon and widget positions are local to that
+space. Their containers are separate but aligned, so the numbers correspond.
+Widget width and height describe the widget itself.
+
+I would rather save local pixel positions and the usable dimensions than save
+normalized coordinates as well. We can calculate the normalized values when
+needed. Pinned windows can have negative local positions, and those should be
+kept. Their global window coordinates are converted during capture, without
+changing how the windows currently move or save their state.
+
+Capture is only an observation of what is displayed. An explicit
+`rememberLayout()` call can now retain the first arrangement for a configuration
+in memory, with each position marked as a baseline. Repeating the call leaves
+that arrangement intact. This runtime memory is separate from configuration
+file saving; it does not yet restore positions or record later manual edits. Stack markers and hidden stacked icons are left
+out; remembering a complete composition will also need their original
+positions. Widget settings, permissions and pinning mode remain with widget
+state rather than being copied into every profile.
+
+## Remembering why a position matters
+
+I don't think a single reason for the entire profile is enough. Some icons
+may have been placed manually, others may be new, and others may have moved
+because a monitor disappeared.
+
+When we start accepting positions into layout memory, I would give each item
+an `authority` value: `user` for an intentional placement or arrangement
+command, and `baseline` for an initial or imported position. We cannot assume
+that old GVfs or widget positions were manually chosen, because we no longer
+know how they got there.
+
+The operation itself can carry the more detailed reason. We don't need to
+save every reason or maintain a history of every move. What matters is that
+an automatic adjustment does not erase a position the user established.
+Simply capturing the screen cannot tell us that intent.
+
+## Leaving room for the mathematical work
+
+I would also like to save useful calculations so we don't have to repeat all
+the work when a familiar surface returns. Inferred groups, anchors, neighbors,
+ordering and useful empty space could belong in a separate `derived` section.
+Previously calculated layouts for other surfaces could be kept separately as
+`adaptations`.
+
+The future file could have this overall shape:
+
+```js
+{
+    version: 2, // Proposed; the current file format has not changed.
+    profiles: [
+        {
+            key: '<profile key>',
+            namespace: 'file:///home/user/Desktop',
+            monitors: { /* Monitor records shown above. */ },
+            placements: {
+                icons: {
+                    '<uri>': {
+                        monitor: 'm0', x: 100, y: 50, authority: 'user',
+                    },
+                },
+                widgets: {
+                    '<instanceId>': {
+                        monitor: 'm0', x: -12, y: 200,
+                        width: 320, height: 240, authority: 'baseline',
+                    },
+                },
+            },
+            derived: {
+                sourceFingerprint: '<which arrangement was analysed>',
+                algorithm: {name: '...', version: 1, parameters: {}},
+                groups: {},
+                anchors: {},
+                relationships: [],
+            },
+        },
+    ],
+    adaptations: { /* Calculated placements for other surfaces. */ },
+}
+```
+
+Groups and relationships should refer to existing icons and widgets, without
+copying their full records. Those references must distinguish an icon from a
+widget. The calculated data is optional: losing it must not lose the user's
+arrangement.
+
+The important precaution is knowing what a calculation was based on. If the
+user moves something while work is running in the background, an old result
+must not replace the newer arrangement. We need to check the source before
+using or saving the result. We should also record the algorithm, its version
+and settings so we know when a saved calculation is still useful.
+
+For an adaptation, that check includes the destination geometry, usable area,
+monitor arrangement and any placement settings involved, even when those are
+not part of the profile key. Monitor references must be translated when data
+from different captures is combined.
+
+Expensive calculations should work on a copy of the input outside GTK's main
+thread. Making a function async does not achieve that by itself; a worker or
+separate process may be needed later. Accepted results can use our existing
+asynchronous save queue. I would save useful results first rather than build
+an operation replay system.
+
+None of this changes the disk format yet. The existing version-1 reader uses
+a monitor array, so adopting the new monitor table will need an explicit
+migration. I want to establish in-memory acceptance and exact restoration
+before connecting this format to file saving.

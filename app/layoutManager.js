@@ -36,6 +36,8 @@ export class LayoutManager {
         this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
+        // Runtime arrangements stay outside the version-1 configuration writer.
+        this._rememberedLayouts = new Map();
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
         this._pendingSave = null;
@@ -139,33 +141,32 @@ export class LayoutManager {
     // Observe effective positions without changing authoritative profiles.
 
     /*
-     * Return a JSON-compatible observation; it is not saved to a profile yet.
+     * Return an observation, not an authoritative profile or a disk save.
      * Shape:
      * {
-     *     key: '<deterministic profile key>',
-     *     namespace: 'file:///home/user/Desktop',
-     *     placements: {
-     *         icons: {
-     *             'file:///home/user/Desktop/file.txt': {
-     *                 monitor: {width: 1920, height: 1080, members: [
-     *                     {connector: 'DP-1', vendor: '',
-     *                      product: '', serial: ''},
-     *                 ]},
-     *                 x: 120, y: 200,
-     *             },
-     *         },
-     *         widgets: {
-     *             '<instanceId>': {
-     *                 monitor: {width, height, members}, // Same shape above.
-     *                 x: 600, y: 100, width: 320, height: 240,
-     *             },
+     *     key: '<profile key>', namespace: 'file:///home/user/Desktop',
+     *     monitors: {
+     *         m0: {
+     *             members: [{connector, vendor, product, serial}],
+     *             width: 1920, height: 1080,
+     *             usableWidth: 1920, usableHeight: 1040,
      *         },
      *     },
+     *     placements: {
+     *         icons: {'file:///desktop/file': {monitor: 'm0', x: 10, y: 20}},
+     *         widgets: {'<instanceId>': {
+     *             monitor: 'm0', x: -12, y: 100, width: 320, height: 240,
+     *         }},
+     *     },
      * }
-     * X/Y are container-local pixels; icon and widget containers align.
-     * Mirrored displays share one monitor description with multiple members.
-     * Monitor descriptions are copied and contain no runtime indices.
-     * Stack markers, hidden stacked icons and pinned windows are excluded.
+     * Monitor width/height are full logical dimensions used in profile keys.
+     * Usable dimensions are the normalization basis after desktop margins.
+     * X/Y are local pixels, including negatives; aligned icon/widget
+     * containers have numerically corresponding positions. No global or
+     * normalized coordinates are stored. Widget width/height are its size.
+     * Monitor references are snapshot-local, not GNOME indices or slot IDs.
+     * Mirrored members share one entry. Stack markers and hidden stacked
+     * icons are excluded. Authority is assigned only when accepting edits.
      * Returns null until a current monitor configuration is available.
      */
     captureLayout(desktops, widgetPlacements) {
@@ -176,6 +177,8 @@ export class LayoutManager {
         const logicalMonitors =
             this._currentMonitorConfiguration.monitors;
 
+        const monitors = {};
+        const monitorReferences = new Map();
         const icons = {};
         const widgets = {};
 
@@ -186,10 +189,18 @@ export class LayoutManager {
             if (!monitor)
                 continue;
 
+            const monitorReference = `m${monitorReferences.size}`;
+            monitorReferences.set(desktop.monitorIndex, monitorReference);
+            monitors[monitorReference] = {
+                ...this._copyLayoutMonitor(monitor),
+                usableWidth: desktop.normalizedWidth,
+                usableHeight: desktop.normalizedHeight,
+            };
+
             for (const [iconUri, position] of
                 Object.entries(desktop.exportIconPlacements())) {
                 icons[iconUri] = {
-                    monitor: this._copyLayoutMonitor(monitor),
+                    monitor: monitorReference,
                     x: position.x,
                     y: position.y,
                 };
@@ -198,14 +209,14 @@ export class LayoutManager {
 
         for (const [instanceId, placement] of
             Object.entries(widgetPlacements)) {
-            const monitor = logicalMonitors.find(logicalMonitor =>
-                logicalMonitor.monitorIndex === placement.monitorIndex);
+            const monitorReference =
+                monitorReferences.get(placement.monitorIndex);
 
-            if (!monitor)
+            if (monitorReference === undefined)
                 continue;
 
             widgets[instanceId] = {
-                monitor: this._copyLayoutMonitor(monitor),
+                monitor: monitorReference,
                 x: placement.x,
                 y: placement.y,
                 width: placement.width,
@@ -213,13 +224,38 @@ export class LayoutManager {
             };
         }
 
-        // This is an observation, not a profile update or a manual edit.
-        // Hidden stacked icons and pinned widget windows are not captured.
         return {
             key: this._currentMonitorConfiguration.key,
             namespace: this._namespace,
+            monitors,
             placements: {icons, widgets},
         };
+    }
+
+    // Layout memory
+    // Explicitly retain an initial arrangement without saving it to disk.
+
+    rememberLayout(snapshot) {
+
+        if (!snapshot ||
+            snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout does not match the current configuration');
+
+        // Repeated capture must not replace an established arrangement with
+        // temporary adaptations. Intentional edits will have their own path.
+        if (this._rememberedLayouts.has(snapshot.key))
+            return;
+
+        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
+
+        for (const placements of Object.values(rememberedLayout.placements)) {
+            for (const placement of Object.values(placements))
+                placement.authority = 'baseline';
+        }
+
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(rememberedLayout));
     }
 
     // Runtime grid geometry
@@ -1590,5 +1626,11 @@ export class LayoutManager {
         // The active profile may describe an earlier enumeration of the same
         // configuration and must not supply live rendering destinations.
         return this._currentMonitorConfiguration;
+    }
+
+    get rememberedLayout() {
+        return this._rememberedLayouts.get(
+            this._currentMonitorConfiguration?.key
+        ) ?? null;
     }
 }

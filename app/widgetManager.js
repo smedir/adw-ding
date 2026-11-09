@@ -1400,11 +1400,24 @@ const WidgetManager = class {
         for (const instance of this._instances.values()) {
 
             if (instance._isAddButton || instance._isGridToggleButton ||
-                instance.pinned || !this._surfaces.has(instance.monitorIndex))
+                !this._surfaces.has(instance.monitorIndex))
                 continue;
 
-            const {x, y, width, height} =
+            let {x, y, width, height} =
                 this.getInstanceFrame(instance.instanceId);
+
+            if (instance.pinned) {
+                const globalFrame =
+                    this.getInstanceGlobalFrame(instance.instanceId);
+
+                const {grid, widgetContainer} =
+                    this._surfaces.get(instance.monitorIndex);
+
+                // Convert the effective window position without clamping.
+                [x, y] = grid._coordinatesGlobalToLocal(
+                    globalFrame.x, globalFrame.y, widgetContainer
+                );
+            }
 
             // Separate icon/widget containers have matching origins and
             // dimensions, so their local positions correspond numerically.
@@ -1417,8 +1430,8 @@ const WidgetManager = class {
 
         // Shape: {instanceId: {monitorIndex, x, y, width, height}}.
         // Indices describe live surfaces; LayoutManager must resolve them
-        // before retaining placements in a profile. Pinned windows remain in
-        // exportState() until their global-coordinate handling is defined.
+        // before retaining placements in a profile. Pinned windows use local
+        // coordinates too, including negative positions beyond the container.
         return placements;
     }
 

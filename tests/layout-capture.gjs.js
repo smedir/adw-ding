@@ -21,8 +21,15 @@ function assert(condition, message) {
 const exportIconPlacements = loadMethod(
     'app/desktopGrid.js', 'exportIconPlacements'
 );
-const exportPlacements = loadMethod('app/widgetManager.js', 'exportPlacements');
-const getInstanceFrame = loadMethod('app/widgetManager.js', 'getInstanceFrame');
+const exportPlacements = loadMethod(
+    'app/widgetManager.js', 'exportPlacements'
+);
+const getInstanceFrame = loadMethod(
+    'app/widgetManager.js', 'getInstanceFrame'
+);
+const getInstanceGlobalFrame = loadMethod(
+    'app/widgetManager.js', 'getInstanceGlobalFrame'
+);
 const captureLayout = loadMethod('app/desktopManager.js', 'captureLayout');
 const layoutManager = Object.create(LayoutManager.prototype);
 layoutManager._namespace = 'file:///desktop';
@@ -42,6 +49,8 @@ layoutManager._currentMonitorConfiguration = {
 };
 const makeDesktop = (monitorIndex, items) => ({
     monitorIndex,
+    normalizedWidth: monitorIndex === 7 ? 1000 : 600,
+    normalizedHeight: monitorIndex === 7 ? 760 : 360,
     _fileItems: new Map(items),
     exportIconPlacements,
 });
@@ -58,6 +67,10 @@ const unknownDesktop = makeDesktop(99, [
     [{uri: 'unknown-monitor'}, [1, 2]],
 ]);
 const makeSurface = (width, height) => ({grid: {
+    coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
+    _coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
+    coordinatesBelongToThisGridWindow: (x, y) =>
+        x >= -1000 && x < -1000 + width && y >= 0 && y < height,
     normalizedWidth: width,
     normalizedHeight: height,
     setNormalizedCoordinates: (x, y) => [x * width, y * height],
@@ -69,7 +82,12 @@ const instances = [
         width: 150, height: 80},
     {instanceId: 'control', monitorIndex: 7, _isAddButton: true},
     {instanceId: 'toggle', monitorIndex: 7, _isGridToggleButton: true},
-    {instanceId: 'pinned', monitorIndex: 7, pinned: true},
+    {instanceId: 'pinned', monitorIndex: 7, pinned: true,
+        normX: 0.2, normY: 0.3, width: 100, height: 80,
+        pinnedGlobalX: -900, pinnedGlobalY: 10},
+    {instanceId: 'fallback', monitorIndex: 7, pinned: true,
+        normX: 0.2, normY: 0.3, width: 100, height: 80,
+        pinnedGlobalX: 99999, pinnedGlobalY: 99999},
     {instanceId: 'missing', monitorIndex: 99},
 ];
 const widgetManager = {
@@ -79,6 +97,7 @@ const widgetManager = {
         [7, makeSurface(1000, 800)], [2, makeSurface(600, 400)],
     ]),
     getInstanceFrame,
+    getInstanceGlobalFrame,
     exportPlacements,
 };
 const manager = {
@@ -88,7 +107,8 @@ const manager = {
 const snapshot = captureLayout.call(manager);
 const {icons, widgets} = snapshot.placements;
 assert(Object.keys(icons).length === 3, 'Eligible icons missing or extras');
-assert(Object.keys(widgets).length === 2, 'Widgets missing or exclusions failed');
+assert(Object.keys(widgets).length === 4,
+    'Widgets missing or exclusions failed');
 
 for (const [uri, monitor, x, y] of [
     ['file:///desktop/a', firstMonitor, 0, 20],
@@ -97,34 +117,75 @@ for (const [uri, monitor, x, y] of [
 ]) {
     const position = icons[uri];
     assert(position.x === x && position.y === y, `Wrong position: ${uri}`);
-    assert(position.monitor.width === monitor.width &&
-        JSON.stringify(position.monitor.members) ===
+    assert(snapshot.monitors[position.monitor].width === monitor.width &&
+        JSON.stringify(snapshot.monitors[position.monitor].members) ===
         JSON.stringify(monitor.members), `Wrong monitor: ${uri}`);
-    assert(!('monitorIndex' in position.monitor), 'Runtime index retained');
+    assert(!('monitorIndex' in snapshot.monitors[position.monitor]),
+        'Runtime index retained');
 }
 
 for (const [instanceId, x, y, width, height, memberCount] of [
     ['first', 250, 400, 200, 100, 1],
     ['clamped', 450, 0, 150, 80, 2],
+    ['pinned', 100, -30, 100, 80, 1],
+    ['fallback', 200, 240, 100, 80, 1],
 ]) {
     const position = widgets[instanceId];
     assert(position.x === x && position.y === y &&
         position.width === width && position.height === height,
     `Wrong widget frame: ${instanceId}`);
-    assert(position.monitor.members.length === memberCount,
+    assert(snapshot.monitors[position.monitor].members.length === memberCount,
         `Wrong widget monitor: ${instanceId}`);
 }
 
+assert(Object.keys(snapshot.monitors).length === 2,
+    'Monitor descriptions were not deduplicated');
+assert(snapshot.monitors[icons['file:///desktop/a'].monitor]
+    .usableHeight === 760, 'Usable dimensions lost margins');
 assert(snapshot.key === 'observed-configuration' &&
     snapshot.namespace === 'file:///desktop', 'Wrong snapshot configuration');
 assert(instances[1].normY === -0.2, 'Capture changed widget position');
 icons['file:///desktop/a'].x = 99;
-widgets.first.monitor.members[0].connector = 'changed';
+snapshot.monitors[widgets.first.monitor].members[0].connector = 'changed';
 assert(firstPosition[0] === 0, 'Capture aliases live icon position');
 assert(firstMonitor.members[0].connector === 'DP-1',
     'Capture aliases live monitor members');
 assert(layoutManager._pendingSave === undefined &&
     layoutManager._profiles === undefined, 'Capture touched persistence');
+// Acceptance is explicit, copied, immutable and separate from disk profiles.
+layoutManager._rememberedLayouts = new Map();
+layoutManager.rememberLayout(snapshot);
+const remembered = layoutManager.rememberedLayout;
+assert(remembered.placements.icons['file:///desktop/b'].authority ===
+    'baseline', 'Initial positions must not invent manual authority');
+assert(Object.isFrozen(remembered.placements.widgets.first),
+    'Remembered placements are mutable');
+snapshot.placements.icons['file:///desktop/b'].x = 999;
+assert(remembered.placements.icons['file:///desktop/b'].x === 234.5,
+    'Memory aliases capture');
+layoutManager.rememberLayout(snapshot);
+assert(layoutManager.rememberedLayout === remembered,
+    'Repeated capture replaced remembered arrangement');
+layoutManager._currentMonitorConfiguration = {
+    ...layoutManager._currentMonitorConfiguration, key: 'other',
+};
+assert(layoutManager.rememberedLayout === null,
+    'Another configuration selected the wrong memory');
+let rejectedStaleCapture = false;
+try {
+    layoutManager.rememberLayout(snapshot);
+} catch (error) {
+    rejectedStaleCapture = true;
+}
+assert(rejectedStaleCapture, 'Stale capture was accepted');
+layoutManager._currentMonitorConfiguration = {
+    ...layoutManager._currentMonitorConfiguration,
+    key: 'observed-configuration',
+};
+assert(layoutManager.rememberedLayout === remembered,
+    'Returning configuration lost its arrangement');
+assert(layoutManager._pendingSave === undefined &&
+    layoutManager._profiles === undefined, 'Acceptance touched persistence');
 manager._desktops = [];
 widgetManager._instances.clear();
 assert(JSON.stringify(captureLayout.call(manager).placements) ===
