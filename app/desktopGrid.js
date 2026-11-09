@@ -1023,11 +1023,37 @@ const DisplayGrid = class {
         );
         fileItem.column = placement.column;
         fileItem.row = placement.row;
-        // Applying effective positions must not write GVfs metadata.
+        const [normalizedX, normalizedY] = this.getNormalizedCoordinates(x, y);
+        fileItem.setSavedCoordinatesInMemory([
+            globalX, globalY, normalizedX, normalizedY, this._monitor,
+        ]);
+        // Seed the restored underlying arrangement without writing GVfs.
+        // Stacking can now retain it for a later unstack operation.
     }
 
-    exportIconPlacements() {
+    exportIconPlacements(originalPositions = null) {
         const placements = {};
+
+        if (originalPositions) {
+            for (const position of originalPositions) {
+                const coordinates = position.savedCoordinates;
+
+                if (!coordinates)
+                    continue;
+
+                const belongs = position.monitorIndex != null
+                    ? position.monitorIndex === this.monitorIndex
+                    : this.coordinatesBelongToThisGridWindow(...coordinates);
+
+                if (!belongs)
+                    continue;
+
+                const [x, y] = this._coordinatesGlobalToLocal(...coordinates);
+                placements[position.uri] = {x, y};
+            }
+
+            return placements;
+        }
 
         for (const [fileItem, [x, y]] of this._fileItems) {
 

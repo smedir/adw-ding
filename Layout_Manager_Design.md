@@ -215,14 +215,17 @@ needed. Pinned windows can have negative local positions, and those should be
 kept. Their global window coordinates are converted during capture, without
 changing how the windows currently move or save their state.
 
-Capture is only an observation of what is displayed. An explicit
-`rememberLayout()` call can now retain the first arrangement for a configuration
-in memory, with each position marked as a baseline. Repeating the call leaves
-that arrangement intact. This runtime memory is separate from configuration
-file saving; it does not yet restore positions or record later manual edits. Stack markers and hidden stacked icons are left
-out; remembering a complete composition will also need their original
-positions. Widget settings, permissions and pinning mode remain with widget
-state rather than being copied into every profile.
+Capture remembers the underlying icon arrangement, independent of display
+mode. While stacked, that includes hidden files at their saved original
+positions, rather than generated stack markers. Keep Arranged also uses the
+underlying saved coordinates. If an original position is unavailable, capture
+fails rather than retaining an incomplete arrangement.
+
+An explicit `rememberLayout()` call retains the first arrangement in memory,
+with each position marked as a baseline. Repeating it leaves that arrangement
+intact. Later manual-edit tracking and disk saving are still separate work.
+Widget settings, permissions and pinning mode remain with widget state rather
+than being copied into every profile.
 
 ## Remembering why a position matters
 
@@ -319,7 +322,11 @@ and widgets together. It resolves the remembered monitors and applies the
 positions in one serialized desktop update. It does not run automatically when
 margins or monitors change, and it does not save the remembered arrangement.
 
-For now, it refuses unresolved monitors, changed usable dimensions, active
-stacking and new icons that still need fallback placement. Those cases need
-separate handling rather than silently changing an exact arrangement. Deleted
-items are not recreated. Widget settings and pinning mode remain unchanged.
+Restoration first applies the original individual positions, then reapplies
+the current display mode. If stacked, the restored originals become the stack
+system's saved positions, so unstacking recovers them. Keep Arranged reapplies
+the current sorting policy. Neither mode changes the remembered snapshot.
+
+For now, restoration refuses unresolved monitors, changed usable dimensions
+and new icons needing fallback placement. Deleted items are not recreated.
+Widget settings and pinning mode remain unchanged.

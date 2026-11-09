@@ -165,17 +165,31 @@ export class LayoutManager {
      * containers have numerically corresponding positions. No global or
      * normalized coordinates are stored. Widget width/height are its size.
      * Monitor references are snapshot-local, not GNOME indices or slot IDs.
-     * Mirrored members share one entry. Stack markers and hidden stacked
-     * icons are excluded. Authority is assigned only when accepting edits.
+     * Mirrored members share one entry. Mode-specific capture supplies the
+     * original positions, including hidden stacked files, never stack markers.
+     * Authority is assigned only when accepting edits.
      * Returns null until a current monitor configuration is available.
      */
-    captureLayout(desktops, widgetPlacements) {
+    captureLayout(desktops, widgetPlacements, originalIcons = null,
+        savedStackCoordinates = null) {
 
         if (!this._currentMonitorConfiguration)
             return null;
 
         const logicalMonitors =
             this._currentMonitorConfiguration.monitors;
+
+        // Saved stack positions precede the effective positions of stack tops.
+        const originalPositions = originalIcons?.map(fileItem => {
+            const savedPosition = savedStackCoordinates?.find(position =>
+                position.fileName === fileItem.fileName) ?? fileItem;
+
+            return {
+                uri: fileItem.uri,
+                savedCoordinates: savedPosition.savedCoordinates,
+                monitorIndex: savedPosition._monitorIndex,
+            };
+        });
 
         const monitors = {};
         const monitorReferences = new Map();
@@ -197,8 +211,10 @@ export class LayoutManager {
                 usableHeight: desktop.normalizedHeight,
             };
 
-            for (const [iconUri, position] of
-                Object.entries(desktop.exportIconPlacements())) {
+            const iconPlacements =
+                desktop.exportIconPlacements(originalPositions);
+
+            for (const [iconUri, position] of Object.entries(iconPlacements)) {
                 icons[iconUri] = {
                     monitor: monitorReference,
                     x: position.x,
@@ -206,6 +222,11 @@ export class LayoutManager {
                 };
             }
         }
+
+        // Never retain a partial composition when an original is unavailable.
+        if (originalPositions?.some(position =>
+            !Object.hasOwn(icons, position.uri)))
+            throw new Error('An original icon position could not be captured');
 
         for (const [instanceId, placement] of
             Object.entries(widgetPlacements)) {

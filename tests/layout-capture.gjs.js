@@ -102,6 +102,7 @@ const widgetManager = {
     exportPlacements,
 };
 const manager = {
+    Prefs: {keepArranged: false},
     layoutManager, widgetManager,
     _desktops: [secondDesktop, unknownDesktop, firstDesktop],
 };
@@ -206,7 +207,8 @@ assert(plan.icons['file:///desktop/b'].monitorIndex === 19 &&
     plan.icons['file:///desktop/b'].x === 234.5,
     'Restore plan lost exact icon coordinates or correspondence');
 assert(plan.widgets.pinned.monitorIndex === 19 &&
-    plan.widgets.pinned.y === -30, 'Pinned restore plan lost negative position');
+    plan.widgets.pinned.y === -30,
+    'Pinned restore plan lost negative position');
 assert(plan.unresolvedMonitors.length === 0, 'Valid monitors unresolved');
 const changedAreaPlan = layoutManager.createRestorePlan([
     liveDesktops[0], {...liveDesktops[1], normalizedHeight: 700},
@@ -275,3 +277,121 @@ try {
 assert(refusedRestore && restorationEvents.join(',') === 'start',
     'Unresolved restoration changed actors');
 print('Combined icon/widget restoration and preflight refusal passed');
+
+// Capture stacked originals, not the marker or its displayed coordinates.
+const stackedOriginals = [
+    {uri: 'file:///one', fileName: 'one', savedCoordinates: [900, 600],
+        _monitorIndex: 7},
+    {uri: 'file:///two', fileName: 'two', savedCoordinates: [800, 500],
+        _monitorIndex: 7},
+];
+firstDesktop._coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
+const stackedManager = {
+    Prefs: {keepArranged: false}, layoutManager,
+    _desktops: [firstDesktop], widgetManager: {exportPlacements: () => ({})},
+    _compositeStackList: stackedOriginals,
+    stackInitialCoordinates: [
+        {fileName: 'one', savedCoordinates: [110, 60], _monitorIndex: 7},
+        {fileName: 'two', savedCoordinates: [130, 80], _monitorIndex: 7},
+    ],
+};
+layoutManager._currentMonitorConfiguration = {
+    key: 'stacked', monitors: [firstMonitor],
+};
+const stackedCapture = captureLayout.call(stackedManager);
+assert(Object.keys(stackedCapture.placements.icons).length === 2,
+    'Stack capture omitted hidden originals');
+assert(stackedCapture.placements.icons['file:///one'].x === 10 &&
+    stackedCapture.placements.icons['file:///two'].y === 40,
+    'Stack capture used displayed positions instead of original positions');
+stackedManager._compositeStackList = null;
+stackedManager.stackInitialCoordinates = null;
+stackedManager._displayList = stackedOriginals;
+stackedManager.Prefs.keepArranged = true;
+const arrangedCapture = captureLayout.call(stackedManager);
+assert(arrangedCapture.placements.icons['file:///one'].x === 800,
+    'Arranged capture ignored underlying saved coordinates');
+
+// Mode application happens only after exact originals are restored.
+restorePlan.unresolvedMonitors.length = 0;
+restorationEvents.length = 0;
+const originalIcon = restoreManager._displayList[0];
+originalIcon.fileName = 'icon';
+const marker = {isStackMarker: true, removeFromGrid() {
+    restorationEvents.push('remove-marker');
+}, onDestroy() {restorationEvents.push('destroy-marker');}};
+restoreManager._compositeStackList = [originalIcon];
+restoreManager._displayList = [marker];
+restoreManager.Prefs.keepStacked = true;
+restoreManager._desktops[0].restoreIconPlacement = (item, x, y) => {
+    item.savedCoordinates = [x, y];
+    restorationEvents.push('icon');
+};
+restoreManager._doStacks = () => {
+    restoreManager.stackInitialCoordinates =
+        layoutManager.captureStackCoordinates(restoreManager._displayList);
+    restoreManager._compositeStackList = restoreManager._displayList;
+    restoreManager._displayList = [marker];
+    restorationEvents.push('stack');
+};
+await restoreLayout.call(restoreManager);
+assert(restorationEvents.indexOf('stack') >
+    restorationEvents.indexOf('icon'),
+    'Stacking preceded original restoration');
+assert(restorationEvents.includes('destroy-marker'),
+    'Old marker not destroyed');
+assert(restoreManager.stackInitialCoordinates[0].savedCoordinates[0] === 10,
+    'Stacking did not retain restored original positions');
+const unstack = loadMethod('app/desktopManager.js', '_unstack');
+restoreManager._restoreStackInitialCoordinates = loadMethod(
+    'app/desktopManager.js', '_restoreStackInitialCoordinates'
+);
+restoreManager.layoutManager.restoreStackCoordinates =
+    layoutManager.restoreStackCoordinates.bind(layoutManager);
+restoreManager.Enums = {StoredCoordinates: {OVERWRITE: 2}};
+restoreManager._addFilesToDesktop = files => {
+    assert(files[0].savedCoordinates[0] === 10,
+        'Unstacking lost restored original positions');
+};
+restoreManager.Prefs.keepStacked = false;
+unstack.call(restoreManager);
+assert(restoreManager._displayList[0] === originalIcon &&
+    restoreManager._compositeStackList === null,
+    'Unstack retained stack view');
+restoreManager.Prefs.keepArranged = true;
+restoreManager._doSorts = () => restorationEvents.push('arrange');
+await restoreLayout.call(restoreManager);
+assert(restorationEvents.includes('arrange'), 'Arrangement not reapplied');
+print('Stacked/arranged capture, mode reapplication and unstack passed');
+
+// The renderer updates the underlying coordinates without invoking GVfs writes.
+const restoreIconPlacement = loadMethod(
+    'app/desktopGrid.js', 'restoreIconPlacement'
+);
+const restoredFile = {
+    setCoordinates() {},
+    setSavedCoordinatesInMemory: loadMethod(
+        'app/desktopIconItem.js', 'setSavedCoordinatesInMemory'
+    ),
+    _parseSavedCoordinates: loadMethod(
+        'app/desktopIconItem.js', '_parseSavedCoordinates'
+    ),
+    writeSavedCoordinates() {throw new Error('Restoration wrote GVfs');},
+};
+const restoredGrid = {
+    _desktopIndex: 0, _monitor: 7, elementSpacing: 2,
+    _desktopManager: {layoutManager},
+    _container: {put() {}}, _fileItems: new Map(),
+    coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
+    getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
+    _setUseColumnRowOverlappingThis() {},
+};
+layoutManager._gridGeometries = new Map([[0, {
+    cellWidth: 80, cellHeight: 100, columnCount: 12, rowCount: 7,
+}]]);
+restoreIconPlacement.call(restoredGrid, restoredFile, 10, 20);
+assert(restoredFile._savedCoordinates[0] === 110 &&
+    restoredFile._savedCoordinates[1] === 60 &&
+    restoredFile._monitorIndex === 7,
+    'Renderer did not update underlying saved coordinates');
+print('Restoration seeds stack coordinates without GVfs writes');
