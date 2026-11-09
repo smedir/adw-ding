@@ -33,6 +33,48 @@ const getInstanceGlobalFrame = loadMethod(
 );
 const captureLayout = loadMethod('app/desktopManager.js', 'captureLayout');
 const layoutManager = Object.create(LayoutManager.prototype);
+
+// Special-icon drags establish their originals in every presentation mode.
+const moveIcons = loadMethod(
+    'app/dragManager.js', '_doMoveWithDragAndDrop'
+);
+
+for (const keepArranged of [false, true]) {
+    const movedIcon = {
+        uri: 'special', fileName: 'special', isSpecial: true,
+        isSelected: true, savedCoordinates: [10, 20],
+        getCoordinates: () => [10, 20], removeFromGrid() {},
+    };
+    const untouchedPosition = {fileName: 'other', savedCoordinates: null};
+    const moveManager = {
+        layoutManager,
+        stackInitialCoordinates: keepArranged
+            ? [{fileName: 'special', savedCoordinates: [1, 2]},
+                untouchedPosition] : null,
+        _addFilesToDesktop(files) {
+            files.forEach(item => {
+                item.savedCoordinates = item.temporarySavedPosition;
+            });
+        },
+        reconcileLayout(identities) {
+            assert(identities.join(',') === 'special',
+                'Drag must accept only moved icons');
+
+            if (keepArranged) {
+                assert(this.stackInitialCoordinates[0].savedCoordinates
+                    .join(',') === '15,27',
+                'Stack original did not follow the special-icon drag');
+                assert(this.stackInitialCoordinates[1] === untouchedPosition,
+                    'Drag changed another stack original');
+            }
+        },
+    };
+    moveIcons.call({
+        _displayList: [movedIcon], _desktopManager: moveManager,
+        _Enums: {StoredCoordinates: {OVERWRITE: 2}},
+    }, 5, 7, keepArranged);
+}
+
 layoutManager._namespace = 'file:///desktop';
 const firstMonitor = {
     monitorIndex: 7, width: 1000, height: 800,

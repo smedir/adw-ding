@@ -1503,6 +1503,15 @@ export class LayoutManager {
         ];
     }
 
+    updateStackCoordinates(fileList, savedStackCoordinates) {
+        const movedPositions = this.captureStackCoordinates(fileList);
+
+        return savedStackCoordinates.map(originalPosition =>
+            movedPositions.find(position =>
+                position.fileName === originalPosition.fileName) ??
+            originalPosition);
+    }
+
     captureStackCoordinates(fileList) {
         const savedStackCoordinates = [];
 
