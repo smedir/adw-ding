@@ -545,6 +545,11 @@ const DesktopManager = class {
             this._clearAllFilesFromGrids();
         this._displayList = displayList;
 
+        // Pending reasons survive consumption of drop coordinates by placement.
+        const intentionalIconUris = displayList.filter(fileItem =>
+            fileItem.pendingPlacementReason === 'user-drop'
+        ).map(fileItem => fileItem.uri);
+
         // Ordinary reads recover known positions before placing new items.
         // Geometry transitions retain their existing adaptation behavior.
         if (!opts.monitorschanged && !opts.gridschanged) {
@@ -554,7 +559,11 @@ const DesktopManager = class {
         }
 
         this._placeAllFilesOnGrids(opts);
-        this.reconcileLayout();
+
+        if (this.reconcileLayout(intentionalIconUris)) {
+            for (const fileItem of displayList)
+                fileItem.pendingPlacementReason = null;
+        }
 
         const drawComplete = displayList.map(async fileItem => {
             // Start icon loading early so late loads settle before first paint.
@@ -677,8 +686,10 @@ const DesktopManager = class {
             this.layoutManager.reconcileLayout(
                 this.captureLayout(), iconUris, widgetIds
             );
+            return true;
         } catch (error) {
             console.error(error, 'Failed to reconcile settled layout');
+            return false;
         }
     }
 

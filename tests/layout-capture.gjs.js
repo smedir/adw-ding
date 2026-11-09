@@ -528,3 +528,41 @@ recoveryManager.applyRememberedIconPositions([], [recoveryDesktop], []);
 assert(recoveryManager.rememberedLayout === originalMemory,
     'Recovery changed remembered authority');
 print('Read recovery preserves pending destinations, new items and stack originals');
+
+// Pending destinations carry intent through enumeration and final placement.
+const consumePending = loadMethod(
+    'app/desktopFolderMonitor.js', '_checkBasenameInPending'
+);
+const pendingMonitor = {
+    _positionsForExistingFiles: {returned: [100, 200, 0.1, 0.2, 7]},
+    _positionsForNewFiles: {incoming: [300, 400], 'copyCOPYEXPECTED': [500, 600]},
+    DesktopIconsUtil: {getBasenameBeforeCopySuffix: () => 'copy'},
+};
+const incomingItem = {savedCoordinates: [999, 999],
+    forgetSavedCoordinates() {this.savedCoordinates = null;}};
+consumePending.call(pendingMonitor, incomingItem, 'incoming');
+assert(incomingItem.pendingPlacementReason === 'user-drop' &&
+    incomingItem.dropCoordinates[0] === 300 &&
+    incomingItem.savedCoordinates === null,
+    'Incoming placement lost its explicit destination reason');
+const returningItem = {savedCoordinates: null};
+consumePending.call(pendingMonitor, returningItem, 'returned');
+assert(returningItem.pendingPlacementReason === 'recovered' &&
+    returningItem.savedCoordinates[0] === 100,
+    'Undo recovery was confused with a new intentional destination');
+const copiedItem = {forgetSavedCoordinates() {}};
+consumePending.call(pendingMonitor, copiedItem, 'copy (copy)');
+assert(copiedItem.pendingPlacementReason === 'user-drop' &&
+    copiedItem.dropCoordinates[0] === 500, 'Copy collision lost drop intent');
+readItem.pendingPlacementReason = 'user-drop';
+readManager._placeAllFilesOnGrids = () => {readItem.dropCoordinates = null;};
+readManager.reconcileLayout = iconUris => {
+    assert(iconUris.length === 1 && iconUris[0] === readItem.uri &&
+        readItem.dropCoordinates === null,
+        'Settled read lost intent when placement consumed drop coordinates');
+    return true;
+};
+await drawDesktop.call(readManager, [readItem]);
+assert(readItem.pendingPlacementReason === null,
+    'Successful reconciliation left pending intent active');
+print('Pending drop/copy intent and undo recovery survive settled placement');

@@ -354,3 +354,10 @@ restoration, and geometry transitions keep their current adaptation behavior.
 Carrying drop/undo intent through pending placement and reconciling widget
 creation after its own loading completes remain separate steps. Existing
 placement and metadata saving still run normally after the positions are seeded.
+
+Pending placement now carries a small reason until the settled read is
+reconciled. An incoming drop or copy has an explicit user destination; a file
+returning through undo recovers its existing position and authority. Native
+incoming moves keep the destination in app memory as well as GVfs metadata.
+The final placed coordinates are accepted, not the raw pointer coordinates,
+and the pending reason is cleared only after reconciliation succeeds.
