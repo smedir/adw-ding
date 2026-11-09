@@ -5,7 +5,8 @@ import {LayoutManager} from './load-layout-manager.gjs.js';
 function loadMethod(fileName, methodName) {
     const [, contents] = Gio.File.new_for_path(fileName).load_contents(null);
     const source = new TextDecoder().decode(contents);
-    const start = source.indexOf(`    ${methodName}(`);
+    const declaration = new RegExp(`^    (?:async )?${methodName}\\(`, 'm');
+    const start = source.search(declaration);
     const end = source.indexOf('\n    }', start) + 6;
     return new Function(`return ({${source.slice(start, end)}});`)()
         [methodName];
@@ -229,3 +230,48 @@ assert(JSON.stringify(captureLayout.call(manager).placements) ===
 layoutManager._currentMonitorConfiguration = null;
 assert(captureLayout.call(manager) === null, 'Unconfigured capture failed');
 print('All eligible icon/widget positions, clamping and exclusions passed');
+
+// The public restore operation applies both kinds in one serialized turn.
+const restoreLayout = loadMethod('app/desktopManager.js', 'restoreLayout');
+const restorationEvents = [];
+const restorePlan = {
+    icons: {'file:///icon': {monitorIndex: 8, x: 10, y: 20}},
+    widgets: {widget: {monitorIndex: 8, x: -12, y: 50,
+        width: 100, height: 80}},
+    unresolvedMonitors: [],
+};
+const restoreManager = {
+    Prefs: {keepStacked: false},
+    _compositeStackList: null,
+    _displayList: [{uri: 'file:///icon', removeFromGrid() {
+        restorationEvents.push('remove');
+    }}],
+    _desktops: [{monitorIndex: 8, restoreIconPlacement(item, x, y) {
+        assert(x === 10 && y === 20, 'Icon restoration changed position');
+        restorationEvents.push('icon');
+    }}],
+    layoutManager: {createRestorePlan: () => restorePlan},
+    widgetManager: {restorePlacements(placements) {
+        assert(placements === restorePlan.widgets, 'Wrong widget plan');
+        restorationEvents.push('widget');
+    }},
+    async runSerializedDesktopMutation(callback) {
+        restorationEvents.push('start');
+        callback();
+        restorationEvents.push('end');
+    },
+};
+await restoreLayout.call(restoreManager);
+assert(restorationEvents.join(',') === 'start,remove,icon,widget,end',
+    'Combined restoration did not share one serialized turn');
+restorationEvents.length = 0;
+restorePlan.unresolvedMonitors.push('m0');
+let refusedRestore = false;
+try {
+    await restoreLayout.call(restoreManager);
+} catch (error) {
+    refusedRestore = true;
+}
+assert(refusedRestore && restorationEvents.join(',') === 'start',
+    'Unresolved restoration changed actors');
+print('Combined icon/widget restoration and preflight refusal passed');

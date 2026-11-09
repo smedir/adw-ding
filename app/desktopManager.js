@@ -659,7 +659,7 @@ const DesktopManager = class {
         this.layoutManager.rememberLayout(this.captureLayout());
     }
 
-    async restoreIconLayout() {
+    async restoreLayout() {
         await this.runSerializedDesktopMutation(() => {
 
             if (this.Prefs.keepStacked || this._compositeStackList)
@@ -700,20 +700,8 @@ const DesktopManager = class {
             for (const {fileItem, desktop, position} of placements)
                 desktop.restoreIconPlacement(fileItem, position.x, position.y);
 
-        });
-    }
-
-    async restoreWidgetLayout() {
-        await this.runSerializedDesktopMutation(() => {
-            const plan = this.layoutManager.createRestorePlan(this._desktops);
-
-            if (!plan)
-                return;
-
-            if (plan.unresolvedMonitors.length)
-                throw new Error('Exact restoration has unresolved monitors');
-
             this.widgetManager.restorePlacements(plan.widgets);
+
         });
     }
 

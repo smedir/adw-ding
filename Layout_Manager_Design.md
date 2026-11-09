@@ -311,3 +311,15 @@ None of this changes the disk format yet. The existing version-1 reader uses
 a monitor array, so adopting the new monitor table will need an explicit
 migration. I want to establish in-memory acceptance and exact restoration
 before connecting this format to file saving.
+
+## Trying restoration in memory
+
+There is now one explicit `DesktopManager.restoreLayout()` operation for icons
+and widgets together. It resolves the remembered monitors and applies the
+positions in one serialized desktop update. It does not run automatically when
+margins or monitors change, and it does not save the remembered arrangement.
+
+For now, it refuses unresolved monitors, changed usable dimensions, active
+stacking and new icons that still need fallback placement. Those cases need
+separate handling rather than silently changing an exact arrangement. Deleted
+items are not recreated. Widget settings and pinning mode remain unchanged.
