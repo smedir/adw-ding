@@ -361,3 +361,11 @@ returning through undo recovers its existing position and authority. Native
 incoming moves keep the destination in app memory as well as GVfs metadata.
 The final placed coordinates are accepted, not the raw pointer coordinates,
 and the pending reason is cleared only after reconciliation succeeds.
+
+Widget loading and attachment now reconcile after their asynchronous work
+finishes. Creation establishes a baseline at the final frame, or user authority
+when an explicit X/Y destination was supplied. Removal leaves its old record
+dormant; it cannot recreate a deleted instance. Pin/unpin also reconciles, but
+changing presentation alone does not establish a new user position. Existing
+widget state saving continues separately. Completed pinned-window moves still
+need a reliable distinction between user movement and automatic window events.

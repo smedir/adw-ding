@@ -566,3 +566,49 @@ await drawDesktop.call(readManager, [readItem]);
 assert(readItem.pendingPlacementReason === null,
     'Successful reconciliation left pending intent active');
 print('Pending drop/copy intent and undo recovery survive settled placement');
+
+// Widget lifecycle hooks observe settled instances, not each frame update.
+const widgetEvents = [];
+const lifecycleManager = {
+    _desktopManager: {reconcileLayout(...args) {
+        assert(args.length === 0, 'Presentation change claimed manual placement');
+        widgetEvents.push('reconcile');
+    }},
+    _rebuildSurfacesFrom() {widgetEvents.push('surfaces');},
+    _detachInstancesWithoutSurface() {},
+    async _reattachAllInstances() {widgetEvents.push('attached');},
+    _stopWebkitIfUnneeded() {},
+    _loadStatePromise: null, _pendingLoadState: null,
+    async _loadStateInner() {widgetEvents.push('loaded');},
+    _removeActor() {widgetEvents.push('removed');},
+    _stateChanged() {widgetEvents.push('widget-save');},
+};
+await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
+    lifecycleManager, [], {redisplay: true}
+);
+assert(widgetEvents.join(',') === 'surfaces,attached,reconcile',
+    'Widget baseline was reconciled before attachment completed');
+widgetEvents.length = 0;
+await loadMethod('app/widgetManager.js', 'loadState').call(
+    lifecycleManager, {instances: []}
+);
+assert(widgetEvents.join(',') === 'loaded,reconcile',
+    'Widget loading was not reconciled after completion');
+widgetEvents.length = 0;
+loadMethod('app/widgetManager.js', 'removeInstance').call(lifecycleManager, 'w');
+assert(widgetEvents.join(',') === 'removed,widget-save,reconcile',
+    'Widget removal was not reconciled after removal');
+const pinnableInstance = {instanceId: 'w', pinnable: true, pinned: false,
+    kind: 'native', actor: {}, monitorIndex: 7};
+lifecycleManager._instances = new Map([['w', pinnableInstance]]);
+lifecycleManager._surfaces = new Map();
+lifecycleManager._pinnedWindowManager = {unpinInstance() {}};
+lifecycleManager.getInstanceGlobalFrame = () => ({x: 10, y: 20});
+lifecycleManager._attachInstanceToCorrectLayer = () => {};
+const setPinned = loadMethod('app/widgetManager.js', 'setInstancePinned');
+widgetEvents.length = 0;
+setPinned.call(lifecycleManager, 'w', true);
+setPinned.call(lifecycleManager, 'w', false);
+assert(widgetEvents.filter(event => event === 'reconcile').length === 2,
+    'Pin/unpin was not reconciled or claimed user-move authority');
+print('Widget loading, attachment, removal and pin transitions reconcile');
