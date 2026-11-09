@@ -659,6 +659,50 @@ const DesktopManager = class {
         this.layoutManager.rememberLayout(this.captureLayout());
     }
 
+    async restoreIconLayout() {
+        await this.runSerializedDesktopMutation(() => {
+
+            if (this.Prefs.keepStacked || this._compositeStackList)
+                throw new Error('Unstack icons before restoring their layout');
+
+            const plan = this.layoutManager.createRestorePlan(this._desktops);
+
+            if (!plan)
+                return;
+
+            if (plan.unresolvedMonitors.length)
+                throw new Error('Exact restoration has unresolved monitors');
+
+            // Until fallback placement is connected, do not restore onto
+            // positions that new icons may now occupy.
+            if (this._displayList.some(item =>
+                !item.isStackMarker && !Object.hasOwn(plan.icons, item.uri)))
+                throw new Error('New icons require fallback placement first');
+
+            const placements = [];
+
+            for (const fileItem of this._displayList) {
+                const position = plan.icons[fileItem.uri];
+
+                if (!position || fileItem.isStackMarker)
+                    continue;
+
+                const desktop = this._desktops.find(surface =>
+                    surface.monitorIndex === position.monitorIndex);
+
+                placements.push({fileItem, desktop, position});
+            }
+
+            // Remove all participating actors before applying any target.
+            for (const {fileItem} of placements)
+                fileItem.removeFromGrid({callOnDestroy: false});
+
+            for (const {fileItem, desktop, position} of placements)
+                desktop.restoreIconPlacement(fileItem, position.x, position.y);
+
+        });
+    }
+
     _getIconPlacementContext() {
         // Temporary renderer adapters while ordinary placement migrates.
         return {

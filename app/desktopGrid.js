@@ -1007,6 +1007,25 @@ const DisplayGrid = class {
         );
     }
 
+    restoreIconPlacement(fileItem, x, y) {
+        const placement = this._desktopManager.layoutManager
+            .calculateRestoredIconPlacement(
+                this._desktopIndex, x, y, this.elementSpacing
+            );
+
+        const [globalX, globalY] = this.coordinatesLocalToGlobal(x, y);
+        fileItem.setCoordinates(globalX, globalY,
+            placement.width, placement.height, placement.spacing, this);
+        this._container.put(fileItem.container, x, y);
+        this._fileItems.set(fileItem, [x, y]);
+        this._setUseColumnRowOverlappingThis(
+            fileItem, placement.column, placement.row, globalX, globalY
+        );
+        fileItem.column = placement.column;
+        fileItem.row = placement.row;
+        // Applying effective positions must not write GVfs metadata.
+    }
+
     exportIconPlacements() {
         const placements = {};
 

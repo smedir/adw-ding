@@ -323,6 +323,22 @@ export class LayoutManager {
         return {icons, widgets, unresolvedMonitors};
     }
 
+    calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+        const [column, row] = this.getCellAtPosition(gridIndex, x, y);
+
+        // Exact restoration neither snaps nor clamps remembered coordinates.
+        return {
+            localX: x,
+            localY: y,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+        };
+    }
+
     // Runtime grid geometry
     // Register live grids and convert between local positions and cells.
 
