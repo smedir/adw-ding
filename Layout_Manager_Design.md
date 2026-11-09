@@ -332,8 +332,9 @@ the current display mode. If stacked, the restored originals become the stack
 system's saved positions, so unstacking recovers them. Keep Arranged reapplies
 the current sorting policy. Neither mode changes the remembered snapshot.
 
-For now, restoration refuses unresolved monitors, changed usable dimensions
-and new icons needing fallback placement. Deleted items are not recreated.
+For now, restoration refuses unresolved monitors and changed usable dimensions.
+New icons use ordinary placement after remembered positions are occupied.
+Deleted items are not recreated.
 Widget settings and pinning mode remain unchanged.
 
 ## Reconciling a settled desktop read
@@ -407,5 +408,5 @@ restored first; the existing placement algorithm then places the new files.
 Reconciliation runs after that placement and records the settled positions as
 baselines, or as user placements when there was an explicit drop destination.
 No separate pre-placement pass or new layout algorithm is needed. Explicit
-restoration still refuses items absent from memory until this unstack placement
-has established their positions.
+restoration also leaves unknown stacked files without original positions until
+unstacking. It restores the known files and reapplies the current display mode.

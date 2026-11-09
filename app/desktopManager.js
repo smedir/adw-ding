@@ -713,11 +713,28 @@ const DesktopManager = class {
 
             const originalFiles = this._compositeStackList ?? this._displayList;
 
-            // Until fallback placement is connected, do not restore onto
-            // positions that new icons may now occupy.
-            if (originalFiles.some(item =>
-                !Object.hasOwn(plan.icons, item.uri)))
-                throw new Error('New icons require fallback placement first');
+            const newFiles = originalFiles.filter(fileItem =>
+                !Object.hasOwn(plan.icons, fileItem.uri));
+
+            // Recover underlying state before discarding the stacked view.
+            // New stacked files must not inherit its temporary positions.
+            for (const fileItem of newFiles) {
+                const originalPosition = this.stackInitialCoordinates?.find(
+                    position => position.fileName === fileItem.fileName
+                );
+
+                if (!originalPosition)
+                    continue;
+
+                fileItem.setSavedCoordinatesInMemory(
+                    originalPosition.savedCoordinates
+                );
+
+                if (originalPosition.dropCoordinates != null) {
+                    fileItem.dropCoordinates =
+                        [...originalPosition.dropCoordinates];
+                }
+            }
 
             const placements = [];
 
@@ -751,6 +768,14 @@ const DesktopManager = class {
             for (const {fileItem, desktop, position} of placements)
                 desktop.restoreIconPlacement(fileItem, position.x, position.y);
 
+            // Occupy remembered positions first; ordinary placement then finds
+            // space for newcomers. Stacked newcomers wait until unstacking.
+            if (!this.Prefs.keepStacked && newFiles.length) {
+                this._addFilesToDesktop(
+                    newFiles, this.Enums.StoredCoordinates.OVERWRITE
+                );
+            }
+
             // Stack initialization now saves the restored original positions.
             // Arrangement affects presentation, never the remembered snapshot.
             if (this.Prefs.keepStacked)
@@ -759,6 +784,14 @@ const DesktopManager = class {
                 this._doSorts({redisplay: true});
 
             this.widgetManager.restorePlacements(plan.widgets);
+
+            if (newFiles.length) {
+                const intentionalIconUris = newFiles.filter(fileItem =>
+                    fileItem.pendingPlacementReason === 'user-drop'
+                ).map(fileItem => fileItem.uri);
+
+                this.reconcileLayout(intentionalIconUris);
+            }
 
         });
     }

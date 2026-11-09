@@ -266,6 +266,46 @@ const restoreManager = {
 await restoreLayout.call(restoreManager);
 assert(restorationEvents.join(',') === 'start,remove,icon,widget,end',
     'Combined restoration did not share one serialized turn');
+
+const newRestoreIcon = {uri: 'file:///new', removeFromGrid() {
+    restorationEvents.push('remove-new');
+}};
+restoreManager._displayList.push(newRestoreIcon);
+restoreManager.Enums = {StoredCoordinates: {OVERWRITE: 2}};
+restoreManager._addFilesToDesktop = files => {
+    assert(files.length === 1 && files[0] === newRestoreIcon,
+        'Fallback must place only unknown icons');
+    restorationEvents.push('fallback');
+};
+restoreManager.reconcileLayout = () => {
+    restorationEvents.push('reconcile');
+};
+restorationEvents.length = 0;
+await restoreLayout.call(restoreManager);
+assert(restorationEvents.join(',') ===
+    'start,remove,remove-new,icon,fallback,widget,reconcile,end',
+'Fallback must follow known placement and precede reconciliation');
+restoreManager.Prefs.keepStacked = true;
+newRestoreIcon.fileName = 'new';
+newRestoreIcon.setSavedCoordinatesInMemory = coordinates => {
+    newRestoreIcon.savedCoordinates = coordinates;
+};
+restoreManager.stackInitialCoordinates = [{
+    fileName: 'new', savedCoordinates: null, dropCoordinates: [30, 40],
+}];
+restoreManager._doStacks = () => {
+    assert(newRestoreIcon.savedCoordinates === null &&
+        newRestoreIcon.dropCoordinates.join(',') === '30,40',
+    'Restore lost deferred original state or its drop destination');
+    restorationEvents.push('stack');
+};
+restorationEvents.length = 0;
+await restoreLayout.call(restoreManager);
+assert(restorationEvents.join(',') ===
+    'start,remove,remove-new,icon,stack,widget,reconcile,end',
+'Stacked restore must defer fallback placement');
+restoreManager.Prefs.keepStacked = false;
+restoreManager._displayList.pop();
 restorationEvents.length = 0;
 restorePlan.unresolvedMonitors.push('m0');
 let refusedRestore = false;
