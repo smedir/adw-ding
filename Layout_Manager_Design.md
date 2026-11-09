@@ -223,8 +223,11 @@ fails rather than retaining an incomplete arrangement.
 
 An explicit `rememberLayout()` call retains the first arrangement in memory,
 with each position marked as a baseline. Repeating it leaves that arrangement
-intact. Later manual-edit tracking and disk saving are still separate work.
-Widget settings, permissions and pinning mode remain with widget state rather
+intact. Completed ordinary icon drags and desktop-widget drags now update only
+those items in existing layout memory, marking their positions as user-chosen.
+Restore retains those edits rather than undoing them. Pinned-window moves,
+resizing and arrangement commands still need their own intent hooks; disk
+saving remains separate work. Widget settings, permissions and pinning mode remain with widget state rather
 than being copied into every profile.
 
 ## Remembering why a position matters

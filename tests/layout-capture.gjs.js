@@ -395,3 +395,44 @@ assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._monitorIndex === 7,
     'Renderer did not update underlying saved coordinates');
 print('Restoration seeds stack coordinates without GVfs writes');
+
+// Intentional edits replace only named items, remapping snapshot references.
+const editManager = Object.create(LayoutManager.prototype);
+editManager._namespace = 'desktop';
+editManager._currentMonitorConfiguration = {key: 'edits'};
+editManager._rememberedLayouts = new Map();
+const baseline = {
+    key: 'edits', namespace: 'desktop',
+    monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
+    placements: {
+        icons: {a: {monitor: 'm0', x: 10, y: 20},
+            b: {monitor: 'm0', x: 30, y: 40}},
+        widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
+    },
+};
+editManager.rememberLayout(baseline);
+const originalBaseline = editManager.rememberedLayout;
+const edits = {
+    key: 'edits', namespace: 'desktop',
+    monitors: {m9: baseline.monitors.m0},
+    placements: {
+        icons: {a: {monitor: 'm9', x: 110, y: 120},
+            b: {monitor: 'm9', x: 999, y: 999}},
+        widgets: {w: {monitor: 'm9', x: 150, y: 160, width: 120, height: 90}},
+    },
+};
+editManager.rememberUserPlacements(edits, ['a'], ['w']);
+const edited = editManager.rememberedLayout;
+assert(edited.placements.icons.a.x === 110 &&
+    edited.placements.icons.a.authority === 'user' &&
+    edited.placements.icons.a.monitor === 'm0', 'Icon edit not retained');
+assert(edited.placements.widgets.w.x === 150 &&
+    edited.placements.widgets.w.authority === 'user', 'Widget edit not retained');
+assert(edited.placements.icons.b.x === 30 &&
+    edited.placements.icons.b.authority === 'baseline',
+    'Unedited icon was overwritten by an observed position');
+assert(originalBaseline.placements.icons.a.x === 10 &&
+    edits.placements.icons.a.monitor === 'm9', 'Edit mutated input data');
+assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
+assert(editManager._pendingSave === undefined, 'Edit queued a disk write');
+print('Per-item intentional edits preserve baseline, references and immutability');

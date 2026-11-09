@@ -279,6 +279,61 @@ export class LayoutManager {
             this._freezeSavedValue(rememberedLayout));
     }
 
+    rememberUserPlacements(snapshot, iconUris, widgetIds) {
+        const rememberedLayout = this.rememberedLayout;
+
+        if (!rememberedLayout)
+            return;
+
+        if (snapshot.key !== rememberedLayout.key ||
+            snapshot.namespace !== rememberedLayout.namespace)
+            throw new Error('User placement belongs to another configuration');
+
+        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+
+        for (const [kind, identities] of
+            Object.entries({icons: iconUris, widgets: widgetIds})) {
+            for (const identity of identities) {
+                const position = snapshot.placements[kind][identity];
+
+                if (!position)
+                    continue;
+
+                const sourceMonitor = snapshot.monitors[position.monitor];
+                const sourceKey = this._createProfileKey('', [sourceMonitor]);
+
+                const matches = Object.entries(updatedLayout.monitors).filter(
+                    ([, monitor]) => this._createProfileKey('', [monitor]) ===
+                        sourceKey
+                );
+
+                // Do not guess which indistinguishable monitor owns an edit.
+                if (matches.length !== 1)
+                    throw new Error('User placement monitor is ambiguous');
+
+                const [monitorReference, rememberedMonitor] = matches[0];
+
+                // Changing margins needs adaptation, not a new source area
+                // applied to every other remembered position on this monitor.
+                if (rememberedMonitor.usableWidth !==
+                    sourceMonitor.usableWidth ||
+                    rememberedMonitor.usableHeight !==
+                    sourceMonitor.usableHeight)
+                    throw new Error('User placement usable area has changed');
+
+                updatedLayout.placements[kind][identity] = {
+                    ...position,
+                    monitor: monitorReference,
+                    authority: 'user',
+                };
+            }
+        }
+
+        // Replace atomically; retain unedited items and the input snapshot.
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(updatedLayout));
+    }
+
     // Exact restoration planning
     // Resolve remembered monitors without moving actors or adapting positions.
 

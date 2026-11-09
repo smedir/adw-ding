@@ -663,6 +663,20 @@ const DesktopManager = class {
         this.layoutManager.rememberLayout(this.captureLayout());
     }
 
+    rememberUserPlacements(iconUris = [], widgetIds = []) {
+
+        if (!this.layoutManager.rememberedLayout)
+            return;
+
+        try {
+            this.layoutManager.rememberUserPlacements(
+                this.captureLayout(), iconUris, widgetIds
+            );
+        } catch (error) {
+            console.error(error, 'Failed to remember intentional placement');
+        }
+    }
+
     async restoreLayout() {
         await this.runSerializedDesktopMutation(() => {
 
