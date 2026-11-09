@@ -254,7 +254,7 @@ export class LayoutManager {
     }
 
     // Layout memory
-    // Explicitly retain an initial arrangement without saving it to disk.
+    // Merge settled placements without saving temporary adaptations to disk.
 
     rememberLayout(snapshot) {
 
@@ -279,54 +279,78 @@ export class LayoutManager {
             this._freezeSavedValue(rememberedLayout));
     }
 
-    rememberUserPlacements(snapshot, iconUris, widgetIds) {
-        const rememberedLayout = this.rememberedLayout;
+    // A settled observation adds baselines for new items. Only explicitly
+    // named edits replace known positions; absence never deletes memory.
+    // Effective adaptations of known items are deliberately ignored.
+    reconcileLayout(snapshot, iconUris = [], widgetIds = []) {
 
-        if (!rememberedLayout)
+        if (!snapshot)
             return;
 
-        if (snapshot.key !== rememberedLayout.key ||
-            snapshot.namespace !== rememberedLayout.namespace)
-            throw new Error('User placement belongs to another configuration');
+        if (snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout belongs to another configuration');
 
-        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+        this.rememberLayout(snapshot);
+        const rememberedLayout = this.rememberedLayout;
+        const changes = [];
 
         for (const [kind, identities] of
             Object.entries({icons: iconUris, widgets: widgetIds})) {
-            for (const identity of identities) {
-                const position = snapshot.placements[kind][identity];
+            const intentionalItems = new Set(identities);
 
-                if (!position)
-                    continue;
+            for (const [identity, position] of
+                Object.entries(snapshot.placements[kind])) {
 
-                const sourceMonitor = snapshot.monitors[position.monitor];
-                const sourceKey = this._createProfileKey('', [sourceMonitor]);
-
-                const matches = Object.entries(updatedLayout.monitors).filter(
-                    ([, monitor]) => this._createProfileKey('', [monitor]) ===
-                        sourceKey
+                const isNew = !Object.hasOwn(
+                    rememberedLayout.placements[kind], identity
                 );
 
-                // Do not guess which indistinguishable monitor owns an edit.
-                if (matches.length !== 1)
-                    throw new Error('User placement monitor is ambiguous');
+                if (isNew || intentionalItems.has(identity)) {
+                    changes.push({
+                        kind, identity, position,
+                        authority: intentionalItems.has(identity)
+                            ? 'user' : 'baseline',
+                    });
+                }
 
-                const [monitorReference, rememberedMonitor] = matches[0];
-
-                // Changing margins needs adaptation, not a new source area
-                // applied to every other remembered position on this monitor.
-                if (rememberedMonitor.usableWidth !==
-                    sourceMonitor.usableWidth ||
-                    rememberedMonitor.usableHeight !==
-                    sourceMonitor.usableHeight)
-                    throw new Error('User placement usable area has changed');
-
-                updatedLayout.placements[kind][identity] = {
-                    ...position,
-                    monitor: monitorReference,
-                    authority: 'user',
-                };
             }
+        }
+
+        if (!changes.length)
+            return;
+
+        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+
+        for (const {kind, identity, position, authority} of changes) {
+
+            const sourceMonitor = snapshot.monitors[position.monitor];
+            const sourceKey = this._createProfileKey('', [sourceMonitor]);
+
+            const matches = Object.entries(updatedLayout.monitors).filter(
+                ([, monitor]) => this._createProfileKey('', [monitor]) ===
+                    sourceKey
+            );
+
+            // Do not guess which indistinguishable monitor owns an edit.
+            if (matches.length !== 1)
+                throw new Error('Layout monitor is ambiguous');
+
+            const [monitorReference, rememberedMonitor] = matches[0];
+
+            // Changing margins needs adaptation, not a new source area
+            // applied to every other remembered position on this monitor.
+            if (rememberedMonitor.usableWidth !==
+                sourceMonitor.usableWidth ||
+                rememberedMonitor.usableHeight !==
+                sourceMonitor.usableHeight)
+                throw new Error('Layout usable area has changed');
+
+            updatedLayout.placements[kind][identity] = {
+                ...position,
+                monitor: monitorReference,
+                authority,
+            };
         }
 
         // Replace atomically; retain unedited items and the input snapshot.

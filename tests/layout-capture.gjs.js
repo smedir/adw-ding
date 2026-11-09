@@ -421,7 +421,7 @@ const edits = {
         widgets: {w: {monitor: 'm9', x: 150, y: 160, width: 120, height: 90}},
     },
 };
-editManager.rememberUserPlacements(edits, ['a'], ['w']);
+editManager.reconcileLayout(edits, ['a'], ['w']);
 const edited = editManager.rememberedLayout;
 assert(edited.placements.icons.a.x === 110 &&
     edited.placements.icons.a.authority === 'user' &&
@@ -436,3 +436,50 @@ assert(originalBaseline.placements.icons.a.x === 10 &&
 assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
 assert(editManager._pendingSave === undefined, 'Edit queued a disk write');
 print('Per-item intentional edits preserve baseline, references and immutability');
+
+// Settled reads add new items, preserve absent ones and do not adopt adaptations.
+const settledRead = JSON.parse(JSON.stringify(edits));
+delete settledRead.placements.icons.a;
+settledRead.placements.icons.b.x = 888;
+settledRead.placements.icons.c = {monitor: 'm9', x: 70, y: 80};
+editManager.reconcileLayout(settledRead);
+const reconciled = editManager.rememberedLayout;
+assert(reconciled.placements.icons.a.x === 110 &&
+    reconciled.placements.icons.a.authority === 'user',
+    'Missing item lost its remembered intentional placement');
+assert(reconciled.placements.icons.b.x === 30,
+    'Read promoted automatic placement over an existing position');
+assert(reconciled.placements.icons.c.x === 70 &&
+    reconciled.placements.icons.c.authority === 'baseline' &&
+    reconciled.placements.icons.c.monitor === 'm0',
+    'New item did not establish a baseline on the remembered monitor');
+settledRead.placements.icons.a = {monitor: 'm9', x: 777, y: 777};
+editManager.reconcileLayout(settledRead);
+assert(editManager.rememberedLayout === reconciled,
+    'Returning item or unchanged read replaced memory');
+assert(editManager._pendingSave === undefined,
+    'Read reconciliation queued disk saving');
+
+// The initial read establishes memory after placement, before paint completion.
+const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
+const readEvents = [];
+const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
+    async updateIcon() {readEvents.push('load-icon');}};
+const readManager = {
+    getCurrentSelectionAsUri: () => null,
+    _clearAllFilesFromGrids() {},
+    _placeAllFilesOnGrids() {readEvents.push('place');},
+    reconcileLayout() {readEvents.push('reconcile');},
+    _refreshMenus() {},
+};
+await drawDesktop.call(readManager, [readItem]);
+assert(readEvents.join(',') === 'place,reconcile,load-icon',
+    'Reconciliation did not follow settled placement');
+const initialManager = Object.create(LayoutManager.prototype);
+initialManager._namespace = 'desktop';
+initialManager._currentMonitorConfiguration = {key: 'edits'};
+initialManager._rememberedLayouts = new Map();
+initialManager.reconcileLayout(baseline);
+assert(initialManager.rememberedLayout.placements.icons.a.authority ===
+    'baseline', 'Startup reconciliation did not establish a baseline');
+print('Settled reads reconcile new, absent and returning items before painting');

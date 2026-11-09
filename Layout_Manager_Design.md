@@ -333,3 +333,18 @@ the current sorting policy. Neither mode changes the remembered snapshot.
 For now, restoration refuses unresolved monitors, changed usable dimensions
 and new icons needing fallback placement. Deleted items are not recreated.
 Widget settings and pinning mode remain unchanged.
+
+## Reconciling a settled desktop read
+
+I want the remembered layout to follow the result of placement, rather than
+be rebuilt for each coordinate write. Icon reads now reconcile once positions
+have been assigned, before waiting for thumbnails or painting. The first read
+establishes a baseline. Later reads add newly placed items, retain missing ones
+for undo or reconnection, and leave known positions and their authority intact.
+Completed intentional moves use the same merge, naming only the changed items.
+An unchanged read does not replace the remembered object or queue a disk save.
+
+This is the memory update side of reconciliation. Applying remembered positions
+before ordinary reads, carrying drop/undo intent through pending placement, and
+reconciling widget creation after its own loading completes remain separate
+steps. The existing placement algorithm still assigns positions during reads.

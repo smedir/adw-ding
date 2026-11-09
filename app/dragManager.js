@@ -478,7 +478,7 @@ const DragManager = class {
         );
 
         if (!keepArranged) {
-            this._desktopManager.rememberUserPlacements(
+            this._desktopManager.reconcileLayout(
                 fileItems.map(item => item.uri)
             );
         }

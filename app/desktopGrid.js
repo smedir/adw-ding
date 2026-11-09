@@ -2504,7 +2504,7 @@ const WidgetGrid = class extends ControlGrid {
 
         this._desktopManager.widgetManager.setInstanceFrame(instanceId, newLocalX, newLocalY);
 
-        this._desktopManager.rememberUserPlacements([], [instanceId]);
+        this._desktopManager.reconcileLayout([], [instanceId]);
 
         if (this._selectedWidget === instanceId) {
             this._desktopManager.widgetManager

@@ -546,6 +546,7 @@ const DesktopManager = class {
         this._displayList = displayList;
 
         this._placeAllFilesOnGrids(opts);
+        this.reconcileLayout();
 
         const drawComplete = displayList.map(async fileItem => {
             // Start icon loading early so late loads settle before first paint.
@@ -660,20 +661,16 @@ const DesktopManager = class {
     }
 
     rememberLayout() {
-        this.layoutManager.rememberLayout(this.captureLayout());
+        this.layoutManager.reconcileLayout(this.captureLayout());
     }
 
-    rememberUserPlacements(iconUris = [], widgetIds = []) {
-
-        if (!this.layoutManager.rememberedLayout)
-            return;
-
+    reconcileLayout(iconUris = [], widgetIds = []) {
         try {
-            this.layoutManager.rememberUserPlacements(
+            this.layoutManager.reconcileLayout(
                 this.captureLayout(), iconUris, widgetIds
             );
         } catch (error) {
-            console.error(error, 'Failed to remember intentional placement');
+            console.error(error, 'Failed to reconcile settled layout');
         }
     }
 
