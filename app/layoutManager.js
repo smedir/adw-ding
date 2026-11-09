@@ -423,6 +423,48 @@ export class LayoutManager {
         return {icons, widgets, unresolvedMonitors};
     }
 
+    applyRememberedIconPositions(fileList, desktops, savedStackPositions) {
+        const plan = this.createRestorePlan(desktops);
+
+        if (!plan)
+            return;
+
+        for (const fileItem of fileList) {
+            const position = plan.icons[fileItem.uri];
+
+            // An explicit incoming destination takes priority over memory.
+            // Unknown items and unresolved surfaces keep the existing path.
+            if (!position || fileItem.dropCoordinates != null)
+                continue;
+
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === position.monitorIndex);
+
+            const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+                position.x, position.y
+            );
+
+            const [normalizedX, normalizedY] = desktop.getNormalizedCoordinates(
+                position.x, position.y
+            );
+
+            fileItem.setSavedCoordinatesInMemory([
+                globalX, globalY, normalizedX, normalizedY,
+                position.monitorIndex,
+            ]);
+
+            const stackPosition = savedStackPositions?.find(savedPosition =>
+                savedPosition.fileName === fileItem.fileName);
+
+            if (stackPosition) {
+                stackPosition.savedCoordinates = fileItem.savedCoordinates;
+                stackPosition._normalCoordinates = fileItem._normalCoordinates;
+                stackPosition._monitorIndex = position.monitorIndex;
+            }
+
+        }
+    }
+
     calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
         const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
         const [column, row] = this.getCellAtPosition(gridIndex, x, y);

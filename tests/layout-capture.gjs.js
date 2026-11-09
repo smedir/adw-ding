@@ -466,6 +466,9 @@ const readEvents = [];
 const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
     async updateIcon() {readEvents.push('load-icon');}};
 const readManager = {
+    layoutManager: {applyRememberedIconPositions() {
+        readEvents.push('recover');
+    }},
     getCurrentSelectionAsUri: () => null,
     _clearAllFilesFromGrids() {},
     _placeAllFilesOnGrids() {readEvents.push('place');},
@@ -473,7 +476,7 @@ const readManager = {
     _refreshMenus() {},
 };
 await drawDesktop.call(readManager, [readItem]);
-assert(readEvents.join(',') === 'place,reconcile,load-icon',
+assert(readEvents.join(',') === 'recover,place,reconcile,load-icon',
     'Reconciliation did not follow settled placement');
 const initialManager = Object.create(LayoutManager.prototype);
 initialManager._namespace = 'desktop';
@@ -483,3 +486,45 @@ initialManager.reconcileLayout(baseline);
 assert(initialManager.rememberedLayout.placements.icons.a.authority ===
     'baseline', 'Startup reconciliation did not establish a baseline');
 print('Settled reads reconcile new, absent and returning items before painting');
+
+// Ordinary reads prefer layout memory, but never override pending destinations.
+const recoveryManager = Object.create(LayoutManager.prototype);
+recoveryManager._rememberedLayouts = editManager._rememberedLayouts;
+recoveryManager._currentMonitorConfiguration = {
+    key: 'edits', monitors: [firstMonitor],
+};
+const recoveryDesktop = {
+    monitorIndex: 7, normalizedWidth: 1000, normalizedHeight: 760,
+    coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
+    getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
+};
+const returningFile = {
+    uri: 'a', fileName: 'a', dropCoordinates: null,
+    setSavedCoordinatesInMemory: restoredFile.setSavedCoordinatesInMemory,
+    _parseSavedCoordinates: restoredFile._parseSavedCoordinates,
+    get savedCoordinates() { return this._savedCoordinates; },
+};
+const pendingFile = {uri: 'b', dropCoordinates: [300, 400],
+    setSavedCoordinatesInMemory() {
+        throw new Error('Memory replaced a pending destination');
+    }};
+const newFile = {uri: 'new', dropCoordinates: null,
+    setSavedCoordinatesInMemory() {
+        throw new Error('Memory assigned an unknown item');
+    }};
+const savedStack = [{fileName: 'a', savedCoordinates: [999, 999]}];
+recoveryManager.applyRememberedIconPositions(
+    [returningFile, pendingFile, newFile], [recoveryDesktop], savedStack
+);
+assert(returningFile._savedCoordinates[0] === -890 &&
+    returningFile._savedCoordinates[1] === 160 &&
+    returningFile._monitorIndex === 7,
+    'Read did not recover local memory into current global coordinates');
+assert(savedStack[0].savedCoordinates[0] === -890 &&
+    savedStack[0]._normalCoordinates[0] === 0.11,
+    'Saved unstack position did not follow recovered memory');
+const originalMemory = recoveryManager.rememberedLayout;
+recoveryManager.applyRememberedIconPositions([], [recoveryDesktop], []);
+assert(recoveryManager.rememberedLayout === originalMemory,
+    'Recovery changed remembered authority');
+print('Read recovery preserves pending destinations, new items and stack originals');

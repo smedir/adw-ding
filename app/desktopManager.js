@@ -545,6 +545,14 @@ const DesktopManager = class {
             this._clearAllFilesFromGrids();
         this._displayList = displayList;
 
+        // Ordinary reads recover known positions before placing new items.
+        // Geometry transitions retain their existing adaptation behavior.
+        if (!opts.monitorschanged && !opts.gridschanged) {
+            this.layoutManager.applyRememberedIconPositions(
+                displayList, this._desktops, this.stackInitialCoordinates
+            );
+        }
+
         this._placeAllFilesOnGrids(opts);
         this.reconcileLayout();
 

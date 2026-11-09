@@ -344,7 +344,13 @@ for undo or reconnection, and leave known positions and their authority intact.
 Completed intentional moves use the same merge, naming only the changed items.
 An unchanged read does not replace the remembered object or queue a disk save.
 
-This is the memory update side of reconciliation. Applying remembered positions
-before ordinary reads, carrying drop/undo intent through pending placement, and
-reconciling widget creation after its own loading completes remain separate
-steps. The existing placement algorithm still assigns positions during reads.
+Ordinary reads now start known icons from remembered positions, translated to
+the current surface. This updates only their in-memory coordinate state and
+saved unstack positions before the existing placement algorithm runs. Pending
+drop destinations take precedence; unknown items keep the existing placement
+path. Unresolved monitors or changed usable areas are not forced into exact
+restoration, and geometry transitions keep their current adaptation behavior.
+
+Carrying drop/undo intent through pending placement and reconciling widget
+creation after its own loading completes remain separate steps. Existing
+placement and metadata saving still run normally after the positions are seeded.
