@@ -152,6 +152,8 @@ assert(firstMonitor.members[0].connector === 'DP-1',
     'Capture aliases live monitor members');
 assert(layoutManager._pendingSave === undefined &&
     layoutManager._profiles === undefined, 'Capture touched persistence');
+// Undo the deliberate copy-isolation mutation before retaining the snapshot.
+snapshot.monitors[widgets.first.monitor].members[0].connector = 'DP-1';
 // Acceptance is explicit, copied, immutable and separate from disk profiles.
 layoutManager._rememberedLayouts = new Map();
 layoutManager.rememberLayout(snapshot);
@@ -186,6 +188,40 @@ assert(layoutManager.rememberedLayout === remembered,
     'Returning configuration lost its arrangement');
 assert(layoutManager._pendingSave === undefined &&
     layoutManager._profiles === undefined, 'Acceptance touched persistence');
+// Restore planning resolves renumbered monitors, not saved enumeration.
+layoutManager._currentMonitorConfiguration = {
+    key: 'observed-configuration',
+    monitors: [
+        {...mirroredMonitor, monitorIndex: 42},
+        {...firstMonitor, monitorIndex: 19},
+    ],
+};
+const liveDesktops = [
+    {...secondDesktop, monitorIndex: 42},
+    {...firstDesktop, monitorIndex: 19},
+];
+const plan = layoutManager.createRestorePlan(liveDesktops);
+assert(plan.icons['file:///desktop/b'].monitorIndex === 19 &&
+    plan.icons['file:///desktop/b'].x === 234.5,
+    'Restore plan lost exact icon coordinates or correspondence');
+assert(plan.widgets.pinned.monitorIndex === 19 &&
+    plan.widgets.pinned.y === -30, 'Pinned restore plan lost negative position');
+assert(plan.unresolvedMonitors.length === 0, 'Valid monitors unresolved');
+const changedAreaPlan = layoutManager.createRestorePlan([
+    liveDesktops[0], {...liveDesktops[1], normalizedHeight: 700},
+]);
+assert(changedAreaPlan.unresolvedMonitors.length === 1 &&
+    !changedAreaPlan.widgets.first,
+    'Changed usable area was treated as exact restoration');
+layoutManager._currentMonitorConfiguration.monitors.push(
+    {...firstMonitor, monitorIndex: 20}
+);
+const ambiguousPlan = layoutManager.createRestorePlan(liveDesktops);
+assert(ambiguousPlan.unresolvedMonitors.length === 1 &&
+    !ambiguousPlan.icons['file:///desktop/a'],
+    'Ambiguous correspondence silently selected a monitor');
+assert(layoutManager.rememberedLayout === remembered,
+    'Restore planning changed remembered positions');
 manager._desktops = [];
 widgetManager._instances.clear();
 assert(JSON.stringify(captureLayout.call(manager).placements) ===

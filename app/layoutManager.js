@@ -258,6 +258,71 @@ export class LayoutManager {
             this._freezeSavedValue(rememberedLayout));
     }
 
+    // Exact restoration planning
+    // Resolve remembered monitors without moving actors or adapting positions.
+
+    createRestorePlan(desktops) {
+        const rememberedLayout = this.rememberedLayout;
+
+        if (!rememberedLayout)
+            return null;
+
+        const monitorDestinations = new Map();
+        const unresolvedMonitors = [];
+
+        for (const [reference, savedMonitor] of
+            Object.entries(rememberedLayout.monitors)) {
+            const savedMonitorKey = this._createProfileKey('', [savedMonitor]);
+
+            const matches = this._currentMonitorConfiguration.monitors.filter(
+                monitor => this._createProfileKey('', [monitor]) ===
+                    savedMonitorKey
+            );
+
+            const desktop = matches.length === 1
+                ? desktops.find(surface =>
+                    surface.monitorIndex === matches[0].monitorIndex)
+                : null;
+
+            // Changed margins need a separate adaptation policy. Do not claim
+            // exact restoration when the original usable area is unavailable.
+            if (!desktop ||
+                desktop.normalizedWidth !== savedMonitor.usableWidth ||
+                desktop.normalizedHeight !== savedMonitor.usableHeight) {
+                unresolvedMonitors.push(reference);
+                continue;
+            }
+
+            monitorDestinations.set(reference, desktop.monitorIndex);
+        }
+
+        const icons = {};
+        const widgets = {};
+
+        for (const [kind, destination] of Object.entries({icons, widgets})) {
+            for (const [identity, placement] of
+                Object.entries(rememberedLayout.placements[kind])) {
+                const monitorIndex =
+                    monitorDestinations.get(placement.monitor);
+
+                if (monitorIndex === undefined)
+                    continue;
+
+                const frame = {monitorIndex, x: placement.x, y: placement.y};
+
+                if (kind === 'widgets') {
+                    frame.width = placement.width;
+                    frame.height = placement.height;
+                }
+
+                destination[identity] = frame;
+            }
+        }
+
+        // Only the plan uses live indices. Remembered positions stay intact.
+        return {icons, widgets, unresolvedMonitors};
+    }
+
     // Runtime grid geometry
     // Register live grids and convert between local positions and cells.
 
