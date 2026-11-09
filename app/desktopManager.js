@@ -681,10 +681,10 @@ const DesktopManager = class {
         this.layoutManager.reconcileLayout(this.captureLayout());
     }
 
-    reconcileLayout(iconUris = [], widgetIds = []) {
+    reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
         try {
             this.layoutManager.reconcileLayout(
-                this.captureLayout(), iconUris, widgetIds
+                this.captureLayout(), iconUris, widgetIds, authority
             );
             return true;
         } catch (error) {

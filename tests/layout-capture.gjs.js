@@ -612,3 +612,56 @@ setPinned.call(lifecycleManager, 'w', false);
 assert(widgetEvents.filter(event => event === 'reconcile').length === 2,
     'Pin/unpin was not reconciled or claimed user-move authority');
 print('Widget loading, attachment, removal and pin transitions reconcile');
+
+// Pinned feedback reuses the existing state-save acceptance boundary.
+const updatePinnedPosition = loadMethod(
+    'app/widgetManager.js', 'updatePinnedWindowPosition'
+);
+const pinnedFeedback = [];
+const feedbackInstance = {pinned: true, monitorIndex: 7,
+    pinnedGlobalX: 100, pinnedGlobalY: 200};
+const feedbackManager = {
+    _instances: new Map([['pinned', feedbackInstance]]),
+    _surfaces: new Map([[7, {monitorIndex: 7, grid: {
+        coordinatesBelongToThisGridWindow: () => true,
+        _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+    }}]]),
+    _suppressStateEvents: false,
+    getInstanceFrame: () => ({x: 0, y: 160}),
+    setInstanceFrame(instanceId, x, y) {
+        pinnedFeedback.push(['frame', instanceId, x, y]);
+    },
+    _pinnedWindowManager: {refreshInstance() {}},
+    _stateChanged() {pinnedFeedback.push('save');},
+    _desktopManager: {reconcileLayout(icons, widgets, authority) {
+        assert(authority === 'established',
+            'Pinned feedback claimed manual intent');
+        assert(icons.length === 0 && widgets[0] === 'pinned',
+            'Pinned feedback reconciled unrelated positions');
+        pinnedFeedback.push('reconcile');
+    }},
+};
+updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
+assert(pinnedFeedback[0][2] === 30 && pinnedFeedback[0][3] === 200 &&
+    pinnedFeedback.slice(1).join(',') === 'save,reconcile',
+    'Pinned reconciliation did not follow accepted position and save');
+pinnedFeedback.length = 0;
+updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
+assert(pinnedFeedback.length === 0, 'Unchanged pinned position was reconciled');
+feedbackManager._suppressStateEvents = true;
+updatePinnedPosition.call(feedbackManager, 'pinned', 150, 260);
+assert(!pinnedFeedback.includes('reconcile'),
+    'Suppressed positioning established user authority');
+pinnedFeedback.length = 0;
+feedbackManager._suppressStateEvents = false;
+feedbackManager._surfaces.clear();
+updatePinnedPosition.call(feedbackManager, 'pinned', 180, 300);
+assert(pinnedFeedback.join(',') === 'save',
+    'Missing surface established a remembered local position');
+print('Pinned feedback reconciles accepted frames, skips unchanged/suppressed');
+
+editManager.reconcileLayout(edits, [], ['w'], 'established');
+assert(editManager.rememberedLayout.placements.widgets.w.authority ===
+    'established', 'Accepted feedback did not retain established authority');
+assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
+    'Pinned feedback changed unrelated user authority');

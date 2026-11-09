@@ -282,7 +282,10 @@ export class LayoutManager {
     // A settled observation adds baselines for new items. Only explicitly
     // named edits replace known positions; absence never deletes memory.
     // Effective adaptations of known items are deliberately ignored.
-    reconcileLayout(snapshot, iconUris = [], widgetIds = []) {
+    // Explicit drags use 'user'; accepted pinned feedback uses 'established'
+    // without claiming whether the compositor or the user initiated the move.
+    reconcileLayout(snapshot, iconUris = [], widgetIds = [],
+        placementAuthority = 'user') {
 
         if (!snapshot)
             return;
@@ -310,7 +313,7 @@ export class LayoutManager {
                     changes.push({
                         kind, identity, position,
                         authority: intentionalItems.has(identity)
-                            ? 'user' : 'baseline',
+                            ? placementAuthority : 'baseline',
                     });
                 }
 

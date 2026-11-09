@@ -564,6 +564,16 @@ const WidgetManager = class {
             this._pinnedWindowManager.refreshInstance(inst);
 
         this._stateChanged();
+
+        // Use the same accepted-position boundary as widget state saving.
+        // DING-requested moves are suppressed by the existing window tracker;
+        // accepted feedback establishes a position without claiming its cause.
+        // Loading/restoration must not promote temporary positions to memory.
+        if (!this._suppressStateEvents) {
+            this._desktopManager.reconcileLayout(
+                [], [instanceId], 'established'
+            );
+        }
     }
 
     /*

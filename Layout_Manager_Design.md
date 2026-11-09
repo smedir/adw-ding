@@ -367,5 +367,17 @@ finishes. Creation establishes a baseline at the final frame, or user authority
 when an explicit X/Y destination was supplied. Removal leaves its old record
 dormant; it cannot recreate a deleted instance. Pin/unpin also reconciles, but
 changing presentation alone does not establish a new user position. Existing
-widget state saving continues separately. Completed pinned-window moves still
-need a reliable distinction between user movement and automatic window events.
+widget state saving continues separately.
+
+Pinned widgets now use their existing position-feedback path. Once WidgetManager
+accepts a changed frame and saves widget state, it reconciles that widget into
+layout memory. Duplicate positions, missing surfaces and suppressed updates do
+not establish new authority. The existing window controller already suppresses
+DING-requested moves; no extra Shell signals or actions are introduced.
+
+For pinned widgets, I consider the accepted position established whether the
+user or compositor moved the window. These records use `authority: 'established'`
+rather than claiming manual intent. Position feedback can arrive throughout a
+move; the latest accepted position wins. Explicit drags still use `user`, and
+initial automatic placement uses `baseline`. Our own suppressed temporary
+adaptations must not replace the remembered arrangement.
