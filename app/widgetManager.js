@@ -1435,6 +1435,69 @@ const WidgetManager = class {
         return placements;
     }
 
+    // Layout restoration
+    // Apply effective frames without changing pinning mode or saving state.
+
+    restorePlacements(placements) {
+        const previousSuppression = this._suppressStateEvents;
+        this._suppressStateEvents = true;
+
+        try {
+            for (const [instanceId, placement] of Object.entries(placements)) {
+                const instance = this._instances.get(instanceId);
+                const surface = this._surfaces.get(placement.monitorIndex);
+
+                if (!instance?.actor || !surface || instance._isAddButton ||
+                    instance._isGridToggleButton)
+                    continue;
+
+                const {grid, widgetContainer} = surface;
+                const {x, y, width, height} = placement;
+                const [normX, normY] = grid.getNormalizedCoordinates(x, y);
+                instance.monitorIndex = placement.monitorIndex;
+                instance.normX = normX;
+                instance.normY = normY;
+                instance.width = width;
+                instance.height = height;
+                instance.actor.set_size_request(width, height);
+
+                if (instance.pinned) {
+                    const [globalX, globalY] =
+                        grid.coordinatesLocalToGlobal(x, y);
+
+                    instance.pinnedGlobalX = globalX;
+                    instance.pinnedGlobalY = globalY;
+                }
+
+                // Pinned windows retain their window host when appropriate.
+                if (this._shouldAttachToDockLayer(instance)) {
+                    this._pinnedWindowManager.pinInstance(instance);
+                    continue;
+                }
+
+                this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+                const parent = instance.actor.get_parent();
+
+                if (parent === widgetContainer) {
+                    widgetContainer.move(instance.actor, x, y);
+                } else {
+
+                    if (parent)
+                        parent.remove(instance.actor);
+
+                    widgetContainer.put(instance.actor, x, y);
+                }
+
+                // Avoid getInstanceFrame's clamp when applying exact frames.
+                if (this._selectedInstanceId === instanceId)
+                    this._attachChromeToInstance(instance);
+
+            }
+        } finally {
+            this._suppressStateEvents = previousSuppression;
+        }
+    }
+
     // Full widget state export
     // Preserve instance configuration and the existing persistence format.
 

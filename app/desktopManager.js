@@ -703,6 +703,20 @@ const DesktopManager = class {
         });
     }
 
+    async restoreWidgetLayout() {
+        await this.runSerializedDesktopMutation(() => {
+            const plan = this.layoutManager.createRestorePlan(this._desktops);
+
+            if (!plan)
+                return;
+
+            if (plan.unresolvedMonitors.length)
+                throw new Error('Exact restoration has unresolved monitors');
+
+            this.widgetManager.restorePlacements(plan.widgets);
+        });
+    }
+
     _getIconPlacementContext() {
         // Temporary renderer adapters while ordinary placement migrates.
         return {
