@@ -698,8 +698,13 @@ const DesktopManager = class {
             return false;
 
         try {
+            const snapshot = this.captureLayout();
+
+            if (!snapshot)
+                return false;
+
             this.layoutManager.reconcileLayout(
-                this.captureLayout(), iconUris, widgetIds, authority
+                snapshot, iconUris, widgetIds, authority
             );
             return true;
         } catch (error) {
