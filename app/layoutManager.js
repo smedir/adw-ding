@@ -32,14 +32,21 @@
 import {Gio, GLib} from '../dependencies/gi.js';
 
 export class LayoutManager {
+    // Construction and owned state
+
     constructor(desktopUtilities) {
+        // Profile identity and remembered arrangements.
         this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
+
+        // Live geometry and occupancy shared with DesktopGrid.
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
+
+        // Persistence resources, pending writes and startup readiness.
         this._pendingSave = null;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
@@ -48,13 +55,8 @@ export class LayoutManager {
 
     }
 
-    async waitForProfiles() {
-        await this._loadProfilesPromise;
-    }
-
-    // Profile configuration
-    // Build the current monitor snapshot and deterministic profile key.
-    // Refreshing this snapshot must not replace a remembered profile's data.
+    // Profile configuration and identity
+    // Track the live monitor configuration and construct deterministic keys.
 
     setNamespace(desktopNamespace) {
         this._namespace = desktopNamespace;
@@ -141,8 +143,57 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
-    // Layout capture
-    // Observe effective positions without changing authoritative profiles.
+    _registerCurrentProfile() {
+        const profileKey = this._currentMonitorConfiguration.key;
+
+        // Seed unseen configurations only. Returning to a known key retains
+        // its remembered data, including placements loaded from disk.
+        // Live order and indices continue to update in the current snapshot.
+        // Saved monitor indices are historical, not rendering destinations.
+        if (!this._profiles.has(profileKey)) {
+            this._profiles.set(profileKey, this._currentMonitorConfiguration);
+            this._queueSave();
+        }
+
+    }
+
+    _createProfileKey(desktopNamespace, logicalMonitors) {
+        // Canonical JSON encoding preserves field boundaries. Sort encoded
+        // physical tuples within each group, then encoded logical groups.
+        // Thus member order and GNOME enumeration cannot affect the key;
+        // group boundaries still distinguish mirrored and extended displays.
+        // Sorting costs O(m log m + sum(k log k)), excluding string lengths,
+        // for m logical monitors with k physical members in each group.
+        // Missing specifications can collide; connector changes change keys.
+        // No speculative identity recovery or persistent slot is introduced.
+        const canonicalLogicalMonitors = logicalMonitors.map(
+            logicalMonitor => {
+                const canonicalPhysicalSpecifications =
+                    logicalMonitor.members.map(physicalSpecification =>
+                        JSON.stringify([
+                            physicalSpecification.connector,
+                            physicalSpecification.vendor,
+                            physicalSpecification.product,
+                            physicalSpecification.serial,
+                        ])).sort();
+
+                return JSON.stringify({
+                    width: logicalMonitor.width,
+                    height: logicalMonitor.height,
+                    members: canonicalPhysicalSpecifications,
+                });
+            }
+        ).sort();
+
+        return JSON.stringify({
+            namespace: desktopNamespace,
+            monitors: canonicalLogicalMonitors,
+        });
+    }
+
+    // Layout capture and memory
+    // Capture settled arrangements and retain accepted positions independently
+    // of temporary display adaptations.
 
     /*
      * Return an observation, not an authoritative profile or a disk save.
@@ -260,9 +311,6 @@ export class LayoutManager {
         };
     }
 
-    // Layout memory
-    // Persist settled placements without accepting temporary adaptations.
-
     rememberLayout(snapshot) {
 
         if (!snapshot ||
@@ -370,8 +418,281 @@ export class LayoutManager {
         this._queueSave();
     }
 
-    // Exact restoration planning
-    // Resolve remembered monitors without moving actors or adapting positions.
+    _copyLayoutMonitor(monitor) {
+        return {
+            width: monitor.width,
+            height: monitor.height,
+            members: monitor.members.map(member => ({...member})),
+        };
+    }
+
+    _freezeSavedValue(value) {
+
+        if (value && typeof value === 'object') {
+            Object.values(value).forEach(child =>
+                this._freezeSavedValue(child));
+
+            Object.freeze(value);
+        }
+
+        return value;
+    }
+
+    // Profile persistence and lifecycle
+    // Load and validate layout files, expose readiness, and queue asynchronous
+    // writes. Storage does not decide item placement.
+
+    async waitForProfiles() {
+        await this._loadProfilesPromise;
+    }
+
+    async savePendingProfiles() {
+        await this._loadProfilesPromise;
+
+        if (!this._savingProfiles) {
+            this._savingProfiles = this._saveProfiles().finally(() => {
+                this._savingProfiles = null;
+            });
+        }
+
+        await this._savingProfiles;
+    }
+
+    stopLayoutManager() {
+        this.savePendingProfiles().catch(error => console.error(error,
+            'Failed to save layout profiles during shutdown'));
+    }
+
+    async _initializeProfiles() {
+        try {
+            await this._loadProfiles();
+        } catch (error) {
+            console.error(error, 'Failed to load layouts; starting fresh');
+            this._queueSave();
+        }
+    }
+
+    async _loadProfiles() {
+        let savedState;
+
+        try {
+            savedState = await this._desktopUtilities.readJsonFile(
+                this._layoutsStateFile, null, true
+            );
+
+            if (savedState === null)
+                throw new Error('Invalid layout state');
+
+        } catch (error) {
+
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                throw error;
+
+            savedState = null;
+        }
+
+        const loadedProfiles = this._validateSavedState(savedState);
+        let hasNewProfiles = false;
+
+        // Loaded authority wins on overlap, including future placements.
+        // Configurations observed during the read remain in the registry.
+        // Do not replace the current snapshot or its active key.
+        for (const [profileKey, profile] of this._profiles) {
+
+            if (!loadedProfiles.has(profileKey)) {
+                loadedProfiles.set(profileKey, profile);
+                hasNewProfiles = true;
+            }
+
+        }
+
+        const hasRuntimeLayouts = this._rememberedLayouts.size > 0;
+        this._profiles = loadedProfiles;
+
+        if (savedState?.version === 2) {
+            for (const profile of savedState.profiles) {
+
+                if (profile.placements &&
+                    !this._rememberedLayouts.has(profile.key)) {
+                    this._rememberedLayouts.set(profile.key,
+                        this._freezeSavedValue(profile));
+                }
+
+            }
+        }
+
+        if (hasNewProfiles || hasRuntimeLayouts)
+            this._queueSave();
+        else
+            this._pendingSave = null;
+
+    }
+
+    _validateSavedState(savedState) {
+        const loadedProfiles = new Map();
+
+        if (savedState === null)
+            return loadedProfiles;
+
+        if (![1, 2].includes(savedState.version) ||
+            !Array.isArray(savedState.profiles))
+            throw new Error('Unsupported or invalid layout state');
+
+        for (const storedProfile of savedState.profiles) {
+            const savedProfile = savedState.version === 2
+                ? {...storedProfile,
+                    monitors: Object.values(storedProfile.monitors ?? {})}
+                : storedProfile;
+
+            if (savedState.version === 2)
+                this._validateLayout(storedProfile);
+
+            if (!savedProfile || typeof savedProfile.namespace !== 'string' ||
+                !Array.isArray(savedProfile.monitors))
+                throw new Error('Invalid saved layout profile');
+
+            for (const logicalMonitor of savedProfile.monitors) {
+
+                if (!logicalMonitor ||
+                    !Number.isInteger(logicalMonitor.width) ||
+                    !Number.isInteger(logicalMonitor.height) ||
+                    logicalMonitor.width <= 0 || logicalMonitor.height <= 0 ||
+                    !Array.isArray(logicalMonitor.members))
+                    throw new Error('Invalid saved monitor geometry');
+
+                for (const member of logicalMonitor.members) {
+
+                    if (!member || ['connector', 'vendor', 'product', 'serial']
+                        .some(field => typeof member[field] !== 'string'))
+                        throw new Error('Invalid saved monitor specification');
+
+                }
+
+            }
+
+            const expectedKey = this._createProfileKey(
+                savedProfile.namespace, savedProfile.monitors
+            );
+
+            if (savedProfile.key !== expectedKey ||
+                loadedProfiles.has(expectedKey))
+                throw new Error('Invalid or duplicate layout profile key');
+
+            const placements = savedProfile.placements;
+
+            if (placements !== undefined &&
+                (!placements || typeof placements !== 'object' ||
+                    Array.isArray(placements)))
+                throw new Error('Invalid saved placements');
+
+            loadedProfiles.set(expectedKey, this._freezeSavedValue({
+                ...savedProfile, placements: placements ?? {},
+            }));
+        }
+
+        return loadedProfiles;
+    }
+
+    _validateLayout(profile) {
+
+        if (!profile || !profile.monitors ||
+            typeof profile.monitors !== 'object' ||
+            Array.isArray(profile.monitors))
+            throw new Error('Invalid layout monitors');
+
+        if (profile.placements === undefined)
+            return;
+
+        for (const monitor of Object.values(profile.monitors)) {
+
+            if (!Number.isFinite(monitor?.usableWidth) ||
+                !Number.isFinite(monitor?.usableHeight) ||
+                monitor.usableWidth <= 0 || monitor.usableHeight <= 0)
+                throw new Error('Invalid layout usable dimensions');
+
+        }
+
+        for (const kind of ['icons', 'widgets']) {
+            const placements = profile.placements?.[kind];
+
+            if (!placements || typeof placements !== 'object' ||
+                Array.isArray(placements))
+                throw new Error('Invalid layout placements');
+
+            for (const position of Object.values(placements)) {
+                const monitor = Object.hasOwn(
+                    profile.monitors, position?.monitor
+                ) ? profile.monitors[position.monitor] : null;
+
+                if (!monitor || !Number.isFinite(position.x) ||
+                    !Number.isFinite(position.y) ||
+                    !['baseline', 'user', 'established']
+                        .includes(position.authority))
+                    throw new Error('Invalid layout position');
+
+                if (kind === 'widgets' &&
+                    (!Number.isFinite(position.width) ||
+                        !Number.isFinite(position.height) ||
+                        position.width <= 0 || position.height <= 0))
+                    throw new Error('Invalid widget dimensions');
+
+            }
+        }
+    }
+
+    _queueSave() {
+        // Keep the latest request, as in the widget-state writer.
+        this._pendingSave = {profiles: this._profiles};
+
+        if (this._savingProfiles)
+            return;
+
+        // Build and write snapshots outside the desktop serializer.
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            this.savePendingProfiles().catch(error => console.error(error,
+                'Failed to save layout profiles'));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _saveProfiles() {
+        while (this._pendingSave) {
+            const pendingSave = this._pendingSave;
+
+            const savedState = {
+                version: 2,
+                profiles: Array.from(
+                    pendingSave.profiles.values(), profile =>
+                        this._rememberedLayouts.get(profile.key) ?? {
+                            key: profile.key,
+                            namespace: profile.namespace,
+                            monitors: Object.fromEntries(
+                                profile.monitors.map((monitor, index) =>
+                                    [`m${index}`,
+                                        this._copyLayoutMonitor(monitor)])
+                            ),
+                        }
+                ),
+            };
+
+            // Profiles are immutable. A complete snapshot retains placement
+            // data and cannot change underneath the asynchronous writer.
+            // eslint-disable-next-line no-await-in-loop
+            await this._desktopUtilities.writeJsonFile(
+                this._layoutsStateFile, savedState
+            );
+
+            // Clear only the request that completed. A newer request remains
+            // queued. Failed writes retain the latest request for retry.
+            if (this._pendingSave === pendingSave)
+                this._pendingSave = null;
+
+        }
+
+    }
+
+    // Exact restoration
+    // Resolve remembered surfaces and positions without selecting a new layout.
 
     createRestorePlan(desktops) {
         const rememberedLayout = this.rememberedLayout;
@@ -493,8 +814,9 @@ export class LayoutManager {
         };
     }
 
-    // Runtime grid geometry
-    // Register live grids and convert between local positions and cells.
+    // Shared grid geometry
+    // Register usable surface geometry and provide coordinate and cell arithmetic.
+    // These services do not choose placement order or search policy.
 
     updateGridGeometry(gridIndex, surfaceMeasurements) {
         // Runtime surface indices identify live grids, never saved profiles.
@@ -583,8 +905,20 @@ export class LayoutManager {
         return [globalX + cellWidth - 2, globalY + cellHeight - 2];
     }
 
-    // Grid occupancy
-    // Track which icons occupy each cell on each live grid.
+    snapDragPosition(gridIndex, localX, localY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Drag previews use rounded cell sizes without clamping. Placement
+        // uses its existing bounds checks separately.
+        return [
+            cellWidth * Math.floor(localX / cellWidth),
+            cellHeight * Math.floor(localY / cellHeight),
+        ];
+    }
+
+    // Shared grid occupancy
+    // Track live cell reservations, overlaps and removal. The current algorithm
+    // and renderer still use this state together.
 
     resetGridOccupancy(gridIndex) {
         const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
@@ -658,422 +992,14 @@ export class LayoutManager {
             cellItems.delete(item));
     }
 
-    // Icon positioning
-    // Choose cells and calculate snapped or free positions and bounds.
-    // Corner preferences and volume direction affect cell traversal.
-
-    snapDragPosition(gridIndex, localX, localY) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
-
-        // Drag previews use rounded cell sizes without clamping. Placement
-        // uses its existing bounds checks separately.
-        return [
-            cellWidth * Math.floor(localX / cellWidth),
-            cellHeight * Math.floor(localY / cellHeight),
-        ];
-    }
-
-    findAvailableCell(gridIndex, fileItem, localX, localY, {
-        startCorner, reverseHorizontal,
-    }) {
-        // The current algorithm scans from the configured corner only for
-        // unpositioned items. Remembered positions and drops seek nearby cells.
-        const searchFromCorner = fileItem.savedCoordinates === null &&
-            fileItem.dropCoordinates === null;
-
-        const {columnCount, rowCount, cellWidth, cellHeight} =
-            this.getGridGeometry(gridIndex);
-
-        const reverseColumns = reverseHorizontal
-            ? !startCorner[0] : startCorner[0];
-
-        const reverseRows = startCorner[1];
-        const [requestedColumn, requestedRow] =
-            this.getCellAtPosition(gridIndex, localX, localY);
-
-        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
-            !searchFromCorner)
-            return [requestedColumn, requestedRow];
-
-        let closestColumn = null;
-        let closestRow = null;
-        let minimumDistance = Infinity;
-        let foundAvailableCell = false;
-
-        // Preserve column-first traversal. Corner search takes the first empty
-        // cell; otherwise minimize distance to rounded cell origins.
-        // Strict improvement preserves corner-based ties. O(columns * rows)
-        // time and O(1) space; occupancy is queried, not changed here.
-        for (let columnOffset = 0; columnOffset < columnCount;
-            columnOffset++) {
-            const column = reverseColumns
-                ? columnCount - columnOffset - 1 : columnOffset;
-
-            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
-                const row = reverseRows
-                    ? rowCount - rowOffset - 1 : rowOffset;
-
-                if (!this.isCellEmpty(gridIndex, column, row))
-                    continue;
-
-                const proposedX = column * cellWidth;
-                const proposedY = row * cellHeight;
-
-                if (searchFromCorner)
-                    return [column, row];
-
-                const distance = Math.pow(proposedX - localX, 2) +
-                    Math.pow(proposedY - localY, 2);
-
-                if (distance < minimumDistance) {
-                    foundAvailableCell = true;
-                    minimumDistance = distance;
-                    closestColumn = column;
-                    closestRow = row;
-                }
-
-            }
-
-        }
-
-        if (!foundAvailableCell)
-            throw new Error('No available space on the monitor');
-
-        return [closestColumn, closestRow];
-    }
-
-    calculateItemPlacement(gridIndex, {
-        localX, localY, column, row, savedCoordinates,
-        freePositionIcons, keepArranged, keepStacked, spacing,
-    }) {
-        const {width, height, cellWidth, cellHeight, columnCount, rowCount} =
-            this.getGridGeometry(gridIndex);
-
-        const snappedToGrid = savedCoordinates == null ||
-            (savedCoordinates[0] === 0 && savedCoordinates[1] === 0) ||
-            !freePositionIcons || keepArranged || keepStacked;
-
-        let positionAdjusted = false;
-
-        if (snappedToGrid) {
-            [localX, localY] =
-                this.getCellLocalPosition(gridIndex, column, row);
-            localX += spacing;
-            localY += spacing;
-        } else {
-            // Preserve the original pre-clamp cell for occupancy bookkeeping.
-            // Clamp axes in the original order; do not add collision handling.
-            [column, row] = this.getCellAtPosition(gridIndex, localX, localY);
-
-            if (column === columnCount - 1 && localX + cellWidth > width) {
-                localX = width - cellWidth;
-                positionAdjusted = true;
-            }
-
-            if (row === rowCount - 1 && localY + cellHeight > height) {
-                localY = height - cellHeight;
-                positionAdjusted = true;
-            }
-
-            if (localX < 0) {
-                localX = 0;
-                positionAdjusted = true;
-            }
-
-            if (localY < 0) {
-                localY = 0;
-                positionAdjusted = true;
-            }
-
-        }
-
-        // O(1) arithmetic; cell extents include the same spacing as before.
-        return {
-            localX,
-            localY,
-            width: cellWidth - 2 * spacing,
-            height: cellHeight - 2 * spacing,
-            spacing,
-            column,
-            row,
-            snappedToGrid,
-            positionAdjusted,
-        };
-    }
-
-    // Monitor selection and layout transformation
-    // Select destination desktops and transform existing icon coordinates.
-
-    getPreferredDesktop(desktops, primaryMonitorIndex,
-        showOnSecondaryMonitor) {
-
-        if (!desktops.length)
-            return null;
-
-        if (desktops.length === 1)
-            return desktops[0];
-
-        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
-            return desktops.filter(desktop =>
-                desktop.monitorIndex === primaryMonitorIndex)[0];
-
-        // Preserve the existing array-index-based secondary policy. Array
-        // position and monitorIndex are deliberately not interchanged here.
-        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
-            arrayIndex !== primaryMonitorIndex);
-
-        if (desktops.length > 1) {
-
-            if (secondaryDesktops.length === 1)
-                return secondaryDesktops[0];
-
-            if (secondaryDesktops.length <= primaryMonitorIndex)
-                return secondaryDesktops[0];
-
-            return secondaryDesktops[secondaryDesktops.length - 1];
-        }
-
-        return desktops[0];
-    }
-
-    getClosestDesktop(desktops, itemPositionX) {
-        let closestDesktop = null;
-        let closestDistance = 100000000000;
-
-        // Preserve the original distance cap, strict tie-breaking and surface
-        // distance function; do not replace it with a new spatial heuristic.
-        for (const desktop of desktops) {
-
-            if (!desktop.isAvailable())
-                continue;
-
-            const distance = desktop.getDistance(itemPositionX);
-
-            if (distance < closestDistance) {
-                closestDesktop = desktop;
-                closestDistance = distance;
-            }
-
-        }
-
-        return closestDesktop;
-    }
-
-    recomputeGridPositions(fileList, desktops) {
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                desktop.recomputeGridPosition(column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
-    }
-
-    recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop,
-    }) {
-        if (!desktops.length)
-            return;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates == null)
-                return;
-            if (fileItem._normalCoordinates == null) {
-                fileItem.savedCoordinates = null;
-                return;
-            }
-            if (fileItem._monitorIndex == null)
-                return;
-
-            // Existing icons belong to their established monitor. Secondary
-            // preference and primary designation do not relocate them.
-            let desktop = desktops.find(surface =>
-                surface.monitorIndex === fileItem._monitorIndex);
-
-            // reassingn to new monitor, prior monitor not available
-            if (!desktop)
-                desktop = preferredDesktop;
-
-            // if any error, leave unmapped to new monitor, placement algorithm
-            //  will find placement from the old global position
-            if (!desktop)
-                return;
-
-            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
-
-            // recompute coordinates for the new monitor
-            const x = fileItem._normalCoordinates[0];
-            const y = fileItem._normalCoordinates[1];
-            const [newlocalX, newlocalY] =
-                desktop.setNormalizedCoordinates(x, y);
-            const [newGlobalX, newGlobalY] =
-                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
-            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
-        });
-    }
-
-    // Desktop placement and reassignment
-    // Place saved, dropped and new icons in sequence; preserve special files.
-
-    placeFilesOnDesktop(fileList, placementContext) {
-        const {desktops, preferredDesktop} =
-            placementContext;
-
-        if (!preferredDesktop)
-            return;
-        let outOfDesktops = [];
-        let notAssignedYet = [];
-        let droppedFiles = [];
-
-        // First, add those icons that have saved coordinates
-        // and fit in the current desktops
-        for (let fileItem of fileList) {
-            if (fileItem.savedCoordinates === null) {
-                if (fileItem.dropCoordinates !== null)
-                    droppedFiles.push(fileItem);
-                else
-                    notAssignedYet.push(fileItem);
-                continue;
-            }
-
-            if (fileItem.dropCoordinates !== null)
-                fileItem.dropCoordinates = null;
-
-            let [itemX, itemY] = fileItem.savedCoordinates;
-            let addedToDesktop = false;
-
-            for (let desktop of desktops) {
-                if (desktop
-                    .coordinatesBelongToThisGridWindow(itemX, itemY) &&
-                    desktop.isAvailable()) {
-                    addedToDesktop = true;
-                    desktop
-                    .addFileItemCloseTo(fileItem, itemX, itemY);
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, assign icons that have landed in changed margins, belong to
-        // monitor and the window, however no longer fit on the grid as
-        // they overlap margins.
-
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-        }
-
-        outOfDesktops = [];
-
-        // Now assign those icons that have dropped coordinates
-        for (let fileItem of droppedFiles) {
-            let [x, y] = fileItem.dropCoordinates;
-            let addedToDesktop = false;
-
-            for (let desktop of desktops) {
-                if (desktop.coordinatesBelongToThisGrid(x, y) &&
-                    desktop.isAvailable()) {
-                    desktop.addFileItemCloseTo(fileItem, x, y);
-                    fileItem.dropCoordinates = null;
-                    addedToDesktop = true;
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, try again assign those icons that had dropped coordinates and
-        // did not fit on dropped desktop, to the preferred or closest desktop
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-            outOfDesktops = [];
-        }
-
-        // Finally, assign coordinates of preferred desktop to those new icons
-        // that still don't have coordinates and place on preferred desktop or
-        // the next closest one
-        for (let fileItem of notAssignedYet) {
-            let x = preferredDesktop.gridGlobalRectangle.x;
-            let y = preferredDesktop.gridGlobalRectangle.y;
-
-            // try first in the designated desktop
-            let assigned = false;
-            if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
-                preferredDesktop.isAvailable()) {
-                preferredDesktop.addFileItemCloseTo(fileItem, x, y);
-                assigned = true;
-            }
-
-            if (!assigned)
-                outOfDesktops.push(fileItem);
-        }
-
-        // if there was no space in the preferred desktop, place on the
-        // desktop closest to preferred
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-        }
-    }
-
-    prepareFilesForReassignment(fileList, sortSpecialFolders) {
-        const specialFiles = [];
-        const otherFiles = [];
-
-        for (const fileItem of fileList) {
-
-            if (!sortSpecialFolders && fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            fileItem.temporarySavedPosition = null;
-            fileItem.dropCoordinates = null;
-            otherFiles.push(fileItem);
-        }
-
-        // Preserve the live list when all files are reassigned. Otherwise,
-        // special files keep their coordinates and precede ordinary files.
-        return sortSpecialFolders
-            ? fileList : [...specialFiles, ...otherFiles];
+    _getCellItems(gridIndex, column, row) {
+        const {columnCount} = this.getGridGeometry(gridIndex);
+        return this._gridOccupancy.get(gridIndex)
+            .get(row * columnCount + column);
     }
 
     // Arrangement and sorting
-    // Order files by kind, name, size, modification time or position.
+    // Order and group files for the existing arrangement commands.
 
     groupAndSortFilesByKind(fileList) {
         const specialFiles = [];
@@ -1336,8 +1262,9 @@ export class LayoutManager {
         );
     }
 
-    // Stacking
-    // Group and order stacks and capture or restore original coordinates.
+    // Stacking and original positions
+    // Build the stack presentation while retaining individual original positions
+    // for capture, explicit edits and unstacking.
 
     groupFilesForStacking(fileList) {
         const specialFiles = [];
@@ -1560,39 +1487,405 @@ export class LayoutManager {
         }
     }
 
-    // Profile saving and shutdown
-    // Expose asynchronous saving and best-effort shutdown saving.
+    // Current placement algorithm — sequential placement
+    // Place known, dropped and new icons in sequence. Keep monitor selection,
+    // transformations, cell search, snapping and freeform decisions together.
+    // Placement currently calls DesktopGrid, which applies each result and
+    // updates shared occupancy before the next item is calculated. This is
+    // the existing coupling, not a requirement for future algorithms.
 
-    async savePendingProfiles() {
-        await this._loadProfilesPromise;
+    placeFilesOnDesktop(fileList, placementContext) {
+        const {desktops, preferredDesktop} =
+            placementContext;
 
-        if (!this._savingProfiles) {
-            this._savingProfiles = this._saveProfiles().finally(() => {
-                this._savingProfiles = null;
-            });
+        if (!preferredDesktop)
+            return;
+        let outOfDesktops = [];
+        let notAssignedYet = [];
+        let droppedFiles = [];
+
+        // First, add those icons that have saved coordinates
+        // and fit in the current desktops
+        for (let fileItem of fileList) {
+            if (fileItem.savedCoordinates === null) {
+                if (fileItem.dropCoordinates !== null)
+                    droppedFiles.push(fileItem);
+                else
+                    notAssignedYet.push(fileItem);
+                continue;
+            }
+
+            if (fileItem.dropCoordinates !== null)
+                fileItem.dropCoordinates = null;
+
+            let [itemX, itemY] = fileItem.savedCoordinates;
+            let addedToDesktop = false;
+
+            for (let desktop of desktops) {
+                if (desktop
+                    .coordinatesBelongToThisGridWindow(itemX, itemY) &&
+                    desktop.isAvailable()) {
+                    addedToDesktop = true;
+                    desktop
+                    .addFileItemCloseTo(fileItem, itemX, itemY);
+                    break;
+                }
+            }
+
+            if (!addedToDesktop)
+                outOfDesktops.push(fileItem);
         }
 
-        await this._savingProfiles;
+        // Now, assign icons that have landed in changed margins, belong to
+        // monitor and the window, however no longer fit on the grid as
+        // they overlap margins.
+
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+        }
+
+        outOfDesktops = [];
+
+        // Now assign those icons that have dropped coordinates
+        for (let fileItem of droppedFiles) {
+            let [x, y] = fileItem.dropCoordinates;
+            let addedToDesktop = false;
+
+            for (let desktop of desktops) {
+                if (desktop.coordinatesBelongToThisGrid(x, y) &&
+                    desktop.isAvailable()) {
+                    desktop.addFileItemCloseTo(fileItem, x, y);
+                    fileItem.dropCoordinates = null;
+                    addedToDesktop = true;
+                    break;
+                }
+            }
+
+            if (!addedToDesktop)
+                outOfDesktops.push(fileItem);
+        }
+
+        // Now, try again assign those icons that had dropped coordinates and
+        // did not fit on dropped desktop, to the preferred or closest desktop
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+            outOfDesktops = [];
+        }
+
+        // Finally, assign coordinates of preferred desktop to those new icons
+        // that still don't have coordinates and place on preferred desktop or
+        // the next closest one
+        for (let fileItem of notAssignedYet) {
+            let x = preferredDesktop.gridGlobalRectangle.x;
+            let y = preferredDesktop.gridGlobalRectangle.y;
+
+            // try first in the designated desktop
+            let assigned = false;
+            if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
+                preferredDesktop.isAvailable()) {
+                preferredDesktop.addFileItemCloseTo(fileItem, x, y);
+                assigned = true;
+            }
+
+            if (!assigned)
+                outOfDesktops.push(fileItem);
+        }
+
+        // if there was no space in the preferred desktop, place on the
+        // desktop closest to preferred
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+        }
     }
 
-    stopLayoutManager() {
-        this.savePendingProfiles().catch(error => console.error(error,
-            'Failed to save layout profiles during shutdown'));
+    prepareFilesForReassignment(fileList, sortSpecialFolders) {
+        const specialFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (!sortSpecialFolders && fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            fileItem.temporarySavedPosition = null;
+            fileItem.dropCoordinates = null;
+            otherFiles.push(fileItem);
+        }
+
+        // Preserve the live list when all files are reassigned. Otherwise,
+        // special files keep their coordinates and precede ordinary files.
+        return sortSpecialFolders
+            ? fileList : [...specialFiles, ...otherFiles];
     }
 
-    // Private layout capture helpers
-    // Copy monitor descriptions without retaining runtime indices or aliases.
+    recomputeGridPositions(fileList, desktops) {
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates === null)
+                return;
 
-    _copyLayoutMonitor(monitor) {
+            if (fileItem._monitorIndex == null)
+                return;
+
+            const column = fileItem.column;
+            const row = fileItem.row;
+
+            if (column == null || row == null)
+                return;
+
+            const index = fileItem._monitorIndex;
+            const [desktop] = desktops.filter(d => {
+                return d.monitorIndex === index;
+            });
+
+            if (!desktop)
+                return;
+
+            const [newGlobalX, newGlobalY] =
+                desktop.recomputeGridPosition(column, row);
+
+            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
+        });
+    }
+
+    recomputeWindowPositions(fileList, {
+        desktops, preferredDesktop,
+    }) {
+        if (!desktops.length)
+            return;
+
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates == null)
+                return;
+            if (fileItem._normalCoordinates == null) {
+                fileItem.savedCoordinates = null;
+                return;
+            }
+            if (fileItem._monitorIndex == null)
+                return;
+
+            // Existing icons belong to their established monitor. Secondary
+            // preference and primary designation do not relocate them.
+            let desktop = desktops.find(surface =>
+                surface.monitorIndex === fileItem._monitorIndex);
+
+            // reassingn to new monitor, prior monitor not available
+            if (!desktop)
+                desktop = preferredDesktop;
+
+            // if any error, leave unmapped to new monitor, placement algorithm
+            //  will find placement from the old global position
+            if (!desktop)
+                return;
+
+            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
+
+            // recompute coordinates for the new monitor
+            const x = fileItem._normalCoordinates[0];
+            const y = fileItem._normalCoordinates[1];
+            const [newlocalX, newlocalY] =
+                desktop.setNormalizedCoordinates(x, y);
+            const [newGlobalX, newGlobalY] =
+                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
+            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
+        });
+    }
+
+    getPreferredDesktop(desktops, primaryMonitorIndex,
+        showOnSecondaryMonitor) {
+
+        if (!desktops.length)
+            return null;
+
+        if (desktops.length === 1)
+            return desktops[0];
+
+        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
+            return desktops.filter(desktop =>
+                desktop.monitorIndex === primaryMonitorIndex)[0];
+
+        // Preserve the existing array-index-based secondary policy. Array
+        // position and monitorIndex are deliberately not interchanged here.
+        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
+            arrayIndex !== primaryMonitorIndex);
+
+        if (desktops.length > 1) {
+
+            if (secondaryDesktops.length === 1)
+                return secondaryDesktops[0];
+
+            if (secondaryDesktops.length <= primaryMonitorIndex)
+                return secondaryDesktops[0];
+
+            return secondaryDesktops[secondaryDesktops.length - 1];
+        }
+
+        return desktops[0];
+    }
+
+    getClosestDesktop(desktops, itemPositionX) {
+        let closestDesktop = null;
+        let closestDistance = 100000000000;
+
+        // Preserve the original distance cap, strict tie-breaking and surface
+        // distance function; do not replace it with a new spatial heuristic.
+        for (const desktop of desktops) {
+
+            if (!desktop.isAvailable())
+                continue;
+
+            const distance = desktop.getDistance(itemPositionX);
+
+            if (distance < closestDistance) {
+                closestDesktop = desktop;
+                closestDistance = distance;
+            }
+
+        }
+
+        return closestDesktop;
+    }
+
+    findAvailableCell(gridIndex, fileItem, localX, localY, {
+        startCorner, reverseHorizontal,
+    }) {
+        // The current algorithm scans from the configured corner only for
+        // unpositioned items. Remembered positions and drops seek nearby cells.
+        const searchFromCorner = fileItem.savedCoordinates === null &&
+            fileItem.dropCoordinates === null;
+
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const reverseColumns = reverseHorizontal
+            ? !startCorner[0] : startCorner[0];
+
+        const reverseRows = startCorner[1];
+        const [requestedColumn, requestedRow] =
+            this.getCellAtPosition(gridIndex, localX, localY);
+
+        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
+            !searchFromCorner)
+            return [requestedColumn, requestedRow];
+
+        let closestColumn = null;
+        let closestRow = null;
+        let minimumDistance = Infinity;
+        let foundAvailableCell = false;
+
+        // Preserve column-first traversal. Corner search takes the first empty
+        // cell; otherwise minimize distance to rounded cell origins.
+        // Strict improvement preserves corner-based ties. O(columns * rows)
+        // time and O(1) space; occupancy is queried, not changed here.
+        for (let columnOffset = 0; columnOffset < columnCount;
+            columnOffset++) {
+            const column = reverseColumns
+                ? columnCount - columnOffset - 1 : columnOffset;
+
+            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
+                const row = reverseRows
+                    ? rowCount - rowOffset - 1 : rowOffset;
+
+                if (!this.isCellEmpty(gridIndex, column, row))
+                    continue;
+
+                const proposedX = column * cellWidth;
+                const proposedY = row * cellHeight;
+
+                if (searchFromCorner)
+                    return [column, row];
+
+                const distance = Math.pow(proposedX - localX, 2) +
+                    Math.pow(proposedY - localY, 2);
+
+                if (distance < minimumDistance) {
+                    foundAvailableCell = true;
+                    minimumDistance = distance;
+                    closestColumn = column;
+                    closestRow = row;
+                }
+
+            }
+
+        }
+
+        if (!foundAvailableCell)
+            throw new Error('No available space on the monitor');
+
+        return [closestColumn, closestRow];
+    }
+
+    calculateItemPlacement(gridIndex, {
+        localX, localY, column, row, savedCoordinates,
+        freePositionIcons, keepArranged, keepStacked, spacing,
+    }) {
+        const {width, height, cellWidth, cellHeight, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        const snappedToGrid = savedCoordinates == null ||
+            (savedCoordinates[0] === 0 && savedCoordinates[1] === 0) ||
+            !freePositionIcons || keepArranged || keepStacked;
+
+        let positionAdjusted = false;
+
+        if (snappedToGrid) {
+            [localX, localY] =
+                this.getCellLocalPosition(gridIndex, column, row);
+            localX += spacing;
+            localY += spacing;
+        } else {
+            // Preserve the original pre-clamp cell for occupancy bookkeeping.
+            // Clamp axes in the original order; do not add collision handling.
+            [column, row] = this.getCellAtPosition(gridIndex, localX, localY);
+
+            if (column === columnCount - 1 && localX + cellWidth > width) {
+                localX = width - cellWidth;
+                positionAdjusted = true;
+            }
+
+            if (row === rowCount - 1 && localY + cellHeight > height) {
+                localY = height - cellHeight;
+                positionAdjusted = true;
+            }
+
+            if (localX < 0) {
+                localX = 0;
+                positionAdjusted = true;
+            }
+
+            if (localY < 0) {
+                localY = 0;
+                positionAdjusted = true;
+            }
+
+        }
+
+        // O(1) arithmetic; cell extents include the same spacing as before.
         return {
-            width: monitor.width,
-            height: monitor.height,
-            members: monitor.members.map(member => ({...member})),
+            localX,
+            localY,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+            snappedToGrid,
+            positionAdjusted,
         };
     }
-
-    // Private placement and occupancy helpers
-    // Apply fallback placement and access the cells held by live grids.
 
     _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
         {desktops}) {
@@ -1626,308 +1919,8 @@ export class LayoutManager {
         }
     }
 
-    _getCellItems(gridIndex, column, row) {
-        const {columnCount} = this.getGridGeometry(gridIndex);
-        return this._gridOccupancy.get(gridIndex)
-            .get(row * columnCount + column);
-    }
-
-    // Private profile registration and key construction
-    // Remember configurations and canonicalize monitor specifications.
-
-    _registerCurrentProfile() {
-        const profileKey = this._currentMonitorConfiguration.key;
-
-        // Seed unseen configurations only. Returning to a known key retains
-        // its remembered data, including placements loaded from disk.
-        // Live order and indices continue to update in the current snapshot.
-        // Saved monitor indices are historical, not rendering destinations.
-        if (!this._profiles.has(profileKey)) {
-            this._profiles.set(profileKey, this._currentMonitorConfiguration);
-            this._queueSave();
-        }
-
-    }
-
-    _createProfileKey(desktopNamespace, logicalMonitors) {
-        // Canonical JSON encoding preserves field boundaries. Sort encoded
-        // physical tuples within each group, then encoded logical groups.
-        // Thus member order and GNOME enumeration cannot affect the key;
-        // group boundaries still distinguish mirrored and extended displays.
-        // Sorting costs O(m log m + sum(k log k)), excluding string lengths,
-        // for m logical monitors with k physical members in each group.
-        // Missing specifications can collide; connector changes change keys.
-        // No speculative identity recovery or persistent slot is introduced.
-        const canonicalLogicalMonitors = logicalMonitors.map(
-            logicalMonitor => {
-                const canonicalPhysicalSpecifications =
-                    logicalMonitor.members.map(physicalSpecification =>
-                        JSON.stringify([
-                            physicalSpecification.connector,
-                            physicalSpecification.vendor,
-                            physicalSpecification.product,
-                            physicalSpecification.serial,
-                        ])).sort();
-
-                return JSON.stringify({
-                    width: logicalMonitor.width,
-                    height: logicalMonitor.height,
-                    members: canonicalPhysicalSpecifications,
-                });
-            }
-        ).sort();
-
-        return JSON.stringify({
-            namespace: desktopNamespace,
-            monitors: canonicalLogicalMonitors,
-        });
-    }
-
-    // Private profile loading, validation and saving
-    // Load and validate stored profiles and serialize asynchronous writes.
-
-    async _initializeProfiles() {
-        try {
-            await this._loadProfiles();
-        } catch (error) {
-            console.error(error, 'Failed to load layouts; starting fresh');
-            this._queueSave();
-        }
-    }
-
-    async _loadProfiles() {
-        let savedState;
-
-        try {
-            savedState = await this._desktopUtilities.readJsonFile(
-                this._layoutsStateFile, null, true
-            );
-
-            if (savedState === null)
-                throw new Error('Invalid layout state');
-
-        } catch (error) {
-
-            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                throw error;
-
-            savedState = null;
-        }
-
-        const loadedProfiles = this._validateSavedState(savedState);
-        let hasNewProfiles = false;
-
-        // Loaded authority wins on overlap, including future placements.
-        // Configurations observed during the read remain in the registry.
-        // Do not replace the current snapshot or its active key.
-        for (const [profileKey, profile] of this._profiles) {
-
-            if (!loadedProfiles.has(profileKey)) {
-                loadedProfiles.set(profileKey, profile);
-                hasNewProfiles = true;
-            }
-
-        }
-
-        const hasRuntimeLayouts = this._rememberedLayouts.size > 0;
-        this._profiles = loadedProfiles;
-
-        if (savedState?.version === 2) {
-            for (const profile of savedState.profiles) {
-
-                if (profile.placements &&
-                    !this._rememberedLayouts.has(profile.key)) {
-                    this._rememberedLayouts.set(profile.key,
-                        this._freezeSavedValue(profile));
-                }
-
-            }
-        }
-
-        if (hasNewProfiles || hasRuntimeLayouts)
-            this._queueSave();
-        else
-            this._pendingSave = null;
-
-    }
-
-    _validateSavedState(savedState) {
-        const loadedProfiles = new Map();
-
-        if (savedState === null)
-            return loadedProfiles;
-
-        if (![1, 2].includes(savedState.version) ||
-            !Array.isArray(savedState.profiles))
-            throw new Error('Unsupported or invalid layout state');
-
-        for (const storedProfile of savedState.profiles) {
-            const savedProfile = savedState.version === 2
-                ? {...storedProfile,
-                    monitors: Object.values(storedProfile.monitors ?? {})}
-                : storedProfile;
-
-            if (savedState.version === 2)
-                this._validateLayout(storedProfile);
-
-            if (!savedProfile || typeof savedProfile.namespace !== 'string' ||
-                !Array.isArray(savedProfile.monitors))
-                throw new Error('Invalid saved layout profile');
-
-            for (const logicalMonitor of savedProfile.monitors) {
-
-                if (!logicalMonitor ||
-                    !Number.isInteger(logicalMonitor.width) ||
-                    !Number.isInteger(logicalMonitor.height) ||
-                    logicalMonitor.width <= 0 || logicalMonitor.height <= 0 ||
-                    !Array.isArray(logicalMonitor.members))
-                    throw new Error('Invalid saved monitor geometry');
-
-                for (const member of logicalMonitor.members) {
-
-                    if (!member || ['connector', 'vendor', 'product', 'serial']
-                        .some(field => typeof member[field] !== 'string'))
-                        throw new Error('Invalid saved monitor specification');
-
-                }
-
-            }
-
-            const expectedKey = this._createProfileKey(
-                savedProfile.namespace, savedProfile.monitors
-            );
-
-            if (savedProfile.key !== expectedKey ||
-                loadedProfiles.has(expectedKey))
-                throw new Error('Invalid or duplicate layout profile key');
-
-            const placements = savedProfile.placements;
-
-            if (placements !== undefined &&
-                (!placements || typeof placements !== 'object' ||
-                    Array.isArray(placements)))
-                throw new Error('Invalid saved placements');
-
-            loadedProfiles.set(expectedKey, this._freezeSavedValue({
-                ...savedProfile, placements: placements ?? {},
-            }));
-        }
-
-        return loadedProfiles;
-    }
-
-    _validateLayout(profile) {
-
-        if (!profile || !profile.monitors ||
-            typeof profile.monitors !== 'object' ||
-            Array.isArray(profile.monitors))
-            throw new Error('Invalid layout monitors');
-
-        if (profile.placements === undefined)
-            return;
-
-        for (const monitor of Object.values(profile.monitors)) {
-
-            if (!Number.isFinite(monitor?.usableWidth) ||
-                !Number.isFinite(monitor?.usableHeight) ||
-                monitor.usableWidth <= 0 || monitor.usableHeight <= 0)
-                throw new Error('Invalid layout usable dimensions');
-
-        }
-
-        for (const kind of ['icons', 'widgets']) {
-            const placements = profile.placements?.[kind];
-
-            if (!placements || typeof placements !== 'object' ||
-                Array.isArray(placements))
-                throw new Error('Invalid layout placements');
-
-            for (const position of Object.values(placements)) {
-                const monitor = Object.hasOwn(
-                    profile.monitors, position?.monitor
-                ) ? profile.monitors[position.monitor] : null;
-
-                if (!monitor || !Number.isFinite(position.x) ||
-                    !Number.isFinite(position.y) ||
-                    !['baseline', 'user', 'established']
-                        .includes(position.authority))
-                    throw new Error('Invalid layout position');
-
-                if (kind === 'widgets' &&
-                    (!Number.isFinite(position.width) ||
-                        !Number.isFinite(position.height) ||
-                        position.width <= 0 || position.height <= 0))
-                    throw new Error('Invalid widget dimensions');
-
-            }
-        }
-    }
-
-    _freezeSavedValue(value) {
-
-        if (value && typeof value === 'object') {
-            Object.values(value).forEach(child =>
-                this._freezeSavedValue(child));
-
-            Object.freeze(value);
-        }
-
-        return value;
-    }
-
-    _queueSave() {
-        // Keep the latest request, as in the widget-state writer.
-        this._pendingSave = {profiles: this._profiles};
-
-        if (this._savingProfiles)
-            return;
-
-        // Build and write snapshots outside the desktop serializer.
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
-            this.savePendingProfiles().catch(error => console.error(error,
-                'Failed to save layout profiles'));
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    async _saveProfiles() {
-        while (this._pendingSave) {
-            const pendingSave = this._pendingSave;
-
-            const savedState = {
-                version: 2,
-                profiles: Array.from(
-                    pendingSave.profiles.values(), profile =>
-                        this._rememberedLayouts.get(profile.key) ?? {
-                            key: profile.key,
-                            namespace: profile.namespace,
-                            monitors: Object.fromEntries(
-                                profile.monitors.map((monitor, index) =>
-                                    [`m${index}`,
-                                        this._copyLayoutMonitor(monitor)])
-                            ),
-                        }
-                ),
-            };
-
-            // Profiles are immutable. A complete snapshot retains placement
-            // data and cannot change underneath the asynchronous writer.
-            // eslint-disable-next-line no-await-in-loop
-            await this._desktopUtilities.writeJsonFile(
-                this._layoutsStateFile, savedState
-            );
-
-            // Clear only the request that completed. A newer request remains
-            // queued. Failed writes retain the latest request for retry.
-            if (this._pendingSave === pendingSave)
-                this._pendingSave = null;
-
-        }
-
-    }
-
-    // Public getters
-    // Expose remembered profile data separately from live monitor indices.
+    // Getters and setters
+    // Expose remembered profile data separately from live monitor enumeration.
 
     get activeProfile() {
         // Resolve on access so an asynchronous load or registry replacement
