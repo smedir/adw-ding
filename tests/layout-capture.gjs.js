@@ -1162,3 +1162,28 @@ assert(migratedSettings.version === 5 && positionFields.every(field =>
     !Object.hasOwn(migratedSettings.instances[0], field)),
 'Widget settings migration retained old position fields');
 print('Widget settings omit frames; profiles own placement and dimensions');
+
+// Early settings and geometry updates must not build provisional widgets.
+const deferredWidgetStartup = {
+    _desktopManager: {
+        windowsPromiseResolve() {},
+        layoutManager: {async waitForProfiles() {}},
+    },
+    _rebuildSurfacesFrom() {
+        throw new Error('Startup attached provisional widget surfaces');
+    },
+    _widgetRegistry: {getDescriptor() {
+        throw new Error('Startup loaded widgets before window readiness');
+    }},
+};
+await loadWidgetSettings.call(deferredWidgetStartup, settingsInput);
+await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
+    deferredWidgetStartup, [widgetDesktop], {redisplay: true}
+);
+// The normal ready pass still loads the remembered frame and instance data.
+settingsLoader._desktopManager.windowsPromiseResolve = null;
+currentWidgetPlan = {widgets: {w: widgetProfileFrame}};
+await loadWidgetSettings.call(settingsLoader, settingsInput);
+assert(settingsLoader._instances.get('w').pinnedGlobalX === -1030,
+    'Ready startup pass did not restore the pinned profile frame');
+print('Widget startup defers settings and attachment until windows are ready');

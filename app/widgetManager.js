@@ -201,6 +201,11 @@ const WidgetManager = class {
         if (!changeInfo?.redisplay)
             return;
 
+        // Startup calls startWidgetDisplay again after window geometry settles.
+        // Do not attach controls or pinned windows to provisional surfaces.
+        if (this._desktopManager.windowsPromiseResolve)
+            return;
+
         this._rebuildSurfacesFrom(desktops);
         this._detachInstancesWithoutSurface();
         await this._reattachAllInstances(changeInfo);
@@ -945,6 +950,11 @@ const WidgetManager = class {
             return;
 
         await this._desktopManager.layoutManager.waitForProfiles();
+
+        // Preferences retains these settings. The startup display pass reloads
+        // them after windows are ready, using the final monitor geometry.
+        if (this._desktopManager.windowsPromiseResolve)
+            return;
 
         const schemaVersion =
             Number.isFinite(state.version) ? state.version : 1;
