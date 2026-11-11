@@ -1871,10 +1871,26 @@ export class LayoutManager {
                 return;
 
             const [newGlobalX, newGlobalY] =
-                desktop.recomputeGridPosition(column, row);
+                this._recomputeGridPosition(desktop, column, row);
 
             fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
         });
+    }
+
+    _recomputeGridPosition(desktop, column, row) {
+        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
+
+        // Preserve the strict bounds check and window-origin fallback.
+        // Equality and negative indices retain the original cell arithmetic.
+        if (column > columnCount || row > rowCount) {
+            const {x, y} = desktop.windowGlobalRectangle;
+            return [x, y];
+        }
+
+        const [localX, localY] = this.getCellLocalPosition(
+            desktop.index, column, row
+        );
+        return desktop.coordinatesLocalToGlobal(localX, localY);
     }
 
     _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {

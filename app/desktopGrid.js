@@ -410,22 +410,6 @@ const DisplayGrid = class {
             .removeGridGeometry(this._desktopIndex);
     }
 
-    recomputeGridPosition(column, row) {
-        if (column > this._maxColumns)
-            return [this._x, this._y];
-
-        if (row > this._maxRows)
-            return [this._x, this._y];
-
-        const [localX, localY] =
-            this._getLocalCoordinatesForGrid(column, row);
-
-        const [newGlobalX, newGlobalY] =
-            this.coordinatesLocalToGlobal(localX, localY);
-
-        return [newGlobalX, newGlobalY];
-    }
-
     // Compute correct position for pop up menus relative to
     // margins to prevent going under/over margins
 

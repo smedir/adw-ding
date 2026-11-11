@@ -311,11 +311,16 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
         item.iconCannotBeShown = () => events.push(['hidden', item.id]);
     }
 
+    layoutManager._gridGeometries = new Map();
     const desktops = Array.from({length: monitorCount}, (_, monitorIndex) => {
+        layoutManager._gridGeometries.set(monitorIndex, {
+            width: 380, height: 280, columnCount: 4, rowCount: 3,
+        });
         const origin = monitorIndex * 500;
         let available = capacity;
         return {
             monitorIndex, index: monitorIndex,
+            windowGlobalRectangle: {x: origin, y: 0},
             gridGlobalRectangle: {x: origin + 10, y: 10},
             coordinatesBelongToThisGridWindow: (x, y) =>
                 x >= origin && x < origin + 400 && y >= 0 && y < 300,
@@ -334,8 +339,13 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
                 events.push(['place', item.id, monitorIndex, x, y, mode]);
                 available--;
             },
-            recomputeGridPosition: (column, row) =>
-                [origin + column * 100, row * 100],
+            recomputeGridPosition: (column, row) => {
+                if (column > 4 || row > 3)
+                    return [origin, 0];
+
+                return [origin + 10 + Math.floor(380 * column / 4),
+                    10 + Math.floor(280 * row / 3)];
+            },
             setNormalizedCoordinates: (x, y) => [x * 380, y * 280],
             coordinatesLocalToGlobal: (x, y) => [origin + 10 + x, 10 + y],
         };
@@ -514,3 +524,29 @@ if (JSON.stringify(stackCoordinates.map(position =>
     throw new Error('Stack transformation changed originals or pending drops');
 stackManager.transformStackCoordinates([], stackContext);
 print('Stack originals transform without positioning pending arrivals');
+
+// Cell recomputation preserves bounds, remainder pixels and window fallback.
+const cellManager = Object.create(LayoutManager.prototype);
+cellManager._gridGeometries = new Map([[0, {
+    width: 301, height: 203, columnCount: 3, rowCount: 2,
+}]]);
+const cellSurface = {
+    index: 0, windowGlobalRectangle: {x: -500, y: 200},
+    coordinatesLocalToGlobal: (x, y) => [x - 480, y + 230],
+};
+for (const column of [-1, 0, 2, 3, 4]) {
+    for (const row of [-1, 0, 1, 2, 3]) {
+        const expected = column > 3 || row > 2
+            ? [-500, 200]
+            : [Math.floor(301 * column / 3) - 480,
+                Math.floor(203 * row / 2) + 230];
+        const actual = cellManager._recomputeGridPosition(
+            cellSurface, column, row
+        );
+
+        if (JSON.stringify(actual) !== JSON.stringify(expected))
+            throw new Error('Cell recomputation changed bounds or origin');
+
+    }
+}
+print('Cell recomputation bounds, remainder pixels and fallback passed');
