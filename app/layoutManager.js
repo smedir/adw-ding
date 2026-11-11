@@ -1055,173 +1055,30 @@ export class LayoutManager {
     // Arrangement and sorting
     // Order and group files for the existing arrangement commands.
 
-    groupAndSortFilesByKind(fileList) {
-        const specialFiles = [];
-        const directoryFiles = [];
-        const desktopLauncherFiles = [];
-        const otherFiles = [];
-
-        for (const fileItem of fileList) {
-
-            if (fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isDirectory) {
-                directoryFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isValidDesktopFile) {
-                desktopLauncherFiles.push(fileItem);
-                continue;
-            }
-
-            otherFiles.push(fileItem);
+    // Return the ordered list, or null when this mode requests no sorting.
+    // Kind grouping creates a list; the other orders sort the input in place.
+    orderFiles(fileList, sortOrder, sortOrders) {
+        switch (sortOrder) {
+        case sortOrders.NAME:
+            this._sortFilesByName(fileList);
+            break;
+        case sortOrders.DESCENDINGNAME:
+            this._sortFilesByName(fileList);
+            fileList.reverse();
+            break;
+        case sortOrders.MODIFIEDTIME:
+            this._sortFilesByModifiedTime(fileList);
+            break;
+        case sortOrders.KIND:
+            return this._groupAndSortFilesByKind(fileList);
+        case sortOrders.SIZE:
+            this._sortFilesBySize(fileList);
+            break;
+        default:
+            return null;
         }
 
-        this.sortFilesByName(specialFiles);
-        this.sortFilesByName(directoryFiles);
-        this.sortFilesByName(desktopLauncherFiles);
-        this.sortFilesByKindThenName(otherFiles);
-
-        return [
-            ...specialFiles,
-            ...desktopLauncherFiles,
-            ...directoryFiles,
-            ...otherFiles,
-        ];
-    }
-
-    sortFilesByName(fileList) {
-        /**
-         * @param {string} firstFile fileItem filename for A
-         * @param {string} secondFile fileItem filename for B
-         */
-        function byName(firstFile, secondFile) {
-            // sort by label name instead of the the fileName or displayName so
-            // that the "Home" folder is sorted in the correct order
-            // alphabetical sort taking into account accent characters &
-            // locale, natural language sort for numbers.
-            // other options for locale are best fit, or by specifying directly
-            // in function below for translators
-            return firstFile.labelText
-                .localeCompare(
-                    secondFile.labelText,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-        }
-        fileList.sort(byName);
-    }
-
-    sortFilesByKindThenName(fileList) {
-        /**
-         * Sort by Kind, then by name
-         *
-         * @param {string} firstFile fileItem
-         * @param {string} secondFile fileItem
-         */
-        function byKindByName(firstFile, secondFile) {
-            return (
-                firstFile.attributeContentType
-                    .localeCompare(secondFile.attributeContentType) ||
-                firstFile.labelText
-                    .localeCompare(
-                        secondFile.labelText,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    )
-            );
-        }
-        fileList.sort(byKindByName);
-    }
-
-    sortFilesByOriginalPosition(fileList, startCorner) {
-        const cornerInversion = startCorner;
-
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
+        return fileList;
     }
 
     sortFilesByCurrentPosition(fileList, startCorner) {
@@ -1304,13 +1161,182 @@ export class LayoutManager {
         }
     }
 
-    sortFilesByModifiedTime(fileList) {
+    _groupAndSortFilesByKind(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const desktopLauncherFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                desktopLauncherFiles.push(fileItem);
+                continue;
+            }
+
+            otherFiles.push(fileItem);
+        }
+
+        this._sortFilesByName(specialFiles);
+        this._sortFilesByName(directoryFiles);
+        this._sortFilesByName(desktopLauncherFiles);
+        this._sortFilesByKindThenName(otherFiles);
+
+        return [
+            ...specialFiles,
+            ...desktopLauncherFiles,
+            ...directoryFiles,
+            ...otherFiles,
+        ];
+    }
+
+    _sortFilesByName(fileList) {
+        /**
+         * @param {string} firstFile fileItem filename for A
+         * @param {string} secondFile fileItem filename for B
+         */
+        function byName(firstFile, secondFile) {
+            // sort by label name instead of the the fileName or displayName so
+            // that the "Home" folder is sorted in the correct order
+            // alphabetical sort taking into account accent characters &
+            // locale, natural language sort for numbers.
+            // other options for locale are best fit, or by specifying directly
+            // in function below for translators
+            return firstFile.labelText
+                .localeCompare(
+                    secondFile.labelText,
+                    {
+                        sensitivity: 'accent',
+                        numeric: 'true',
+                        localeMatcher: 'lookup',
+                    }
+                );
+        }
+        fileList.sort(byName);
+    }
+
+    _sortFilesByKindThenName(fileList) {
+        /**
+         * Sort by Kind, then by name
+         *
+         * @param {string} firstFile fileItem
+         * @param {string} secondFile fileItem
+         */
+        function byKindByName(firstFile, secondFile) {
+            return (
+                firstFile.attributeContentType
+                    .localeCompare(secondFile.attributeContentType) ||
+                firstFile.labelText
+                    .localeCompare(
+                        secondFile.labelText,
+                        {
+                            sensitivity: 'accent',
+                            numeric: 'true',
+                            localeMatcher: 'lookup',
+                        }
+                    )
+            );
+        }
+        fileList.sort(byKindByName);
+    }
+
+    _sortFilesByOriginalPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    _sortFilesByModifiedTime(fileList) {
         fileList.sort((firstFile, secondFile) =>
             firstFile._modifiedTime - secondFile._modifiedTime
         );
     }
 
-    sortFilesBySize(fileList) {
+    _sortFilesBySize(fileList) {
         fileList.sort((firstFile, secondFile) =>
             firstFile.fileSize - secondFile.fileSize
         );
@@ -1327,7 +1353,7 @@ export class LayoutManager {
         const otherFiles = [];
         const stackedFiles = [];
 
-        this.sortFilesByName(fileList);
+        this._sortFilesByName(fileList);
 
         for (const fileItem of fileList) {
 
@@ -1417,11 +1443,11 @@ export class LayoutManager {
 
         const otherFiles = [];
         const orderedFiles = [];
-        this.sortFilesByName(specialFiles);
-        this.sortFilesByName(directoryFiles);
-        this.sortFilesByName(validDesktopFiles);
-        this.sortFilesByKindThenName(stackedFiles);
-        this.sortFilesByKindThenName(stackTopMarkerFolderList);
+        this._sortFilesByName(specialFiles);
+        this._sortFilesByName(directoryFiles);
+        this._sortFilesByName(validDesktopFiles);
+        this._sortFilesByKindThenName(stackedFiles);
+        this._sortFilesByKindThenName(stackTopMarkerFolderList);
         otherFiles.push(...specialFiles);
         otherFiles.push(...validDesktopFiles);
         otherFiles.push(...directoryFiles);
@@ -1429,25 +1455,25 @@ export class LayoutManager {
 
         switch (sortOrder) {
         case sortOrders.NAME:
-            this.sortFilesByName(otherFiles);
+            this._sortFilesByName(otherFiles);
             break;
         case sortOrders.DESCENDINGNAME:
-            this.sortFilesByName(otherFiles);
+            this._sortFilesByName(otherFiles);
             otherFiles.reverse();
-            this.sortFilesByName(stackedFiles);
+            this._sortFilesByName(stackedFiles);
             stackedFiles.reverse();
             break;
         case sortOrders.MODIFIEDTIME:
-            this.sortFilesByModifiedTime(stackedFiles);
+            this._sortFilesByModifiedTime(stackedFiles);
             updateMarkerSortAttributes();
-            this.sortFilesByModifiedTime(otherFiles);
+            this._sortFilesByModifiedTime(otherFiles);
             break;
         case sortOrders.KIND:
             break;
         case sortOrders.SIZE:
-            this.sortFilesBySize(stackedFiles);
+            this._sortFilesBySize(stackedFiles);
             updateMarkerSortAttributes();
-            this.sortFilesBySize(otherFiles);
+            this._sortFilesBySize(otherFiles);
             break;
         default:
             break;

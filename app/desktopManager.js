@@ -947,28 +947,6 @@ const DesktopManager = class {
     }
 
 
-    _sortByName(fileList) {
-        this.layoutManager.sortFilesByName(fileList);
-    }
-
-    _sortByKindByName(fileList) {
-        this.layoutManager.sortFilesByKindThenName(fileList);
-    }
-
-    _sortAllFilesFromGridsByName(order) {
-        this._sortByName(this._displayList);
-        if (order === this.Enums.SortOrder.DESCENDINGNAME)
-            this._displayList.reverse();
-
-        this._reassignFilesToDesktop();
-    }
-
-    _sortByOriginalPosition() {
-        this.layoutManager.sortFilesByOriginalPosition(
-            this._displayList, this.Prefs.StartCorner
-        );
-    }
-
     _sortByCurrentPosition() {
         this.layoutManager.sortFilesByCurrentPosition(
             this._displayList, this.Prefs.StartCorner
@@ -1157,49 +1135,23 @@ const DesktopManager = class {
         this._reassignFilesToDesktop();
     }
 
-    _sortAllFilesFromGridsByModifiedTime() {
-        this.layoutManager.sortFilesByModifiedTime(this._displayList);
-        this._reassignFilesToDesktop();
-    }
-
-    _sortAllFilesFromGridsBySize() {
-        this.layoutManager.sortFilesBySize(this._displayList);
-        this._reassignFilesToDesktop();
-    }
-
-    _sortAllFilesFromGridsByKind() {
-        this._displayList =
-            this.layoutManager.groupAndSortFilesByKind(this._displayList);
-
-        this._reassignFilesToDesktop();
-    }
-
     _doSorts(opts = {redisplay: false}) {
         if (opts.redisplay)
             this._displayList.forEach(f => f.removeFromGrid());
 
-        switch (this.Prefs.sortOrder) {
-        case this.Enums.SortOrder.NAME:
-            this._sortAllFilesFromGridsByName();
-            break;
-        case this.Enums.SortOrder.DESCENDINGNAME:
-            this._sortAllFilesFromGridsByName(
-                this.Enums.SortOrder.DESCENDINGNAME);
-            break;
-        case this.Enums.SortOrder.MODIFIEDTIME:
-            this._sortAllFilesFromGridsByModifiedTime();
-            break;
-        case this.Enums.SortOrder.KIND:
-            this._sortAllFilesFromGridsByKind();
-            break;
-        case this.Enums.SortOrder.SIZE:
-            this._sortAllFilesFromGridsBySize();
-            break;
-        default:
+        const orderedFiles = this.layoutManager.orderFiles(
+            this._displayList, this.Prefs.sortOrder, this.Enums.SortOrder
+        );
+
+        if (orderedFiles === null) {
             this._addFilesToDesktop(this._displayList);
-            break;
+            return;
         }
+
+        this._displayList = orderedFiles;
+        this._reassignFilesToDesktop();
     }
+
 
     _doStacks(opts = {redisplay: false}) {
         if (opts.redisplay) {

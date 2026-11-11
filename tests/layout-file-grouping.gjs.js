@@ -1,5 +1,6 @@
 // Run: gjs -m tests/layout-file-grouping.gjs.js
 import Gio from 'gi://Gio';
+import {SortOrder} from '../app/enums.js';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 // Original methods preserve the pre-migration behavior for comparison.
@@ -50,7 +51,7 @@ const originalMethods = {
             this.Enums.StoredCoordinates.PRESERVE
         );
     },
-    _sortAllFilesFromGridsByKind() {
+    _doSorts() {
         let specialFiles = [];
         let directoryFiles = [];
         let validDesktopFiles = [];
@@ -95,7 +96,7 @@ const layoutManager = Object.create(LayoutManager.prototype);
 const delegates = {};
 
 for (const methodName of [
-    '_reassignFilesToDesktop', '_sortAllFilesFromGridsByKind',
+    '_reassignFilesToDesktop', '_doSorts',
 ]) {
     const start = source.indexOf(`    ${methodName}(`);
     const end = source.indexOf('\n    }', start) + 6;
@@ -108,14 +109,14 @@ function makeDesktopManager(files, sortSpecialFolders, methods) {
     return {
         ...methods,
         layoutManager,
-        Prefs: {sortSpecialFolders},
-        Enums: {StoredCoordinates: {ASSIGN: 1, PRESERVE: 2}},
+        Prefs: {sortSpecialFolders, sortOrder: SortOrder.KIND},
+        Enums: {SortOrder, StoredCoordinates: {ASSIGN: 1, PRESERVE: 2}},
         _displayList: files.map(file => ({...file})),
         _sortByName(fileList) {
-            layoutManager.sortFilesByName(fileList);
+            layoutManager._sortFilesByName(fileList);
         },
         _sortByKindByName(fileList) {
-            layoutManager.sortFilesByKindThenName(fileList);
+            layoutManager._sortFilesByKindThenName(fileList);
         },
         _addFilesToDesktop(fileList, storeMode) {
             if (fileList !== this._displayList)
@@ -172,3 +173,17 @@ for (const sortSpecialFolders of [false, true]) {
 }
 
 print(`Passed ${comparisons} grouping and reassignment comparisons`);
+
+// No-sort mode must not clear established or pending coordinates.
+const noSortManager = makeDesktopManager([{
+    temporarySavedPosition: [10, 20], dropCoordinates: [30, 40],
+}], false, delegates);
+noSortManager.Prefs.sortOrder = SortOrder.ORDER;
+noSortManager._reassignFilesToDesktop = () => {
+    throw new Error('No-sort mode requested reassignment');
+};
+noSortManager._doSorts();
+if (JSON.stringify(noSortManager.placement.fileList[0]) !==
+    JSON.stringify({temporarySavedPosition: [10, 20],
+        dropCoordinates: [30, 40]}))
+    throw new Error('No-sort mode changed coordinate intent');
