@@ -1428,6 +1428,17 @@ export class LayoutManager {
             continue;
         }
 
+        // Non-unique representatives belong to their own stacks too. The
+        // caller creates marker actors; membership is complete before that.
+        for (const representativeFile of otherFiles) {
+
+            if (!representativeFile.stackUnique) {
+                representativeFile.isStackTop = false;
+                stackedFiles.push(representativeFile);
+            }
+
+        }
+
         return {
             specialFiles, directoryFiles, validDesktopFiles,
             otherFiles, stackedFiles,

@@ -865,7 +865,7 @@ const DesktopManager = class {
 
         const stackGroups =
             this.layoutManager.groupFilesForStacking(this._displayList);
-        const {otherFiles, stackedFiles} = stackGroups;
+        const {otherFiles} = stackGroups;
         const stackTopMarkerFolderList = [];
 
         for (let item of otherFiles) {
@@ -874,8 +874,6 @@ const DesktopManager = class {
                     item.attributeContentType,
                     stackTopMarkerFolderList
                 );
-                item.isStackTop = false;
-                stackedFiles.push(item);
             }
 
             if (item.stackUnique)
