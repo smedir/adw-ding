@@ -916,12 +916,6 @@ const DesktopManager = class {
     }
 
 
-    _sortByCurrentPosition() {
-        this.layoutManager.sortFilesByCurrentPosition(
-            this._displayList, this.Prefs.StartCorner
-        );
-    }
-
     _reassignFilesToDesktop() {
         this._displayList = this.layoutManager.reassignFilesOnDesktop(
             this._displayList, this._getIconPlacementContext()
@@ -1095,8 +1089,9 @@ const DesktopManager = class {
         this._displayList.forEach(f => f.removeFromGrid({
             callOnDestroy: false,
         }));
-        this._sortByCurrentPosition();
-        this._reassignFilesToDesktop();
+        this._displayList = this.layoutManager.cleanUpFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext()
+        );
     }
 
     _doSorts(opts = {redisplay: false}) {

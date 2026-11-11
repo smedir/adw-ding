@@ -234,7 +234,7 @@ for (const reverseInput of [false, true]) {
                         );
                     },
                     _sortByCurrentPosition() {
-                        manager.sortFilesByCurrentPosition(
+                        manager._sortFilesByCurrentPosition(
                             this._displayList, startCorner
                         );
                     },

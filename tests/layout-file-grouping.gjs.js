@@ -195,3 +195,20 @@ if (JSON.stringify(noSortManager.placement.fileList[0]) !==
     JSON.stringify({temporarySavedPosition: [10, 20],
         dropCoordinates: [30, 40]}))
     throw new Error('No-sort mode changed coordinate intent');
+
+// Cleanup orders before reassignment and preserves special-icon coordinates.
+const cleanupManager = makeDesktopManager([
+    {id: 'later', x: 200, y: 0, temporarySavedPosition: [200, 0]},
+    {id: 'special', x: 100, y: 0, _isSpecial: true,
+        temporarySavedPosition: [100, 0]},
+    {id: 'earlier', x: 0, y: 0, temporarySavedPosition: [0, 0]},
+], false, delegates);
+const cleanedFiles = cleanupManager.layoutManager.cleanUpFilesOnDesktop(
+    cleanupManager._displayList,
+    {preferences: {startCorner: [false, false], sortSpecialFolders: false}}
+);
+if (cleanedFiles.map(file => file.id).join() !== 'special,earlier,later' ||
+    cleanedFiles !== cleanupManager.placement.fileList ||
+    JSON.stringify(cleanedFiles[0].temporarySavedPosition) !== '[100,0]' ||
+    cleanedFiles.slice(1).some(file => file.temporarySavedPosition !== null))
+    throw new Error('Cleanup ordering or special-icon preservation changed');

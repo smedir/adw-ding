@@ -1081,7 +1081,7 @@ export class LayoutManager {
         return fileList;
     }
 
-    sortFilesByCurrentPosition(fileList, startCorner) {
+    _sortFilesByCurrentPosition(fileList, startCorner) {
         const cornerInversion = startCorner;
 
         if (!cornerInversion[0] && !cornerInversion[1]) {
@@ -1586,6 +1586,14 @@ export class LayoutManager {
     // Apply and reserve each result before calculating the next item.
     // This sequential order is not required of future algorithms.
 
+    // Cleanup preserves current spatial order before sequential reassignment.
+    cleanUpFilesOnDesktop(fileList, placementContext) {
+        this._sortFilesByCurrentPosition(
+            fileList, placementContext.preferences.startCorner
+        );
+        return this.reassignFilesOnDesktop(fileList, placementContext);
+    }
+
     // Reassignment clears positions according to the special-icon policy,
     // then uses the same sequential placement as ordinary placement requests.
     reassignFilesOnDesktop(fileList, placementContext) {
@@ -1603,7 +1611,7 @@ export class LayoutManager {
         const {desktops, preferredDesktop, preferences} = placementContext;
 
         if (transition.redisplay || transition.initialRead) {
-            this.sortFilesByCurrentPosition(fileList, preferences.startCorner);
+            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
             this._recomputeWindowPositions(fileList, placementContext);
         }
 

@@ -464,7 +464,7 @@ for (const initialRead of [false, true]) {
                 const preparationManager = Object.create(
                     LayoutManager.prototype
                 );
-                preparationManager.sortFilesByCurrentPosition = () =>
+                preparationManager._sortFilesByCurrentPosition = () =>
                     events.push('sort');
                 preparationManager._recomputeWindowPositions = () =>
                     events.push('window');
