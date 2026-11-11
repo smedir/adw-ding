@@ -719,20 +719,6 @@ const DesktopManager = class {
                 }
             }
 
-            const placements = [];
-
-            for (const fileItem of originalFiles) {
-                const position = plan.icons[fileItem.uri];
-
-                if (!position)
-                    continue;
-
-                const desktop = this._desktops.find(surface =>
-                    surface.monitorIndex === position.monitorIndex);
-
-                placements.push({fileItem, desktop, position});
-            }
-
             // Remove the current presentation, including generated markers.
             // Keep the original file objects, even when they were hidden.
             for (const fileItem of new Set([
@@ -748,11 +734,9 @@ const DesktopManager = class {
             this._compositeStackList = null;
             this.stackInitialCoordinates = null;
 
-            for (const {fileItem, desktop, position} of placements) {
-                this.layoutManager.restoreIconPlacement(
-                    fileItem, desktop, position.x, position.y
-                );
-            }
+            this.layoutManager.restoreIconPlacements(
+                originalFiles, this._desktops, plan.icons
+            );
 
             // Occupy remembered positions first; ordinary placement then finds
             // space for newcomers. Stacked newcomers wait until unstacking.

@@ -798,7 +798,25 @@ export class LayoutManager {
         }
     }
 
-    restoreIconPlacement(fileItem, desktop, localX, localY) {
+    // Apply resolved icon positions in file order. Actor removal and display
+    // mode changes remain the caller's responsibility.
+    restoreIconPlacements(fileList, desktops, iconPositions) {
+        for (const fileItem of fileList) {
+            const position = iconPositions[fileItem.uri];
+
+            if (!position)
+                continue;
+
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === position.monitorIndex);
+
+            this._restoreIconPlacement(
+                fileItem, desktop, position.x, position.y
+            );
+        }
+    }
+
+    _restoreIconPlacement(fileItem, desktop, localX, localY) {
 
         if (!this._gridGeometries.has(desktop.index))
             return;

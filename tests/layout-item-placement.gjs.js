@@ -340,7 +340,7 @@ const rejectedDesktop = {
 };
 manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
     preferences);
-manager.restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+manager._restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
 if ([...manager._gridOccupancy.get(0).values()].some(items => items.size))
     throw new Error('Rejected application reserved cells');
 
@@ -353,7 +353,7 @@ if (destroyingDesktop.applyIconPlacement(makeItem(), {}) !== false)
 manager.removeGridGeometry(0);
 manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
     preferences);
-manager.restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+manager._restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
 if (manager._hasAvailableCell(0))
     throw new Error('Removed grid remained available');
 print('Rejected frames and removed surfaces leave occupancy unchanged');

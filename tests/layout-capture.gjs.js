@@ -337,7 +337,8 @@ const restoreManager = {
     }}],
     layoutManager: {
         createRestorePlan: () => restorePlan,
-        restoreIconPlacement(item, desktop, x, y) {
+        restoreIconPlacements: LayoutManager.prototype.restoreIconPlacements,
+        _restoreIconPlacement(item, desktop, x, y) {
             desktop.restoreIconPlacement(item, x, y);
         },
     },
@@ -519,7 +520,7 @@ layoutManager._gridGeometries = new Map([[0, {
 }]]);
 layoutManager._gridOccupancy = new Map();
 layoutManager.resetGridOccupancy(0);
-layoutManager.restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
+layoutManager._restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
 assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._savedCoordinates[1] === 60 &&
     restoredFile._monitorIndex === 7,
