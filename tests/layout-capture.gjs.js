@@ -512,16 +512,21 @@ const restoredGrid = {
     _container: {put() {}}, _fileItems: new Map(),
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
     getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
-    _setUseColumnRowOverlappingThis() {},
+    _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
 };
 layoutManager._gridGeometries = new Map([[0, {
     cellWidth: 80, cellHeight: 100, columnCount: 12, rowCount: 7,
 }]]);
+layoutManager._gridOccupancy = new Map();
+layoutManager.resetGridOccupancy(0);
 layoutManager.restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
 assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._savedCoordinates[1] === 60 &&
     restoredFile._monitorIndex === 7,
     'Renderer did not update underlying saved coordinates');
+assert(layoutManager.getItemAtCell(0, 0, 0) === restoredFile &&
+    layoutManager.getItemAtCell(0, 1, 1) === restoredFile,
+    'Exact restoration did not reserve overlapping cells');
 print('Restoration seeds stack coordinates without GVfs writes');
 
 // Intentional edits replace only named items, remapping snapshot references.

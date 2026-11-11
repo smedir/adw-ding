@@ -802,26 +802,6 @@ const DisplayGrid = class {
         );
     }
 
-    _setUseColumnRowOverlappingThis(fileItem, column, row, X, Y) {
-        this._setGridUse(column, row, fileItem);
-
-        const [cornerGlobalX, cornerGlobalY] =
-            this._desktopManager.layoutManager.getItemOverlapCorner(
-                this._desktopIndex, X, Y
-            );
-
-        const [cornerLocalX, cornerLocalY] =
-            this._coordinatesGlobalToLocal(cornerGlobalX, cornerGlobalY);
-
-        const [bottomRightColumn, bottomRightRow] =
-            this._getColumnRowFromLocal(cornerLocalX, cornerLocalY);
-
-        this._desktopManager.layoutManager.occupyOverlappingCells(
-            this._desktopIndex, fileItem, column, row,
-            bottomRightColumn, bottomRightRow
-        );
-    }
-
     _isEmptyAt(column, row) {
         return this._desktopManager.layoutManager.isCellEmpty(
             this._desktopIndex, column, row
@@ -836,38 +816,22 @@ const DisplayGrid = class {
         return !this._isEmptyAt(placeX, placeY);
     }
 
-    _setGridUse(column, row, fileItem) {
-        this._desktopManager.layoutManager.occupyCell(
-            this._desktopIndex, column, row, fileItem
-        );
-    }
-
-    // Apply calculated icon frames. LayoutManager owns position decisions.
-    // Occupancy callbacks remain here until their separate migration.
-
-    // placement contains local/global frame coordinates, dimensions, spacing,
-    // an optional cell annotation, and temporary occupancy instructions.
-    // It contains no actors or placement preferences.
+    // Apply calculated frames and track rendered actors. LayoutManager owns
+    // placement decisions and cell reservations.
+    // placement contains local/global coordinates, dimensions, spacing and
+    // an optional cell annotation; no actors or placement preferences.
     applyIconPlacement(fileItem, placement) {
         if (this._destroying)
             return;
 
         const {localX, localY, globalX, globalY, width, height, spacing,
-            cell, occupancy} = placement;
+            cell} = placement;
 
         fileItem.setCoordinates(
             globalX, globalY, width, height, spacing, this
         );
         this._container.put(fileItem.container, localX, localY);
         this._fileItems.set(fileItem, [localX, localY]);
-
-        if (occupancy.overlapping) {
-            this._setUseColumnRowOverlappingThis(
-                fileItem, occupancy.column, occupancy.row, globalX, globalY
-            );
-        } else {
-            this._setGridUse(occupancy.column, occupancy.row, fileItem);
-        }
 
         fileItem.column = cell?.column ?? null;
         fileItem.row = cell?.row ?? null;

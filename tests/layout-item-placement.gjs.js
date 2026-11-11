@@ -228,11 +228,13 @@ function exercise(methods, options) {
             ...placement, globalX, globalY,
             cell: placement.snappedToGrid
                 ? {column: placement.column, row: placement.row} : null,
-            occupancy: {column: placement.column, row: placement.row,
-                overlapping: !placement.snappedToGrid},
         });
     }
-    return JSON.stringify({operations, column: item.column, row: item.row,
+    // Occupancy is checked separately through LayoutManager's live pipeline.
+    const renderingOperations = operations.filter(operation =>
+        !['occupy', 'overlap'].includes(operation[0]));
+    return JSON.stringify({operations: renderingOperations,
+        column: item.column, row: item.row,
         rendered: grid._fileItems.get(item)});
 }
 
@@ -286,12 +288,7 @@ const desktop = {
     coordinatesBelongToThisGridWindow: () => true,
     coordinatesBelongToThisGrid: () => true,
     isAvailable: () => manager.hasAvailableCell(0),
-    _setGridUse(column, row, item) {
-        manager.occupyCell(0, column, row, item);
-    },
-    _setUseColumnRowOverlappingThis(item, column, row) {
-        manager.occupyCell(0, column, row, item);
-    },
+
 };
 const preferences = {
     startCorner: [false, false], addVolumesOpposite: false,

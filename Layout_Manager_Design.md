@@ -468,7 +468,8 @@ result to DesktopGrid. Grid/freeform choices and volume traversal use placement
 preferences supplied by DesktopManager. Exact restoration uses the same frame
 application method without snapping or clamping.
 
-DesktopGrid applies coordinates and updates actor records. It still updates
-shared occupancy during application, so the existing sequential algorithm sees
-earlier reservations before calculating the next icon. Moving occupancy into
-computation and returning a whole placement result remain separate steps.
+DesktopGrid applies coordinates and updates actor records. LayoutManager
+reserves cells after each application, before calculating the next icon. The
+renderer no longer calls back to reserve cells. Hit testing reads the same
+occupancy map; there is no second copy. Returning a whole placement result
+remains a later step.

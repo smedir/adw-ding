@@ -27,8 +27,7 @@ const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
 const source = new TextDecoder().decode(sourceBytes);
 const methodNames = [
     '_setGridStatus', '_fileAtColumnRow', 'isAvailable',
-    '_setUseColumnRowOverlappingThis', '_isEmptyAt', '_gridInUse',
-    '_setGridUse', 'removeItem',
+    '_isEmptyAt', '_gridInUse', 'removeItem',
 ];
 const methodSource = methodNames.map(name => {
     const start = source.indexOf(`    ${name}(`);
@@ -49,9 +48,9 @@ assert(grid.isAvailable(), 'Empty grid reported full');
 
 const firstItem = {container: {}};
 const secondItem = {container: {}};
-grid._setGridUse(0, 0, firstItem);
-grid._setGridUse(0, 0, firstItem);
-grid._setGridUse(0, 0, secondItem);
+manager._occupyCell(0, 0, 0, firstItem);
+manager._occupyCell(0, 0, 0, firstItem);
+manager._occupyCell(0, 0, 0, secondItem);
 assert(grid._fileAtColumnRow(0, 0) === firstItem,
     'Cell hit testing changed insertion order');
 manager.removeItemFromGrid(0, firstItem);
@@ -64,8 +63,10 @@ assert(manager.isCellEmpty(1, 0, 0), 'One surface occupied another');
 
 for (const [localX, localY] of [[0, 0], [50, 0], [0, 50], [50, 50]]) {
     grid._setGridStatus();
-    grid._setUseColumnRowOverlappingThis(firstItem, 0, 0,
-        localX + 500, localY + 300);
+    manager._reserveIconPlacement(firstItem, {...grid, index: 0}, {
+        column: 0, row: 0, globalX: localX + 500, globalY: localY + 300,
+        snappedToGrid: false,
+    });
     const lastColumn = Math.floor((localX + 98) / 100);
     const lastRow = Math.floor((localY + 98) / 100);
     const expectedCells = [[0, 0], [lastColumn, lastRow],
@@ -95,7 +96,7 @@ for (const [localX, localY] of [[0, 0], [50, 0], [0, 50], [50, 50]]) {
 
 for (let row = 0; row < 2; row++) {
     for (let column = 0; column < 3; column++)
-        grid._setGridUse(column, row, firstItem);
+        manager._occupyCell(0, column, row, firstItem);
 }
 
 assert(!grid.isAvailable(), 'Full grid reported available');

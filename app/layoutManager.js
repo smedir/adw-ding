@@ -799,6 +799,10 @@ export class LayoutManager {
     }
 
     restoreIconPlacement(fileItem, desktop, localX, localY) {
+
+        if (desktop._destroying)
+            return;
+
         const placement = this._calculateRestoredIconPlacement(
             desktop.index, localX, localY, desktop.elementSpacing
         );
@@ -809,8 +813,9 @@ export class LayoutManager {
         desktop.applyIconPlacement(fileItem, {
             ...placement, globalX, globalY,
             cell: {column: placement.column, row: placement.row},
-            occupancy: {column: placement.column, row: placement.row,
-                overlapping: true},
+        });
+        this._reserveIconPlacement(fileItem, desktop, {
+            ...placement, globalX, globalY,
         });
     }
 
@@ -933,8 +938,8 @@ export class LayoutManager {
     }
 
     // Shared grid occupancy
-    // Track live cell reservations, overlaps and removal. The current algorithm
-    // and renderer still use this state together.
+    // Own live cell reservations, overlaps and removal. Rendering does not
+    // reserve cells; hit testing queries the same reservations.
 
     resetGridOccupancy(gridIndex) {
         const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
@@ -975,37 +980,61 @@ export class LayoutManager {
         return false;
     }
 
-    occupyCell(gridIndex, column, row, item) {
+    removeItemFromGrid(gridIndex, item) {
+        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
+            cellItems.delete(item));
+    }
+
+    _reserveIconPlacement(fileItem, desktop, placement) {
+        const {column, row, globalX, globalY, snappedToGrid} = placement;
+        const gridIndex = desktop.index;
+        this._occupyCell(gridIndex, column, row, fileItem);
+
+        if (snappedToGrid)
+            return;
+
+        // Preserve the original global-to-local conversion and inset for
+        // free placement and exact restoration, including their rounding.
+        const [cornerGlobalX, cornerGlobalY] = this.getItemOverlapCorner(
+            gridIndex, globalX, globalY
+        );
+        const [cornerLocalX, cornerLocalY] = desktop._coordinatesGlobalToLocal(
+            cornerGlobalX, cornerGlobalY
+        );
+        const [bottomRightColumn, bottomRightRow] = this.getCellAtPosition(
+            gridIndex, cornerLocalX, cornerLocalY
+        );
+        this._occupyOverlappingCells(
+            gridIndex, fileItem, column, row, bottomRightColumn, bottomRightRow
+        );
+    }
+
+    _occupyCell(gridIndex, column, row, item) {
         this._getCellItems(gridIndex, column, row).add(item);
     }
 
-    occupyOverlappingCells(gridIndex, item, column, row,
+    _occupyOverlappingCells(gridIndex, item, column, row,
         bottomRightColumn, bottomRightRow) {
         // Extend the already occupied origin cell using the original corner
         // bookkeeping. Preserve gaps and the original insertion order.
         if (bottomRightColumn !== column && bottomRightRow !== row) {
-            this.occupyCell(gridIndex, bottomRightColumn,
+            this._occupyCell(gridIndex, bottomRightColumn,
                 bottomRightRow, item);
-            this.occupyCell(gridIndex, column, bottomRightRow, item);
-            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+            this._occupyCell(gridIndex, column, bottomRightRow, item);
+            this._occupyCell(gridIndex, bottomRightColumn, row, item);
 
             return;
         }
 
         if (bottomRightColumn === column && bottomRightRow !== row) {
-            this.occupyCell(gridIndex, column, bottomRightRow, item);
+            this._occupyCell(gridIndex, column, bottomRightRow, item);
 
             return;
         }
 
         if (bottomRightColumn !== column && bottomRightRow === row)
-            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+            this._occupyCell(gridIndex, bottomRightColumn, row, item);
 
-    }
-
-    removeItemFromGrid(gridIndex, item) {
-        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
-            cellItems.delete(item));
     }
 
     _getCellItems(gridIndex, column, row) {
@@ -1506,9 +1535,8 @@ export class LayoutManager {
     // Current placement algorithm — sequential placement
     // Place known, dropped and new icons in sequence. Keep monitor selection,
     // transformations, cell search, snapping and freeform decisions together.
-    // Placement currently calls DesktopGrid, which applies each result and
-    // updates shared occupancy before the next item is calculated. This is
-    // the existing coupling, not a requirement for future algorithms.
+    // Apply and reserve each result before calculating the next item.
+    // This sequential order is not required of future algorithms.
 
     placeFilesOnDesktop(fileList, placementContext) {
         const {desktops, preferredDesktop, preferences} = placementContext;
@@ -1787,6 +1815,7 @@ export class LayoutManager {
             fileItem, desktop, globalX, globalY, preferences
         );
         desktop.applyIconPlacement(fileItem, placement);
+        this._reserveIconPlacement(fileItem, desktop, placement);
     }
 
     _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {
@@ -1815,14 +1844,12 @@ export class LayoutManager {
             );
         }
 
-        // Frame data is independent of GTK. Cell annotations and occupancy
-        // instructions preserve the existing renderer bookkeeping for now.
+        // The renderer receives the frame and optional cell annotation.
+        // Cell reservation stays here, outside the rendering operation.
         return {
             ...placement, globalX, globalY,
             cell: placement.snappedToGrid
                 ? {column: placement.column, row: placement.row} : null,
-            occupancy: {column: placement.column, row: placement.row,
-                overlapping: !placement.snappedToGrid},
         };
     }
 

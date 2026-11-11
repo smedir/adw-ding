@@ -88,7 +88,7 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
     for (let cellIndex = 0; cellIndex < 6; cellIndex++) {
 
         if (occupancyMask & (1 << cellIndex))
-            layoutManager.occupyCell(0, cellIndex % 3,
+            layoutManager._occupyCell(0, cellIndex % 3,
                 Math.floor(cellIndex / 3), 'occupied');
 
     }
