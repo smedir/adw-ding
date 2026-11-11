@@ -237,7 +237,7 @@ const originalMethods = {
 const [, sourceBytes] = Gio.File.new_for_path('app/desktopManager.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
-const methodNames = ['_recomputeGridPositions', '_recomputeWindowPositions',
+const methodNames = ['_recomputeWindowPositions',
     '_addFilesToDesktop', '_getIconPlacementContext'];
 const delegateSource = methodNames.map(name => {
     const start = source.indexOf(`    ${name}(`);
@@ -245,6 +245,12 @@ const delegateSource = methodNames.map(name => {
     return source.slice(start, end);
 }).join(',\n');
 const migratedMethods = new Function(`return ({${delegateSource}});`)();
+// Preserve the existing arithmetic oracle's direct grid-transform exercise.
+migratedMethods._recomputeGridPositions = function () {
+    this.layoutManager._recomputeGridPositions(
+        this._displayList, this._desktops
+    );
+};
 const layoutManager = Object.create(LayoutManager.prototype);
 // This fixture tests whole-list ordering, not per-icon calculation/rendering.
 layoutManager._placeIconOnDesktop = (item, desktop, x, y) => {
@@ -434,3 +440,47 @@ for (const secondary of [false, true]) {
         throw new Error('Explicit arrangement ignored preferred monitor');
 }
 print('Established monitors retained; new/arranged items use preference');
+
+// Preparation uses existing transition flags, in the original order.
+for (const initialRead of [false, true]) {
+    for (const redisplay of [false, true]) {
+        for (const gridschanged of [false, true]) {
+            for (const freePositionIcons of [false, true]) {
+                const events = [];
+                const preparationManager = Object.create(
+                    LayoutManager.prototype
+                );
+                preparationManager.sortFilesByCurrentPosition = () =>
+                    events.push('sort');
+                preparationManager.recomputeWindowPositions = () =>
+                    events.push('window');
+                preparationManager._recomputeGridPositions = () =>
+                    events.push('grid');
+                const context = {
+                    desktops: [], preferredDesktop: null,
+                    preferences: {
+                        freePositionIcons, startCorner: [false, false],
+                    },
+                };
+                preparationManager.placeFilesOnDesktop([], context,
+                    {initialRead, redisplay, gridschanged});
+                const expected = initialRead || redisplay
+                    ? ['sort', 'window'] : [];
+
+                if (gridschanged && !freePositionIcons)
+                    expected.push('grid');
+
+                if (JSON.stringify(events) !== JSON.stringify(expected))
+                    throw new Error('Transition preparation changed order');
+
+                events.length = 0;
+                preparationManager.placeFilesOnDesktop([], context);
+
+                if (events.length)
+                    throw new Error('Ordinary placement prepared geometry');
+
+            }
+        }
+    }
+}
+print('Transition preparation order and ordinary placement isolation passed');

@@ -1573,8 +1573,19 @@ export class LayoutManager {
     // Apply and reserve each result before calculating the next item.
     // This sequential order is not required of future algorithms.
 
-    placeFilesOnDesktop(fileList, placementContext) {
+    // Transition flags come from the existing window update path. Calls
+    // without them, including drag placement, skip geometry preparation.
+    placeFilesOnDesktop(fileList, placementContext, transition = {}) {
         const {desktops, preferredDesktop, preferences} = placementContext;
+
+        if (transition.redisplay || transition.initialRead) {
+            this.sortFilesByCurrentPosition(fileList, preferences.startCorner);
+            this.recomputeWindowPositions(fileList, placementContext);
+        }
+
+        // Preserve relative cells when grid sizing changes in snapped mode.
+        if (transition.gridschanged && !preferences.freePositionIcons)
+            this._recomputeGridPositions(fileList, desktops);
 
         if (!preferredDesktop)
             return;
@@ -1715,35 +1726,6 @@ export class LayoutManager {
             ? fileList : [...specialFiles, ...otherFiles];
     }
 
-    recomputeGridPositions(fileList, desktops) {
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                desktop.recomputeGridPosition(column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
-    }
-
     recomputeWindowPositions(fileList, {
         desktops, preferredDesktop,
     }) {
@@ -1840,6 +1822,35 @@ export class LayoutManager {
         }
 
         return closestDesktop;
+    }
+
+    _recomputeGridPositions(fileList, desktops) {
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates === null)
+                return;
+
+            if (fileItem._monitorIndex == null)
+                return;
+
+            const column = fileItem.column;
+            const row = fileItem.row;
+
+            if (column == null || row == null)
+                return;
+
+            const index = fileItem._monitorIndex;
+            const [desktop] = desktops.filter(d => {
+                return d.monitorIndex === index;
+            });
+
+            if (!desktop)
+                return;
+
+            const [newGlobalX, newGlobalY] =
+                desktop.recomputeGridPosition(column, row);
+
+            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
+        });
     }
 
     _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {

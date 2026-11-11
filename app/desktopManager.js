@@ -639,25 +639,8 @@ const DesktopManager = class {
             this._doSorts(opts);
             return;
         }
-        if (opts.redisplay ||
-            opts.initialRead) {
-            this._sortByCurrentPosition();
-            this._recomputeWindowPositions();
-        }
-        if (opts.gridschanged && !this.Prefs.freePositionIcons) {
-            // if snap to grid, recompute column, row for fileItems
-            // so they end up in the same relative grid, otherwise they keep
-            // shifting postions. This keeps them in the same relative grid
-            // position. For snap to grid this will apply the new  global x,y of
-            // the grid assigned
-            this._recomputeGridPositions();
-        }
-        this._addFilesToDesktop(this._displayList);
-    }
-
-    _recomputeGridPositions(fileList) {
-        this.layoutManager.recomputeGridPositions(
-            fileList || this._displayList, this._desktops
+        this.layoutManager.placeFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext(), opts
         );
     }
 
