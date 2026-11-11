@@ -1779,7 +1779,7 @@ export class LayoutManager {
             if (!this._hasAvailableCell(desktop.index))
                 continue;
 
-            const distance = desktop.getDistance(itemPositionX);
+            const distance = this._getDesktopDistance(desktop, itemPositionX);
 
             if (distance < closestDistance) {
                 closestDesktop = desktop;
@@ -1789,6 +1789,16 @@ export class LayoutManager {
         }
 
         return closestDesktop;
+    }
+
+    _getDesktopDistance(desktop, itemPositionX) {
+        const {x, y, width, height} = desktop.windowGlobalRectangle;
+        const geometryScale = desktop.geometryScale;
+
+        // Preserve the original metric, including X in both terms and the
+        // multiplication after window dimensions have already been floored.
+        return Math.pow(itemPositionX - (x + width * geometryScale / 2), 2) +
+            Math.pow(itemPositionX - (y + height * geometryScale / 2), 2);
     }
 
     _prepareFilesForReassignment(fileList, sortSpecialFolders) {

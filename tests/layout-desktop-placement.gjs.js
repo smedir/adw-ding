@@ -256,6 +256,8 @@ migratedMethods._recomputeWindowPositions = function () {
     );
 };
 const layoutManager = Object.create(LayoutManager.prototype);
+// These fixtures isolate ordering and capacity with controlled distances.
+layoutManager._getDesktopDistance = desktop => desktop.monitorIndex;
 // This fixture tests whole-list ordering, not per-icon calculation/rendering.
 layoutManager._placeIconOnDesktop = (item, desktop, x, y) => {
     desktop.addFileItemCloseTo(item, x, y);

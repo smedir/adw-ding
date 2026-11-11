@@ -609,12 +609,6 @@ const DisplayGrid = class {
         );
     }
 
-    getDistance(x) {
-        // Returns the distance to the middle point of this grid from X //
-        return Math.pow(x - (this._x + this._windowWidth * this._sizer / 2), 2) +
-            Math.pow(x - (this._y + this._windowHeight * this._sizer / 2), 2);
-    }
-
     coordinatesGlobalToLocal(X, Y, widget = null) {
         const [windowX, windowY] = this._coordinatesGlobalToWindow(X, Y);
         const sourcePoint = new Graphene.Point({x: windowX, y: windowY});
@@ -912,6 +906,11 @@ const DisplayGrid = class {
 
     get _elementHeight() {
         return this._gridGeometry.cellHeight;
+    }
+
+    // Scale used to convert window dimensions to desktop geometry units.
+    get geometryScale() {
+        return this._sizer;
     }
 
     get normalizedWidth() {

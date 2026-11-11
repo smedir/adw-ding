@@ -71,6 +71,8 @@ const delegateSource = ['_getPreferredDisplayDesktop']
     }).join(',\n');
 const delegates = new Function(`return ({${delegateSource}});`)();
 const layoutManager = Object.create(LayoutManager.prototype);
+// Exercise selection policy with controlled distances; real geometry below.
+layoutManager._getDesktopDistance = (desktop, x) => desktop.getDistance(x);
 let comparisons = 0;
 
 for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
@@ -163,3 +165,31 @@ for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
     }
 }
 print(`${comparisons} monitor preferences and fallback comparisons passed`);
+
+// Geometry metric matches the former DesktopGrid calculation exactly.
+const geometryManager = Object.create(LayoutManager.prototype);
+for (const geometryScale of [1, 1.25, 1.5, 2]) {
+    for (const origin of [-1920, 0, 2560]) {
+        const width = Math.floor(1921 / geometryScale);
+        const height = Math.floor(1081 / geometryScale);
+        const surface = {
+            geometryScale,
+            windowGlobalRectangle: {x: origin, y: -300, width, height},
+        };
+
+        for (const positionX of [-2000, 0, 500, 3000]) {
+            const centerX = origin + width * geometryScale / 2;
+            const centerY = -300 + height * geometryScale / 2;
+            const expected = Math.pow(positionX - centerX, 2) +
+                Math.pow(positionX - centerY, 2);
+            const actual = geometryManager._getDesktopDistance(
+                surface, positionX
+            );
+
+            if (actual !== expected)
+                throw new Error('Surface distance metric changed');
+
+        }
+    }
+}
+print('Surface distance preserves scaling, rounding and negative origins');
