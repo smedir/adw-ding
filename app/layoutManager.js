@@ -1007,7 +1007,7 @@ export class LayoutManager {
         const [cornerGlobalX, cornerGlobalY] = this._getItemOverlapCorner(
             gridIndex, globalX, globalY
         );
-        const [cornerLocalX, cornerLocalY] = desktop._coordinatesGlobalToLocal(
+        const [cornerLocalX, cornerLocalY] = desktop.coordinatesGlobalToLocal(
             cornerGlobalX, cornerGlobalY
         );
         const [bottomRightColumn, bottomRightRow] = this.getCellAtPosition(
@@ -1760,7 +1760,7 @@ export class LayoutManager {
         return desktops[0];
     }
 
-    getClosestDesktop(desktops, itemPositionX) {
+    _getClosestDesktop(desktops, itemPositionX) {
         let closestDesktop = null;
         let closestDistance = 100000000000;
 
@@ -1892,7 +1892,7 @@ export class LayoutManager {
     }
 
     _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {
-        const [localX, localY] = desktop._coordinatesGlobalToLocal(
+        const [localX, localY] = desktop.coordinatesGlobalToLocal(
             globalX, globalY
         );
         const [column, row] = this._findAvailableCell(
@@ -2069,7 +2069,7 @@ export class LayoutManager {
 
             // Find the closest desktop to given position, is null
             // if not available
-            const newDesktop = this.getClosestDesktop(desktops, x);
+            const newDesktop = this._getClosestDesktop(desktops, x);
 
             if (newDesktop) {
                 desktopX = newDesktop.gridGlobalRectangle.x;

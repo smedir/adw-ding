@@ -631,7 +631,7 @@ const DisplayGrid = class {
             Math.pow(x - (this._y + this._windowHeight * this._sizer / 2), 2);
     }
 
-    _coordinatesGlobalToLocal(X, Y, widget = null) {
+    coordinatesGlobalToLocal(X, Y, widget = null) {
         const [windowX, windowY] = this._coordinatesGlobalToWindow(X, Y);
         const sourcePoint = new Graphene.Point({x: windowX, y: windowY});
 
@@ -714,7 +714,7 @@ const DisplayGrid = class {
 
     getGlobaltoLocalRectangle(gdkRectangle) {
         const [X, Y] =
-            this._coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
+            this.coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
 
         return new Gdk.Rectangle(
             {
@@ -731,7 +731,7 @@ const DisplayGrid = class {
         // of the local grid rectangle top left vertex that contains x, y
 
         if (this.coordinatesBelongToThisGrid(X, Y)) {
-            const [x, y] = this._coordinatesGlobalToLocal(X, Y);
+            const [x, y] = this.coordinatesGlobalToLocal(X, Y);
             const [localX, localY] = this._getGridLocalCoordinates(x, y);
 
             return globalCoordinates
@@ -869,7 +869,7 @@ const DisplayGrid = class {
                 if (!belongs)
                     continue;
 
-                const [x, y] = this._coordinatesGlobalToLocal(...coordinates);
+                const [x, y] = this.coordinatesGlobalToLocal(...coordinates);
                 placements[position.uri] = {x, y};
             }
 
@@ -1040,13 +1040,13 @@ const DrawGrid =  class extends DisplayGrid {
             return;
 
         const [xInit, yInit] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x1,
                 this._dragManager.y1
             );
 
         const [xFin, yFin] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x2,
                 this._dragManager.y2
             );

@@ -282,7 +282,7 @@ const desktop = {
     _monitor: 5, elementSpacing: 2,
     _fileItems: new Map(), gridGlobalRectangle: {x: 500, y: 300},
     _container: {put(item, x, y) {renderedPositions.set(item, [x, y]);}},
-    _coordinatesGlobalToLocal: (x, y) => [x - 500, y - 300],
+    coordinatesGlobalToLocal: (x, y) => [x - 500, y - 300],
     coordinatesLocalToGlobal: (x, y) => [x + 500, y + 300],
     getNormalizedCoordinates: (x, y) => [x / 301, y / 203],
     coordinatesBelongToThisGridWindow: () => true,

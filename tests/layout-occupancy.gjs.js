@@ -40,7 +40,7 @@ grid._desktopIndex = 0;
 grid.Prefs = {freePositionIcons: false};
 grid._elementWidth = 100;
 grid._elementHeight = 100;
-grid._coordinatesGlobalToLocal = (x, y) => [x - 500, y - 300];
+grid.coordinatesGlobalToLocal = (x, y) => [x - 500, y - 300];
 grid._getColumnRowFromLocal = (x, y) => manager.getCellAtPosition(0, x, y);
 grid._setGridStatus();
 assert(!Object.hasOwn(grid, '_gridStatus'), 'Renderer retains occupancy map');

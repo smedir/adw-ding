@@ -63,7 +63,7 @@ const originalMethods = {
 const [, sourceBytes] = Gio.File.new_for_path('app/windowManager.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
-const delegateSource = ['_getPreferredDisplayDesktop', 'getClosestDesktop']
+const delegateSource = ['_getPreferredDisplayDesktop']
     .map(name => {
         const start = source.indexOf(`    ${name}(`);
         const end = source.indexOf('\n    }', start) + '\n    }'.length;
@@ -141,7 +141,7 @@ for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
                             const expectedClosest =
                                 original.getClosestDesktop(x);
                             const actualClosest =
-                                migrated.getClosestDesktop(x);
+                                layoutManager._getClosestDesktop(migrated._desktops, x);
 
                             if (expectedClosest?.monitorIndex !==
                                 actualClosest?.monitorIndex ||

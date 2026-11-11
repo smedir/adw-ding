@@ -116,7 +116,7 @@ const unknownDesktop = makeDesktop(99, [
 ]);
 const makeSurface = (width, height) => ({grid: {
     coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
-    _coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
+    coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
     coordinatesBelongToThisGridWindow: (x, y) =>
         x >= -1000 && x < -1000 + width && y >= 0 && y < height,
     normalizedWidth: width,
@@ -410,7 +410,7 @@ const stackedOriginals = [
     {uri: 'file:///two', fileName: 'two', savedCoordinates: [800, 500],
         _monitorIndex: 7},
 ];
-firstDesktop._coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
+firstDesktop.coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
 const stackedManager = {
     Prefs: {keepArranged: false}, layoutManager,
     _desktops: [firstDesktop], widgetManager: {exportPlacements: () => ({})},
@@ -512,7 +512,7 @@ const restoredGrid = {
     _container: {put() {}}, _fileItems: new Map(),
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
     getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
-    _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+    coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
 };
 layoutManager._gridGeometries = new Map([[0, {
     cellWidth: 80, cellHeight: 100, columnCount: 12, rowCount: 7,
@@ -764,7 +764,7 @@ const feedbackManager = {
     _instances: new Map([['pinned', feedbackInstance]]),
     _surfaces: new Map([[7, {monitorIndex: 7, grid: {
         coordinatesBelongToThisGridWindow: () => true,
-        _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+        coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
     }}]]),
     _suppressStateEvents: false,
     getInstanceFrame: () => ({x: 0, y: 160}),
