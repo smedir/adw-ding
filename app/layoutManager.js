@@ -1586,6 +1586,17 @@ export class LayoutManager {
     // Apply and reserve each result before calculating the next item.
     // This sequential order is not required of future algorithms.
 
+    // Reassignment clears positions according to the special-icon policy,
+    // then uses the same sequential placement as ordinary placement requests.
+    reassignFilesOnDesktop(fileList, placementContext) {
+        const preparedFiles = this._prepareFilesForReassignment(
+            fileList, placementContext.preferences.sortSpecialFolders
+        );
+        this.placeFilesOnDesktop(preparedFiles, placementContext);
+
+        return preparedFiles;
+    }
+
     // Transition flags come from the existing window update path. Calls
     // without them, including drag placement, skip geometry preparation.
     placeFilesOnDesktop(fileList, placementContext, transition = {}) {
@@ -1717,28 +1728,6 @@ export class LayoutManager {
         }
     }
 
-    prepareFilesForReassignment(fileList, sortSpecialFolders) {
-        const specialFiles = [];
-        const otherFiles = [];
-
-        for (const fileItem of fileList) {
-
-            if (!sortSpecialFolders && fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            fileItem.temporarySavedPosition = null;
-            fileItem.dropCoordinates = null;
-            otherFiles.push(fileItem);
-        }
-
-        // Preserve the live list when all files are reassigned. Otherwise,
-        // special files keep their coordinates and precede ordinary files.
-        return sortSpecialFolders
-            ? fileList : [...specialFiles, ...otherFiles];
-    }
-
     getPreferredDesktop(desktops, primaryMonitorIndex,
         showOnSecondaryMonitor) {
 
@@ -1792,6 +1781,28 @@ export class LayoutManager {
         }
 
         return closestDesktop;
+    }
+
+    _prepareFilesForReassignment(fileList, sortSpecialFolders) {
+        const specialFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (!sortSpecialFolders && fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            fileItem.temporarySavedPosition = null;
+            fileItem.dropCoordinates = null;
+            otherFiles.push(fileItem);
+        }
+
+        // Preserve the live list when all files are reassigned. Otherwise,
+        // special files keep their coordinates and precede ordinary files.
+        return sortSpecialFolders
+            ? fileList : [...specialFiles, ...otherFiles];
     }
 
     _recomputeWindowPositions(fileList, {

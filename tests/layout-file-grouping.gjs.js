@@ -106,9 +106,16 @@ for (const methodName of [
 }
 
 function makeDesktopManager(files, sortSpecialFolders, methods) {
-    return {
+    const desktopManager = {
         ...methods,
-        layoutManager,
+        layoutManager: Object.assign(Object.create(LayoutManager.prototype), {
+            placeFilesOnDesktop(fileList) {
+                desktopManager.placement = {fileList};
+            },
+        }),
+        _getIconPlacementContext() {
+            return {preferences: {sortSpecialFolders}};
+        },
         Prefs: {sortSpecialFolders, sortOrder: SortOrder.KIND},
         Enums: {SortOrder, StoredCoordinates: {ASSIGN: 1, PRESERVE: 2}},
         _displayList: files.map(file => ({...file})),
@@ -125,6 +132,7 @@ function makeDesktopManager(files, sortSpecialFolders, methods) {
             this.placement = {fileList};
         },
     };
+    return desktopManager;
 }
 
 let comparisons = 0;

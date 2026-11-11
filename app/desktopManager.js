@@ -791,6 +791,7 @@ const DesktopManager = class {
                 freePositionIcons: this.Prefs.freePositionIcons,
                 keepArranged: this.Prefs.keepArranged,
                 keepStacked: this.Prefs.keepStacked,
+                sortSpecialFolders: this.Prefs.sortSpecialFolders,
             },
         };
     }
@@ -922,14 +923,9 @@ const DesktopManager = class {
     }
 
     _reassignFilesToDesktop() {
-        const fileList =
-            this.layoutManager.prepareFilesForReassignment(
-                this._displayList,
-                this.Prefs.sortSpecialFolders
-            );
-
-        this._displayList = fileList;
-        this._addFilesToDesktop(fileList);
+        this._displayList = this.layoutManager.reassignFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext()
+        );
     }
 
     // Desktop Manager Main methods
