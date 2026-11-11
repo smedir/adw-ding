@@ -330,7 +330,7 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             coordinatesLocalToGlobal: (x, y) => [origin + 10 + x, 10 + y],
         };
     });
-    layoutManager.hasAvailableCell = index =>
+    layoutManager._hasAvailableCell = index =>
         desktops[index].isAvailable();
     const preferredDesktop = desktops[secondary ? 1 : primaryIndex] ??
         desktops[0];

@@ -241,7 +241,7 @@ assert(layoutManager._pendingSave === undefined &&
 snapshot.monitors[widgets.first.monitor].members[0].connector = 'DP-1';
 // Acceptance is explicit, copied, immutable and separate from disk profiles.
 layoutManager._rememberedLayouts = new Map();
-layoutManager.rememberLayout(snapshot);
+layoutManager._rememberLayout(snapshot);
 const remembered = layoutManager.rememberedLayout;
 assert(remembered.placements.icons['file:///desktop/b'].authority ===
     'baseline', 'Initial positions must not invent manual authority');
@@ -250,7 +250,7 @@ assert(Object.isFrozen(remembered.placements.widgets.first),
 snapshot.placements.icons['file:///desktop/b'].x = 999;
 assert(remembered.placements.icons['file:///desktop/b'].x === 234.5,
     'Memory aliases capture');
-layoutManager.rememberLayout(snapshot);
+layoutManager._rememberLayout(snapshot);
 assert(layoutManager.rememberedLayout === remembered,
     'Repeated capture replaced remembered arrangement');
 layoutManager._currentMonitorConfiguration = {
@@ -260,7 +260,7 @@ assert(layoutManager.rememberedLayout === null,
     'Another configuration selected the wrong memory');
 let rejectedStaleCapture = false;
 try {
-    layoutManager.rememberLayout(snapshot);
+    layoutManager._rememberLayout(snapshot);
 } catch (error) {
     rejectedStaleCapture = true;
 }
@@ -543,7 +543,7 @@ const baseline = {
         widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
     },
 };
-editManager.rememberLayout(baseline);
+editManager._rememberLayout(baseline);
 const originalBaseline = editManager.rememberedLayout;
 const edits = {
     key: 'edits', namespace: 'desktop',
@@ -918,7 +918,7 @@ deferredMemory._currentMonitorConfiguration = {
     key: 'deferred', monitors: [firstMonitor],
 };
 deferredMemory._rememberedLayouts = new Map();
-deferredMemory.hasAvailableCell = () => true;
+deferredMemory._hasAvailableCell = () => true;
 const deferredEvents = [];
 const knownFile = {uri: 'file:///known', fileName: 'known',
     savedCoordinates: [110, 60], _normalCoordinates: [0.01, 0.02],

@@ -311,30 +311,6 @@ export class LayoutManager {
         };
     }
 
-    rememberLayout(snapshot) {
-
-        if (!snapshot ||
-            snapshot.key !== this._currentMonitorConfiguration?.key ||
-            snapshot.namespace !== this._namespace)
-            throw new Error('Layout does not match the current configuration');
-
-        // Repeated capture must not replace an established arrangement with
-        // temporary adaptations. Intentional edits will have their own path.
-        if (this._rememberedLayouts.has(snapshot.key))
-            return;
-
-        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
-
-        for (const placements of Object.values(rememberedLayout.placements)) {
-            for (const placement of Object.values(placements))
-                placement.authority = 'baseline';
-        }
-
-        this._rememberedLayouts.set(snapshot.key,
-            this._freezeSavedValue(rememberedLayout));
-        this._queueSave();
-    }
-
     // A settled observation adds baselines for new items. Only explicitly
     // named edits replace known positions; absence never deletes memory.
     // Effective adaptations of known items are deliberately ignored.
@@ -350,7 +326,7 @@ export class LayoutManager {
             snapshot.namespace !== this._namespace)
             throw new Error('Layout belongs to another configuration');
 
-        this.rememberLayout(snapshot);
+        this._rememberLayout(snapshot);
         const rememberedLayout = this.rememberedLayout;
         const changes = [];
 
@@ -418,6 +394,30 @@ export class LayoutManager {
         this._queueSave();
     }
 
+    _rememberLayout(snapshot) {
+
+        if (!snapshot ||
+            snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout does not match the current configuration');
+
+        // Repeated capture must not replace an established arrangement with
+        // temporary adaptations. Intentional edits will have their own path.
+        if (this._rememberedLayouts.has(snapshot.key))
+            return;
+
+        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
+
+        for (const placements of Object.values(rememberedLayout.placements)) {
+            for (const placement of Object.values(placements))
+                placement.authority = 'baseline';
+        }
+
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(rememberedLayout));
+        this._queueSave();
+    }
+
     _copyLayoutMonitor(monitor) {
         return {
             width: monitor.width,
@@ -446,7 +446,12 @@ export class LayoutManager {
         await this._loadProfilesPromise;
     }
 
-    async savePendingProfiles() {
+    stopLayoutManager() {
+        this._savePendingProfiles().catch(error => console.error(error,
+            'Failed to save layout profiles during shutdown'));
+    }
+
+    async _savePendingProfiles() {
         await this._loadProfilesPromise;
 
         if (!this._savingProfiles) {
@@ -456,11 +461,6 @@ export class LayoutManager {
         }
 
         await this._savingProfiles;
-    }
-
-    stopLayoutManager() {
-        this.savePendingProfiles().catch(error => console.error(error,
-            'Failed to save layout profiles during shutdown'));
     }
 
     async _initializeProfiles() {
@@ -649,7 +649,7 @@ export class LayoutManager {
 
         // Build and write snapshots outside the desktop serializer.
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
-            this.savePendingProfiles().catch(error => console.error(error,
+            this._savePendingProfiles().catch(error => console.error(error,
                 'Failed to save layout profiles'));
             return GLib.SOURCE_REMOVE;
         });
@@ -846,7 +846,7 @@ export class LayoutManager {
     updateGridGeometry(gridIndex, surfaceMeasurements) {
         // Runtime surface indices identify live grids, never saved profiles.
         const gridGeometry = Object.freeze(
-            this.calculateGridDimensions(surfaceMeasurements)
+            this._calculateGridDimensions(surfaceMeasurements)
         );
 
         this._gridGeometries.set(gridIndex, gridGeometry);
@@ -861,7 +861,44 @@ export class LayoutManager {
         this._gridOccupancy.delete(gridIndex);
     }
 
-    calculateGridDimensions({
+    getCellAtPosition(gridIndex, localX, localY) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const requestedColumn = Math.floor(localX / cellWidth);
+        const requestedRow = Math.floor(localY / cellHeight);
+
+        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
+        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
+        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
+
+        return [column, row];
+    }
+
+    getCellLocalPosition(gridIndex, column, row) {
+        const {width, height, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        // Use the full extent instead of rounded cell size, preserving the
+        // existing distribution of remainder pixels. All arithmetic is O(1).
+        const localX = Math.floor(width * column / columnCount);
+        const localY = Math.floor(height * row / rowCount);
+
+        return [localX, localY];
+    }
+
+    snapDragPosition(gridIndex, localX, localY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Drag previews use rounded cell sizes without clamping. Placement
+        // uses its existing bounds checks separately.
+        return [
+            cellWidth * Math.floor(localX / cellWidth),
+            cellHeight * Math.floor(localY / cellHeight),
+        ];
+    }
+
+    _calculateGridDimensions({
         width, height, scaleDivisor,
         marginTop, marginBottom, marginLeft, marginRight,
         desiredCellWidth, desiredCellHeight, spacing,
@@ -897,48 +934,11 @@ export class LayoutManager {
         };
     }
 
-    getCellAtPosition(gridIndex, localX, localY) {
-        const {columnCount, rowCount, cellWidth, cellHeight} =
-            this.getGridGeometry(gridIndex);
-
-        const requestedColumn = Math.floor(localX / cellWidth);
-        const requestedRow = Math.floor(localY / cellHeight);
-
-        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
-        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
-        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
-
-        return [column, row];
-    }
-
-    getCellLocalPosition(gridIndex, column, row) {
-        const {width, height, columnCount, rowCount} =
-            this.getGridGeometry(gridIndex);
-
-        // Use the full extent instead of rounded cell size, preserving the
-        // existing distribution of remainder pixels. All arithmetic is O(1).
-        const localX = Math.floor(width * column / columnCount);
-        const localY = Math.floor(height * row / rowCount);
-
-        return [localX, localY];
-    }
-
-    getItemOverlapCorner(gridIndex, globalX, globalY) {
+    _getItemOverlapCorner(gridIndex, globalX, globalY) {
         const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
 
         // Preserve the original two-pixel inset before widget conversion.
         return [globalX + cellWidth - 2, globalY + cellHeight - 2];
-    }
-
-    snapDragPosition(gridIndex, localX, localY) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
-
-        // Drag previews use rounded cell sizes without clamping. Placement
-        // uses its existing bounds checks separately.
-        return [
-            cellWidth * Math.floor(localX / cellWidth),
-            cellHeight * Math.floor(localY / cellHeight),
-        ];
     }
 
     // Shared grid occupancy
@@ -972,7 +972,12 @@ export class LayoutManager {
         return null;
     }
 
-    hasAvailableCell(gridIndex) {
+    removeItemFromGrid(gridIndex, item) {
+        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
+            cellItems.delete(item));
+    }
+
+    _hasAvailableCell(gridIndex) {
         const occupiedCells = this._gridOccupancy.get(gridIndex);
 
         // Removed surfaces cannot participate in monitor selection.
@@ -989,11 +994,6 @@ export class LayoutManager {
         return false;
     }
 
-    removeItemFromGrid(gridIndex, item) {
-        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
-            cellItems.delete(item));
-    }
-
     _reserveIconPlacement(fileItem, desktop, placement) {
         const {column, row, globalX, globalY, snappedToGrid} = placement;
         const gridIndex = desktop.index;
@@ -1004,7 +1004,7 @@ export class LayoutManager {
 
         // Preserve the original global-to-local conversion and inset for
         // free placement and exact restoration, including their rounding.
-        const [cornerGlobalX, cornerGlobalY] = this.getItemOverlapCorner(
+        const [cornerGlobalX, cornerGlobalY] = this._getItemOverlapCorner(
             gridIndex, globalX, globalY
         );
         const [cornerLocalX, cornerLocalY] = desktop._coordinatesGlobalToLocal(
@@ -1576,7 +1576,7 @@ export class LayoutManager {
             for (let desktop of desktops) {
                 if (desktop
                     .coordinatesBelongToThisGridWindow(itemX, itemY) &&
-                    this.hasAvailableCell(desktop.index)) {
+                    this._hasAvailableCell(desktop.index)) {
                     addedToDesktop = true;
                     this._placeIconOnDesktop(
                         fileItem, desktop, itemX, itemY, preferences
@@ -1610,7 +1610,7 @@ export class LayoutManager {
 
             for (let desktop of desktops) {
                 if (desktop.coordinatesBelongToThisGrid(x, y) &&
-                    this.hasAvailableCell(desktop.index)) {
+                    this._hasAvailableCell(desktop.index)) {
                     this._placeIconOnDesktop(
                         fileItem, desktop, x, y, preferences
                     );
@@ -1645,7 +1645,7 @@ export class LayoutManager {
             // try first in the designated desktop
             let assigned = false;
             if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
-                this.hasAvailableCell(preferredDesktop.index)) {
+                this._hasAvailableCell(preferredDesktop.index)) {
                 this._placeIconOnDesktop(
                     fileItem, preferredDesktop, x, y, preferences
                 );
@@ -1801,7 +1801,7 @@ export class LayoutManager {
         // distance function; do not replace it with a new spatial heuristic.
         for (const desktop of desktops) {
 
-            if (!this.hasAvailableCell(desktop.index))
+            if (!this._hasAvailableCell(desktop.index))
                 continue;
 
             const distance = desktop.getDistance(itemPositionX);
@@ -2027,21 +2027,6 @@ export class LayoutManager {
 
     // Getters and setters
     // Expose remembered profile data separately from live monitor enumeration.
-
-    get activeProfile() {
-        // Resolve on access so an asynchronous load or registry replacement
-        // exposes the remembered data without caching a stale profile object.
-        const profileKey = this._currentMonitorConfiguration?.key;
-
-        return this._profiles.get(profileKey) ?? null;
-    }
-
-    get currentMonitorConfiguration() {
-        // Use this snapshot for current monitor order and runtime indices.
-        // The active profile may describe an earlier enumeration of the same
-        // configuration and must not supply live rendering destinations.
-        return this._currentMonitorConfiguration;
-    }
 
     get rememberedLayout() {
         return this._rememberedLayouts.get(

@@ -354,6 +354,6 @@ manager.removeGridGeometry(0);
 manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
     preferences);
 manager.restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
-if (manager.hasAvailableCell(0))
+if (manager._hasAvailableCell(0))
     throw new Error('Removed grid remained available');
 print('Rejected frames and removed surfaces leave occupancy unchanged');

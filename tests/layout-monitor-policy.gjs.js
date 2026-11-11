@@ -82,7 +82,7 @@ for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
                     null, undefined, -1, 0, 1, 2, 3, 9,
                 ]) {
                     for (const secondary of [false, true]) {
-                        layoutManager.hasAvailableCell = index =>
+                        layoutManager._hasAvailableCell = index =>
                             !!(availabilityMask & (1 << index));
                         const originalCalls = [];
                         const migratedCalls = [];
