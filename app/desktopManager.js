@@ -644,12 +644,6 @@ const DesktopManager = class {
         );
     }
 
-    _recomputeWindowPositions(fileList) {
-        this.layoutManager.recomputeWindowPositions(
-            fileList || this._displayList, this._getIconPlacementContext()
-        );
-    }
-
     _addFilesToDesktop(fileList) {
         this.layoutManager.placeFilesOnDesktop(
             fileList, this._getIconPlacementContext()
@@ -850,18 +844,9 @@ const DesktopManager = class {
     }
 
     _transformSavedStackInitialCoordinates() {
-        if (!this.stackInitialCoordinates &&
-            this.stackInitialCoordinates.length)
-            return;
-
-        this._recomputeWindowPositions(this.stackInitialCoordinates);
-
-        this.stackInitialCoordinates.forEach(position => {
-
-            if (position.savedCoordinates != null)
-                position.savedCoordinates = position.temporarySavedPosition;
-
-        });
+        this.layoutManager.transformStackCoordinates(
+            this.stackInitialCoordinates, this._getIconPlacementContext()
+        );
     }
 
     _restoreStackInitialCoordinates() {

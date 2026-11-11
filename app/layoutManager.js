@@ -1541,6 +1541,19 @@ export class LayoutManager {
         return savedStackCoordinates;
     }
 
+    transformStackCoordinates(savedCoordinates, placementContext) {
+        this._recomputeWindowPositions(savedCoordinates, placementContext);
+
+        // Accept transformed originals without assigning individual positions
+        // to files that arrived while stacked and still have no coordinates.
+        for (const position of savedCoordinates) {
+
+            if (position.savedCoordinates != null)
+                position.savedCoordinates = position.temporarySavedPosition;
+
+        }
+    }
+
     restoreStackCoordinates(fileList, savedStackCoordinates) {
 
         if (!savedStackCoordinates || !savedStackCoordinates.length)
@@ -1580,7 +1593,7 @@ export class LayoutManager {
 
         if (transition.redisplay || transition.initialRead) {
             this.sortFilesByCurrentPosition(fileList, preferences.startCorner);
-            this.recomputeWindowPositions(fileList, placementContext);
+            this._recomputeWindowPositions(fileList, placementContext);
         }
 
         // Preserve relative cells when grid sizing changes in snapped mode.
@@ -1726,49 +1739,6 @@ export class LayoutManager {
             ? fileList : [...specialFiles, ...otherFiles];
     }
 
-    recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop,
-    }) {
-        if (!desktops.length)
-            return;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates == null)
-                return;
-            if (fileItem._normalCoordinates == null) {
-                fileItem.savedCoordinates = null;
-                return;
-            }
-            if (fileItem._monitorIndex == null)
-                return;
-
-            // Existing icons belong to their established monitor. Secondary
-            // preference and primary designation do not relocate them.
-            let desktop = desktops.find(surface =>
-                surface.monitorIndex === fileItem._monitorIndex);
-
-            // reassingn to new monitor, prior monitor not available
-            if (!desktop)
-                desktop = preferredDesktop;
-
-            // if any error, leave unmapped to new monitor, placement algorithm
-            //  will find placement from the old global position
-            if (!desktop)
-                return;
-
-            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
-
-            // recompute coordinates for the new monitor
-            const x = fileItem._normalCoordinates[0];
-            const y = fileItem._normalCoordinates[1];
-            const [newlocalX, newlocalY] =
-                desktop.setNormalizedCoordinates(x, y);
-            const [newGlobalX, newGlobalY] =
-                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
-            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
-        });
-    }
-
     getPreferredDesktop(desktops, primaryMonitorIndex,
         showOnSecondaryMonitor) {
 
@@ -1822,6 +1792,49 @@ export class LayoutManager {
         }
 
         return closestDesktop;
+    }
+
+    _recomputeWindowPositions(fileList, {
+        desktops, preferredDesktop,
+    }) {
+        if (!desktops.length)
+            return;
+
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates == null)
+                return;
+            if (fileItem._normalCoordinates == null) {
+                fileItem.savedCoordinates = null;
+                return;
+            }
+            if (fileItem._monitorIndex == null)
+                return;
+
+            // Existing icons belong to their established monitor. Secondary
+            // preference and primary designation do not relocate them.
+            let desktop = desktops.find(surface =>
+                surface.monitorIndex === fileItem._monitorIndex);
+
+            // reassingn to new monitor, prior monitor not available
+            if (!desktop)
+                desktop = preferredDesktop;
+
+            // if any error, leave unmapped to new monitor, placement algorithm
+            //  will find placement from the old global position
+            if (!desktop)
+                return;
+
+            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
+
+            // recompute coordinates for the new monitor
+            const x = fileItem._normalCoordinates[0];
+            const y = fileItem._normalCoordinates[1];
+            const [newlocalX, newlocalY] =
+                desktop.setNormalizedCoordinates(x, y);
+            const [newGlobalX, newGlobalY] =
+                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
+            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
+        });
     }
 
     _recomputeGridPositions(fileList, desktops) {

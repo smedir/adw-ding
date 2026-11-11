@@ -237,8 +237,7 @@ const originalMethods = {
 const [, sourceBytes] = Gio.File.new_for_path('app/desktopManager.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
-const methodNames = ['_recomputeWindowPositions',
-    '_addFilesToDesktop', '_getIconPlacementContext'];
+const methodNames = ['_addFilesToDesktop', '_getIconPlacementContext'];
 const delegateSource = methodNames.map(name => {
     const start = source.indexOf(`    ${name}(`);
     const end = source.indexOf('\n    }', start) + '\n    }'.length;
@@ -249,6 +248,11 @@ const migratedMethods = new Function(`return ({${delegateSource}});`)();
 migratedMethods._recomputeGridPositions = function () {
     this.layoutManager._recomputeGridPositions(
         this._displayList, this._desktops
+    );
+};
+migratedMethods._recomputeWindowPositions = function () {
+    this.layoutManager._recomputeWindowPositions(
+        this._displayList, this._getIconPlacementContext()
     );
 };
 const layoutManager = Object.create(LayoutManager.prototype);
@@ -452,7 +456,7 @@ for (const initialRead of [false, true]) {
                 );
                 preparationManager.sortFilesByCurrentPosition = () =>
                     events.push('sort');
-                preparationManager.recomputeWindowPositions = () =>
+                preparationManager._recomputeWindowPositions = () =>
                     events.push('window');
                 preparationManager._recomputeGridPositions = () =>
                     events.push('grid');
@@ -484,3 +488,29 @@ for (const initialRead of [false, true]) {
     }
 }
 print('Transition preparation order and ordinary placement isolation passed');
+
+// Stack originals accept transformed positions; new arrivals stay unpositioned.
+const stackCoordinates = [
+    {savedCoordinates: [10, 20], _normalCoordinates: [0.2, 0.3],
+        _monitorIndex: 0},
+    {savedCoordinates: [30, 40], _normalCoordinates: [0.4, 0.5],
+        _monitorIndex: 9},
+    {savedCoordinates: null, dropCoordinates: [50, 60]},
+];
+const stackSurface = {
+    monitorIndex: 0,
+    setNormalizedCoordinates: (x, y) => [x * 1000, y * 500],
+    coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
+};
+const stackContext = {
+    desktops: [stackSurface], preferredDesktop: stackSurface,
+};
+const stackManager = Object.create(LayoutManager.prototype);
+stackManager.transformStackCoordinates(stackCoordinates, stackContext);
+if (JSON.stringify(stackCoordinates.map(position =>
+    position.savedCoordinates)) !== '[[300,350],[500,450],null]' ||
+    stackCoordinates[1].temporaryMonitorIndex !== 0 ||
+    JSON.stringify(stackCoordinates[2].dropCoordinates) !== '[50,60]')
+    throw new Error('Stack transformation changed originals or pending drops');
+stackManager.transformStackCoordinates([], stackContext);
+print('Stack originals transform without positioning pending arrivals');

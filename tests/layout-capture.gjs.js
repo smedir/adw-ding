@@ -919,6 +919,14 @@ deferredMemory._currentMonitorConfiguration = {
 };
 deferredMemory._rememberedLayouts = new Map();
 deferredMemory._hasAvailableCell = () => true;
+deferredMemory._recomputeWindowPositions = records => {
+    for (const record of records) {
+
+        if (record.savedCoordinates != null)
+            record.temporarySavedPosition = record.savedCoordinates;
+
+    }
+};
 const deferredEvents = [];
 const knownFile = {uri: 'file:///known', fileName: 'known',
     savedCoordinates: [110, 60], _normalCoordinates: [0.01, 0.02],
@@ -968,11 +976,9 @@ const deferredManager = {
     _transformSavedStackInitialCoordinates: loadMethod(
         'app/desktopManager.js', '_transformSavedStackInitialCoordinates'
     ),
-    _recomputeWindowPositions(records) {
-        for (const record of records) {
-            if (record.savedCoordinates != null)
-                record.temporarySavedPosition = record.savedCoordinates;
-        }
+    _getIconPlacementContext() {
+        return {desktops: [deferredDesktop],
+            preferredDesktop: deferredDesktop};
     },
     _addFilesToDesktop(files) {
         deferredMemory.placeFilesOnDesktop(files, {
