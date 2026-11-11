@@ -305,7 +305,7 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
         const origin = monitorIndex * 500;
         let available = capacity;
         return {
-            monitorIndex,
+            monitorIndex, index: monitorIndex,
             gridGlobalRectangle: {x: origin + 10, y: 10},
             coordinatesBelongToThisGridWindow: (x, y) =>
                 x >= origin && x < origin + 400 && y >= 0 && y < 300,
@@ -330,6 +330,8 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             coordinatesLocalToGlobal: (x, y) => [origin + 10 + x, 10 + y],
         };
     });
+    layoutManager.hasAvailableCell = index =>
+        desktops[index].isAvailable();
     const preferredDesktop = desktops[secondary ? 1 : primaryIndex] ??
         desktops[0];
     return {

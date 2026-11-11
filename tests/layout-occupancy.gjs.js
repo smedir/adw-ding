@@ -26,7 +26,7 @@ const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const methodNames = [
-    '_setGridStatus', '_fileAtColumnRow', 'isAvailable',
+    '_setGridStatus', '_fileAtColumnRow',
     '_isEmptyAt', '_gridInUse', 'removeItem',
 ];
 const methodSource = methodNames.map(name => {
@@ -44,7 +44,7 @@ grid._coordinatesGlobalToLocal = (x, y) => [x - 500, y - 300];
 grid._getColumnRowFromLocal = (x, y) => manager.getCellAtPosition(0, x, y);
 grid._setGridStatus();
 assert(!Object.hasOwn(grid, '_gridStatus'), 'Renderer retains occupancy map');
-assert(grid.isAvailable(), 'Empty grid reported full');
+assert(manager.hasAvailableCell(0), 'Empty grid reported full');
 
 const firstItem = {container: {}};
 const secondItem = {container: {}};
@@ -99,8 +99,9 @@ for (let row = 0; row < 2; row++) {
         manager._occupyCell(0, column, row, firstItem);
 }
 
-assert(!grid.isAvailable(), 'Full grid reported available');
+assert(!manager.hasAvailableCell(0), 'Full grid reported available');
 manager.removeGridGeometry(0);
 assert(!manager._gridOccupancy.has(0), 'Destroyed grid retained occupancy');
+assert(!manager.hasAvailableCell(0), 'Removed grid reported available');
 assert(manager.hasAvailableCell(1), 'Destroying one grid affected another');
 print('Occupancy, overlap, hit testing, reset, removal and isolation passed');

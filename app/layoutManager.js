@@ -800,7 +800,7 @@ export class LayoutManager {
 
     restoreIconPlacement(fileItem, desktop, localX, localY) {
 
-        if (desktop._destroying)
+        if (!this._gridGeometries.has(desktop.index))
             return;
 
         const placement = this._calculateRestoredIconPlacement(
@@ -810,13 +810,17 @@ export class LayoutManager {
             localX, localY
         );
 
-        desktop.applyIconPlacement(fileItem, {
+        const applied = desktop.applyIconPlacement(fileItem, {
             ...placement, globalX, globalY,
             cell: {column: placement.column, row: placement.row},
         });
-        this._reserveIconPlacement(fileItem, desktop, {
-            ...placement, globalX, globalY,
-        });
+
+        if (applied) {
+            this._reserveIconPlacement(fileItem, desktop, {
+                ...placement, globalX, globalY,
+            });
+        }
+
     }
 
     _calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
@@ -969,8 +973,13 @@ export class LayoutManager {
     }
 
     hasAvailableCell(gridIndex) {
+        const occupiedCells = this._gridOccupancy.get(gridIndex);
 
-        for (const cellItems of this._gridOccupancy.get(gridIndex).values()) {
+        // Removed surfaces cannot participate in monitor selection.
+        if (!occupiedCells)
+            return false;
+
+        for (const cellItems of occupiedCells.values()) {
 
             if (!cellItems.size)
                 return true;
@@ -1567,7 +1576,7 @@ export class LayoutManager {
             for (let desktop of desktops) {
                 if (desktop
                     .coordinatesBelongToThisGridWindow(itemX, itemY) &&
-                    desktop.isAvailable()) {
+                    this.hasAvailableCell(desktop.index)) {
                     addedToDesktop = true;
                     this._placeIconOnDesktop(
                         fileItem, desktop, itemX, itemY, preferences
@@ -1601,7 +1610,7 @@ export class LayoutManager {
 
             for (let desktop of desktops) {
                 if (desktop.coordinatesBelongToThisGrid(x, y) &&
-                    desktop.isAvailable()) {
+                    this.hasAvailableCell(desktop.index)) {
                     this._placeIconOnDesktop(
                         fileItem, desktop, x, y, preferences
                     );
@@ -1636,7 +1645,7 @@ export class LayoutManager {
             // try first in the designated desktop
             let assigned = false;
             if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
-                preferredDesktop.isAvailable()) {
+                this.hasAvailableCell(preferredDesktop.index)) {
                 this._placeIconOnDesktop(
                     fileItem, preferredDesktop, x, y, preferences
                 );
@@ -1792,7 +1801,7 @@ export class LayoutManager {
         // distance function; do not replace it with a new spatial heuristic.
         for (const desktop of desktops) {
 
-            if (!desktop.isAvailable())
+            if (!this.hasAvailableCell(desktop.index))
                 continue;
 
             const distance = desktop.getDistance(itemPositionX);
@@ -1808,14 +1817,17 @@ export class LayoutManager {
     }
 
     _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {
-        if (desktop._destroying)
+        if (!this._gridGeometries.has(desktop.index))
             return;
 
         const placement = this._calculateIconPlacement(
             fileItem, desktop, globalX, globalY, preferences
         );
-        desktop.applyIconPlacement(fileItem, placement);
-        this._reserveIconPlacement(fileItem, desktop, placement);
+        const applied = desktop.applyIconPlacement(fileItem, placement);
+
+        if (applied)
+            this._reserveIconPlacement(fileItem, desktop, placement);
+
     }
 
     _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {

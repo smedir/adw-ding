@@ -918,6 +918,7 @@ deferredMemory._currentMonitorConfiguration = {
     key: 'deferred', monitors: [firstMonitor],
 };
 deferredMemory._rememberedLayouts = new Map();
+deferredMemory.hasAvailableCell = () => true;
 const deferredEvents = [];
 const knownFile = {uri: 'file:///known', fileName: 'known',
     savedCoordinates: [110, 60], _normalCoordinates: [0.01, 0.02],
@@ -936,7 +937,6 @@ const deferredDesktop = {
     gridGlobalRectangle: {x: 500, y: 400},
     coordinatesBelongToThisGridWindow: () => true,
     coordinatesBelongToThisGrid: () => true,
-    isAvailable: () => true,
     addFileItemCloseTo(item, x, y) {
         deferredEvents.push(item.uri);
         item.savedCoordinates = [x, y];

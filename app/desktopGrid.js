@@ -796,12 +796,6 @@ const DisplayGrid = class {
         return fileItemFound;
     }
 
-    isAvailable() {
-        return this._desktopManager.layoutManager.hasAvailableCell(
-            this._desktopIndex
-        );
-    }
-
     _isEmptyAt(column, row) {
         return this._desktopManager.layoutManager.isCellEmpty(
             this._desktopIndex, column, row
@@ -820,9 +814,11 @@ const DisplayGrid = class {
     // placement decisions and cell reservations.
     // placement contains local/global coordinates, dimensions, spacing and
     // an optional cell annotation; no actors or placement preferences.
+    // Return whether the frame was applied, so only accepted frames reserve
+    // cells. Destruction remains this grid's responsibility.
     applyIconPlacement(fileItem, placement) {
         if (this._destroying)
-            return;
+            return false;
 
         const {localX, localY, globalX, globalY, width, height, spacing,
             cell} = placement;
@@ -841,6 +837,8 @@ const DisplayGrid = class {
         fileItem.savedCoordinates = [
             globalX, globalY, normalizedX, normalizedY, this._monitor,
         ];
+
+        return true;
     }
 
     removeItem(fileItem) {

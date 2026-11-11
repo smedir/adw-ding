@@ -471,5 +471,9 @@ application method without snapping or clamping.
 DesktopGrid applies coordinates and updates actor records. LayoutManager
 reserves cells after each application, before calculating the next icon. The
 renderer no longer calls back to reserve cells. Hit testing reads the same
-occupancy map; there is no second copy. Returning a whole placement result
-remains a later step.
+occupancy map; there is no second copy. Monitor selection checks occupancy
+directly in LayoutManager. DesktopGrid owns its destruction guard and reports
+whether it applied a frame; rejected frames do not reserve cells. Removed grids
+leave LayoutManager's geometry and occupancy maps.
+
+Returning a whole placement result remains a later step.

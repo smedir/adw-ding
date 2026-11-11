@@ -82,6 +82,8 @@ for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
                     null, undefined, -1, 0, 1, 2, 3, 9,
                 ]) {
                     for (const secondary of [false, true]) {
+                        layoutManager.hasAvailableCell = index =>
+                            !!(availabilityMask & (1 << index));
                         const originalCalls = [];
                         const migratedCalls = [];
                         const surfaces = calls => Array.from(
@@ -90,7 +92,7 @@ for (let monitorCount = 0; monitorCount <= 4; monitorCount++) {
                                     ? monitorCount - arrayIndex - 1
                                     : arrayIndex;
                                 return {
-                                    monitorIndex,
+                                    monitorIndex, index: arrayIndex,
                                     isAvailable: () => !!(availabilityMask &
                                         (1 << arrayIndex)),
                                     getDistance: x => {

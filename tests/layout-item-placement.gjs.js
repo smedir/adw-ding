@@ -287,8 +287,6 @@ const desktop = {
     getNormalizedCoordinates: (x, y) => [x / 301, y / 203],
     coordinatesBelongToThisGridWindow: () => true,
     coordinatesBelongToThisGrid: () => true,
-    isAvailable: () => manager.hasAvailableCell(0),
-
 };
 const preferences = {
     startCorner: [false, false], addVolumesOpposite: false,
@@ -330,3 +328,32 @@ manager.placeFilesOnDesktop([driveItem], context);
 if (JSON.stringify(renderedPositions.get(driveItem.container)) !== '[202,2]')
     throw new Error('Volume traversal preference was lost in placement input');
 print('Sequential reservations, freeform, drops and volume direction passed');
+
+// Rejected frames must not reserve cells, in either placement entry point.
+manager.resetGridOccupancy(0);
+const rejectedDesktop = {
+    ...desktop,
+    get _destroying() {
+        throw new Error('LayoutManager inspected private grid lifecycle');
+    },
+    applyIconPlacement: () => false,
+};
+manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
+    preferences);
+manager.restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+if ([...manager._gridOccupancy.get(0).values()].some(items => items.size))
+    throw new Error('Rejected application reserved cells');
+
+// DesktopGrid itself rejects frames during destruction without rendering.
+const destroyingDesktop = {...desktop, _destroying: true};
+if (destroyingDesktop.applyIconPlacement(makeItem(), {}) !== false)
+    throw new Error('Destroying grid accepted a frame');
+
+// Removed grids are excluded without calculation or rendering.
+manager.removeGridGeometry(0);
+manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
+    preferences);
+manager.restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+if (manager.hasAvailableCell(0))
+    throw new Error('Removed grid remained available');
+print('Rejected frames and removed surfaces leave occupancy unchanged');
