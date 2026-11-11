@@ -246,6 +246,10 @@ const delegateSource = methodNames.map(name => {
 }).join(',\n');
 const migratedMethods = new Function(`return ({${delegateSource}});`)();
 const layoutManager = Object.create(LayoutManager.prototype);
+// This fixture tests whole-list ordering, not per-icon calculation/rendering.
+layoutManager._placeIconOnDesktop = (item, desktop, x, y) => {
+    desktop.addFileItemCloseTo(item, x, y);
+};
 
 function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
     const events = [];
@@ -332,7 +336,9 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
         ...methods, layoutManager, _desktops: desktops, _displayList: items,
         preferredDisplayDesktop: preferredDesktop,
         _priorPrimaryMonitorIndex: 0, _primaryMonitorIndex: primaryIndex,
-        Prefs: {showOnSecondaryMonitor: secondary},
+        Prefs: {
+            showOnSecondaryMonitor: secondary, StartCorner: [false, false],
+        },
         Enums: {StoredCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2}},
         windowManager: {getClosestDesktop: x => {
             return desktops.find(desktop => desktop.isAvailable()) ?? null;

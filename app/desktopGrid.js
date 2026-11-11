@@ -842,48 +842,40 @@ const DisplayGrid = class {
         );
     }
 
-    _getEmptyPlaceClosestTo(fileItem, x, y, reverseHorizontal) {
-        return this._desktopManager.layoutManager.findAvailableCell(
-            this._desktopIndex, fileItem, x, y, {
-                startCorner: this.Prefs.StartCorner,
-                reverseHorizontal,
-            }
-        );
-    }
+    // Apply calculated icon frames. LayoutManager owns position decisions.
+    // Occupancy callbacks remain here until their separate migration.
 
-    // Finally the actual code that places and removes icons on the desktop
-
-    _addFileItemToGrid(fileItem, column, row, placement) {
+    // placement contains local/global frame coordinates, dimensions, spacing,
+    // an optional cell annotation, and temporary occupancy instructions.
+    // It contains no actors or placement preferences.
+    applyIconPlacement(fileItem, placement) {
         if (this._destroying)
             return;
 
-        const {localX, localY, width, height, spacing} = placement;
-
-        const [X, Y] = this.coordinatesLocalToGlobal(localX, localY);
+        const {localX, localY, globalX, globalY, width, height, spacing,
+            cell, occupancy} = placement;
 
         fileItem.setCoordinates(
-            X,
-            Y,
-            width,
-            height,
-            spacing,
-            this
+            globalX, globalY, width, height, spacing, this
         );
-
         this._container.put(fileItem.container, localX, localY);
-        this._setGridUse(column, row, fileItem);
-
-        fileItem.column = column;
-        fileItem.row = row;
-
         this._fileItems.set(fileItem, [localX, localY]);
 
-        // Keep runtime coordinates current; LayoutManager owns persistence.
+        if (occupancy.overlapping) {
+            this._setUseColumnRowOverlappingThis(
+                fileItem, occupancy.column, occupancy.row, globalX, globalY
+            );
+        } else {
+            this._setGridUse(occupancy.column, occupancy.row, fileItem);
+        }
+
+        fileItem.column = cell?.column ?? null;
+        fileItem.row = cell?.row ?? null;
         const [normalizedX, normalizedY] =
             this.getNormalizedCoordinates(localX, localY);
 
         fileItem.savedCoordinates = [
-            X, Y, normalizedX, normalizedY, this._monitor,
+            globalX, globalY, normalizedX, normalizedY, this._monitor,
         ];
     }
 
@@ -896,118 +888,6 @@ const DisplayGrid = class {
         );
 
         this._container.remove(fileItem.container);
-    }
-
-    _placeIntoPosition(
-        fileItem,
-        X, Y,
-        x, y,
-        emptycolumn,
-        emptyrow
-    ) {
-        if (this._destroying)
-            return;
-
-        const placement =
-            this._desktopManager.layoutManager.calculateItemPlacement(
-                this._desktopIndex, {
-                    localX: x,
-                    localY: y,
-                    column: emptycolumn,
-                    row: emptyrow,
-                    savedCoordinates: fileItem.savedCoordinates,
-                    freePositionIcons: this.Prefs.freePositionIcons,
-                    keepArranged: this.Prefs.keepArranged,
-                    keepStacked: this.Prefs.keepStacked,
-                    spacing: this.elementSpacing,
-                }
-            );
-
-        if (placement.snappedToGrid) {
-            this._addFileItemToGrid(
-                fileItem, placement.column, placement.row,
-                placement
-            );
-
-            return;
-        }
-
-        x = placement.localX;
-        y = placement.localY;
-
-        // recompute global coordinates from the translocatedd local coordinates
-        if (placement.positionAdjusted)
-            [X, Y] = this.coordinatesLocalToGlobal(x, y);
-
-        fileItem.setCoordinates(X,
-            Y,
-            placement.width,
-            placement.height,
-            placement.spacing,
-            this);
-
-        this._container.put(fileItem.container, x, y);
-        this._fileItems.set(fileItem, [x, y]);
-
-        // set column row being used for all four vertices
-        this._setUseColumnRowOverlappingThis(
-            fileItem,
-            placement.column,
-            placement.row,
-            X, Y
-        );
-
-        // Keep runtime coordinates current; LayoutManager owns persistence.
-        const [normalizedX, normalizedY] =
-            this.getNormalizedCoordinates(x, y);
-
-        fileItem.savedCoordinates = [
-            X, Y, normalizedX, normalizedY, this._monitor,
-        ];
-        fileItem.column = null;
-        fileItem.row = null;
-    }
-
-    addFileItemCloseTo(fileItem, X, Y) {
-        const addVolumesOpposite = this.Prefs.AddVolumesOpposite;
-        const [x, y] = this._coordinatesGlobalToLocal(X, Y);
-        const [column, row] = this._getEmptyPlaceClosestTo(
-            fileItem,
-            x,
-            y,
-            fileItem.isDrive && addVolumesOpposite
-        );
-        this._placeIntoPosition(
-            fileItem,
-            X, Y,
-            x, y,
-            column,
-            row
-        );
-    }
-
-    restoreIconPlacement(fileItem, x, y) {
-        const placement = this._desktopManager.layoutManager
-            .calculateRestoredIconPlacement(
-                this._desktopIndex, x, y, this.elementSpacing
-            );
-
-        const [globalX, globalY] = this.coordinatesLocalToGlobal(x, y);
-        fileItem.setCoordinates(globalX, globalY,
-            placement.width, placement.height, placement.spacing, this);
-        this._container.put(fileItem.container, x, y);
-        this._fileItems.set(fileItem, [x, y]);
-        this._setUseColumnRowOverlappingThis(
-            fileItem, placement.column, placement.row, globalX, globalY
-        );
-        fileItem.column = placement.column;
-        fileItem.row = placement.row;
-        const [normalizedX, normalizedY] = this.getNormalizedCoordinates(x, y);
-        fileItem.savedCoordinates = [
-            globalX, globalY, normalizedX, normalizedY, this._monitor,
-        ];
-        // Seed the restored underlying arrangement without writing GVfs.
-        // Stacking can now retain it for a later unstack operation.
     }
 
     exportIconPlacements(originalPositions = null) {

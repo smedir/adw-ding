@@ -335,7 +335,12 @@ const restoreManager = {
         assert(x === 10 && y === 20, 'Icon restoration changed position');
         restorationEvents.push('icon');
     }}],
-    layoutManager: {createRestorePlan: () => restorePlan},
+    layoutManager: {
+        createRestorePlan: () => restorePlan,
+        restoreIconPlacement(item, desktop, x, y) {
+            desktop.restoreIconPlacement(item, x, y);
+        },
+    },
     widgetManager: {restorePlacements(placements) {
         assert(placements === restorePlan.widgets, 'Wrong widget plan');
         restorationEvents.push('widget');
@@ -486,8 +491,8 @@ assert(restorationEvents.includes('arrange'), 'Arrangement not reapplied');
 print('Stacked/arranged capture, mode reapplication and unstack passed');
 
 // The renderer updates the underlying coordinates without invoking GVfs writes.
-const restoreIconPlacement = loadMethod(
-    'app/desktopGrid.js', 'restoreIconPlacement'
+const applyIconPlacement = loadMethod(
+    'app/desktopGrid.js', 'applyIconPlacement'
 );
 const restoredFile = {
     setCoordinates() {},
@@ -501,6 +506,7 @@ const restoredFile = {
     writeSavedCoordinates() {throw new Error('Restoration wrote GVfs');},
 };
 const restoredGrid = {
+    applyIconPlacement, index: 0,
     _desktopIndex: 0, _monitor: 7, elementSpacing: 2,
     _desktopManager: {layoutManager},
     _container: {put() {}}, _fileItems: new Map(),
@@ -511,7 +517,7 @@ const restoredGrid = {
 layoutManager._gridGeometries = new Map([[0, {
     cellWidth: 80, cellHeight: 100, columnCount: 12, rowCount: 7,
 }]]);
-restoreIconPlacement.call(restoredGrid, restoredFile, 10, 20);
+layoutManager.restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
 assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._savedCoordinates[1] === 60 &&
     restoredFile._monitorIndex === 7,
@@ -897,6 +903,11 @@ print('Secondary-monitor toggle updates policy without moving icons');
 
 // Arrivals while stacked remain positionless until unstack placement settles.
 const deferredMemory = Object.create(LayoutManager.prototype);
+// Whole-list stack recovery uses a rendering fixture; arithmetic is tested
+// separately against the original placement calculations.
+deferredMemory._placeIconOnDesktop = (item, desktop, x, y) => {
+    desktop.addFileItemCloseTo(item, x, y);
+};
 deferredMemory._namespace = 'desktop';
 deferredMemory._currentMonitorConfiguration = {
     key: 'deferred', monitors: [firstMonitor],

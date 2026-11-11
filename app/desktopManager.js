@@ -771,8 +771,11 @@ const DesktopManager = class {
             this._compositeStackList = null;
             this.stackInitialCoordinates = null;
 
-            for (const {fileItem, desktop, position} of placements)
-                desktop.restoreIconPlacement(fileItem, position.x, position.y);
+            for (const {fileItem, desktop, position} of placements) {
+                this.layoutManager.restoreIconPlacement(
+                    fileItem, desktop, position.x, position.y
+                );
+            }
 
             // Occupy remembered positions first; ordinary placement then finds
             // space for newcomers. Stacked newcomers wait until unstacking.
@@ -805,6 +808,13 @@ const DesktopManager = class {
         return {
             desktops: this._desktops,
             preferredDesktop: this.preferredDisplayDesktop,
+            preferences: {
+                startCorner: [...this.Prefs.StartCorner],
+                addVolumesOpposite: this.Prefs.AddVolumesOpposite,
+                freePositionIcons: this.Prefs.freePositionIcons,
+                keepArranged: this.Prefs.keepArranged,
+                keepStacked: this.Prefs.keepStacked,
+            },
         };
     }
 

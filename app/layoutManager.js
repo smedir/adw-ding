@@ -798,7 +798,23 @@ export class LayoutManager {
         }
     }
 
-    calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
+    restoreIconPlacement(fileItem, desktop, localX, localY) {
+        const placement = this._calculateRestoredIconPlacement(
+            desktop.index, localX, localY, desktop.elementSpacing
+        );
+        const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+            localX, localY
+        );
+
+        desktop.applyIconPlacement(fileItem, {
+            ...placement, globalX, globalY,
+            cell: {column: placement.column, row: placement.row},
+            occupancy: {column: placement.column, row: placement.row,
+                overlapping: true},
+        });
+    }
+
+    _calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
         const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
         const [column, row] = this.getCellAtPosition(gridIndex, x, y);
 
@@ -1495,8 +1511,7 @@ export class LayoutManager {
     // the existing coupling, not a requirement for future algorithms.
 
     placeFilesOnDesktop(fileList, placementContext) {
-        const {desktops, preferredDesktop} =
-            placementContext;
+        const {desktops, preferredDesktop, preferences} = placementContext;
 
         if (!preferredDesktop)
             return;
@@ -1526,8 +1541,9 @@ export class LayoutManager {
                     .coordinatesBelongToThisGridWindow(itemX, itemY) &&
                     desktop.isAvailable()) {
                     addedToDesktop = true;
-                    desktop
-                    .addFileItemCloseTo(fileItem, itemX, itemY);
+                    this._placeIconOnDesktop(
+                        fileItem, desktop, itemX, itemY, preferences
+                    );
                     break;
                 }
             }
@@ -1558,7 +1574,9 @@ export class LayoutManager {
             for (let desktop of desktops) {
                 if (desktop.coordinatesBelongToThisGrid(x, y) &&
                     desktop.isAvailable()) {
-                    desktop.addFileItemCloseTo(fileItem, x, y);
+                    this._placeIconOnDesktop(
+                        fileItem, desktop, x, y, preferences
+                    );
                     fileItem.dropCoordinates = null;
                     addedToDesktop = true;
                     break;
@@ -1591,7 +1609,9 @@ export class LayoutManager {
             let assigned = false;
             if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
                 preferredDesktop.isAvailable()) {
-                preferredDesktop.addFileItemCloseTo(fileItem, x, y);
+                this._placeIconOnDesktop(
+                    fileItem, preferredDesktop, x, y, preferences
+                );
                 assigned = true;
             }
 
@@ -1759,7 +1779,54 @@ export class LayoutManager {
         return closestDesktop;
     }
 
-    findAvailableCell(gridIndex, fileItem, localX, localY, {
+    _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {
+        if (desktop._destroying)
+            return;
+
+        const placement = this._calculateIconPlacement(
+            fileItem, desktop, globalX, globalY, preferences
+        );
+        desktop.applyIconPlacement(fileItem, placement);
+    }
+
+    _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {
+        const [localX, localY] = desktop._coordinatesGlobalToLocal(
+            globalX, globalY
+        );
+        const [column, row] = this._findAvailableCell(
+            desktop.index, fileItem, localX, localY, {
+                startCorner: preferences.startCorner,
+                reverseHorizontal: fileItem.isDrive &&
+                    preferences.addVolumesOpposite,
+            }
+        );
+        const placement = this._calculateItemPlacement(desktop.index, {
+            localX, localY, column, row,
+            savedCoordinates: fileItem.savedCoordinates,
+            freePositionIcons: preferences.freePositionIcons,
+            keepArranged: preferences.keepArranged,
+            keepStacked: preferences.keepStacked,
+            spacing: desktop.elementSpacing,
+        });
+
+        if (placement.snappedToGrid || placement.positionAdjusted) {
+            [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+                placement.localX, placement.localY
+            );
+        }
+
+        // Frame data is independent of GTK. Cell annotations and occupancy
+        // instructions preserve the existing renderer bookkeeping for now.
+        return {
+            ...placement, globalX, globalY,
+            cell: placement.snappedToGrid
+                ? {column: placement.column, row: placement.row} : null,
+            occupancy: {column: placement.column, row: placement.row,
+                overlapping: !placement.snappedToGrid},
+        };
+    }
+
+    _findAvailableCell(gridIndex, fileItem, localX, localY, {
         startCorner, reverseHorizontal,
     }) {
         // The current algorithm scans from the configured corner only for
@@ -1828,7 +1895,7 @@ export class LayoutManager {
         return [closestColumn, closestRow];
     }
 
-    calculateItemPlacement(gridIndex, {
+    _calculateItemPlacement(gridIndex, {
         localX, localY, column, row, savedCoordinates,
         freePositionIcons, keepArranged, keepStacked, spacing,
     }) {
@@ -1888,7 +1955,7 @@ export class LayoutManager {
     }
 
     _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
-        {desktops}) {
+        {desktops, preferences}) {
         for (let fileItem of fileList) {
             let desktopX;
             let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
@@ -1908,8 +1975,8 @@ export class LayoutManager {
                 desktopX = newDesktop.gridGlobalRectangle.x;
                 desktopY = newDesktop.gridGlobalRectangle.y;
 
-                newDesktop.addFileItemCloseTo(
-                    fileItem, desktopX, desktopY
+                this._placeIconOnDesktop(
+                    fileItem, newDesktop, desktopX, desktopY, preferences
                 );
                 fileItem.dropCoordinates = null;
             } else {
