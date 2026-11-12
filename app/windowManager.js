@@ -412,7 +412,6 @@ const WindowManager = class {
 
             monitorsByIndex[geometry.monitorIndex] = Object.freeze({
                 monitorIndex: geometry.monitorIndex,
-                reportedGeometry: Object.freeze({...geometry}),
                 globalOrigin: Object.freeze({x: geometry.x, y: geometry.y}),
                 reportedSize: Object.freeze({
                     width: geometry.width, height: geometry.height,
@@ -803,7 +802,6 @@ const WindowManager = class {
     //         monitorsByIndex: {
     //             [monitorIndex]: {
     //                 monitorIndex,
-    //                 reportedGeometry: {...originalGeometryRecord},
     //                 globalOrigin: {x, y},
     //                 reportedSize: {width, height},
     //                 logicalSize: {width, height},

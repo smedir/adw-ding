@@ -1688,9 +1688,117 @@ export class LayoutManager {
         return orderedFiles;
     }
 
+    // Geometry transformation
+    // Adapt the complete icon list before sequential placement. Transition
+    // Geometry is available through placementContext.geometryTransition;
+    // source/destination layouts through this.layoutTransition. The existing
+    // transforms still use runtime positions and legacy flags.
+
+    _transformLayout(fileList, placementContext, transition) {
+        const {desktops, preferences} = placementContext;
+
+        if (transition.redisplay || transition.initialRead) {
+            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
+            this._recomputeWindowPositions(fileList, placementContext);
+        }
+
+        // Preserve relative cells when grid sizing changes in snapped mode.
+        if (transition.gridschanged && !preferences.freePositionIcons)
+            this._recomputeGridPositions(fileList, desktops);
+
+    }
+
+    _recomputeWindowPositions(fileList, {
+        desktops, preferredDesktop,
+    }) {
+        if (!desktops.length)
+            return;
+
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates == null)
+                return;
+            if (fileItem._normalCoordinates == null) {
+                fileItem.savedCoordinates = null;
+                return;
+            }
+            if (fileItem._monitorIndex == null)
+                return;
+
+            // Existing icons belong to their established monitor. Secondary
+            // preference and primary designation do not relocate them.
+            let desktop = desktops.find(surface =>
+                surface.monitorIndex === fileItem._monitorIndex);
+
+            // reassingn to new monitor, prior monitor not available
+            if (!desktop)
+                desktop = preferredDesktop;
+
+            // if any error, leave unmapped to new monitor, placement algorithm
+            //  will find placement from the old global position
+            if (!desktop)
+                return;
+
+            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
+
+            // recompute coordinates for the new monitor
+            const x = fileItem._normalCoordinates[0];
+            const y = fileItem._normalCoordinates[1];
+            const [newlocalX, newlocalY] =
+                desktop.setNormalizedCoordinates(x, y);
+            const [newGlobalX, newGlobalY] =
+                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
+            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
+        });
+    }
+
+    _recomputeGridPositions(fileList, desktops) {
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates === null)
+                return;
+
+            if (fileItem._monitorIndex == null)
+                return;
+
+            const column = fileItem.column;
+            const row = fileItem.row;
+
+            if (column == null || row == null)
+                return;
+
+            const index = fileItem._monitorIndex;
+            const [desktop] = desktops.filter(d => {
+                return d.monitorIndex === index;
+            });
+
+            if (!desktop)
+                return;
+
+            const [newGlobalX, newGlobalY] =
+                this._recomputeGridPosition(desktop, column, row);
+
+            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
+        });
+    }
+
+    _recomputeGridPosition(desktop, column, row) {
+        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
+
+        // Preserve the strict bounds check and window-origin fallback.
+        // Equality and negative indices retain the original cell arithmetic.
+        if (column > columnCount || row > rowCount) {
+            const {x, y} = desktop.windowGlobalRectangle;
+            return [x, y];
+        }
+
+        const [localX, localY] = this.getCellLocalPosition(
+            desktop.index, column, row
+        );
+        return desktop.coordinatesLocalToGlobal(localX, localY);
+    }
+
     // Current placement algorithm — sequential placement
     // Place known, dropped and new icons in sequence. Keep monitor selection,
-    // transformations, cell search, snapping and freeform decisions together.
+    // cell search, snapping and freeform decisions together.
     // Apply and reserve each result before calculating the next item.
     // This sequential order is not required of future algorithms.
 
@@ -1718,14 +1826,7 @@ export class LayoutManager {
     placeFilesOnDesktop(fileList, placementContext, transition = {}) {
         const {desktops, preferredDesktop, preferences} = placementContext;
 
-        if (transition.redisplay || transition.initialRead) {
-            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
-            this._recomputeWindowPositions(fileList, placementContext);
-        }
-
-        // Preserve relative cells when grid sizing changes in snapped mode.
-        if (transition.gridschanged && !preferences.freePositionIcons)
-            this._recomputeGridPositions(fileList, desktops);
+        this._transformLayout(fileList, placementContext, transition);
 
         // A remembered destination is authoritative after adaptation. Do not
         // transform or recompute its cell again during this transition.
@@ -1934,94 +2035,6 @@ export class LayoutManager {
         // special files keep their coordinates and precede ordinary files.
         return sortSpecialFolders
             ? fileList : [...specialFiles, ...otherFiles];
-    }
-
-    _recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop,
-    }) {
-        if (!desktops.length)
-            return;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates == null)
-                return;
-            if (fileItem._normalCoordinates == null) {
-                fileItem.savedCoordinates = null;
-                return;
-            }
-            if (fileItem._monitorIndex == null)
-                return;
-
-            // Existing icons belong to their established monitor. Secondary
-            // preference and primary designation do not relocate them.
-            let desktop = desktops.find(surface =>
-                surface.monitorIndex === fileItem._monitorIndex);
-
-            // reassingn to new monitor, prior monitor not available
-            if (!desktop)
-                desktop = preferredDesktop;
-
-            // if any error, leave unmapped to new monitor, placement algorithm
-            //  will find placement from the old global position
-            if (!desktop)
-                return;
-
-            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
-
-            // recompute coordinates for the new monitor
-            const x = fileItem._normalCoordinates[0];
-            const y = fileItem._normalCoordinates[1];
-            const [newlocalX, newlocalY] =
-                desktop.setNormalizedCoordinates(x, y);
-            const [newGlobalX, newGlobalY] =
-                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
-            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
-        });
-    }
-
-    _recomputeGridPositions(fileList, desktops) {
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                this._recomputeGridPosition(desktop, column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
-    }
-
-    _recomputeGridPosition(desktop, column, row) {
-        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
-
-        // Preserve the strict bounds check and window-origin fallback.
-        // Equality and negative indices retain the original cell arithmetic.
-        if (column > columnCount || row > rowCount) {
-            const {x, y} = desktop.windowGlobalRectangle;
-            return [x, y];
-        }
-
-        const [localX, localY] = this.getCellLocalPosition(
-            desktop.index, column, row
-        );
-        return desktop.coordinatesLocalToGlobal(localX, localY);
     }
 
     _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {

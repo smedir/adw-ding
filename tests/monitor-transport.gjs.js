@@ -128,7 +128,8 @@ let failure = null;
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
-    finishStorageRead({version: 1, profiles: []});
+    finishStorageRead({version: 1, profiles: [],
+        lastActiveProfileKeysByNamespace: {}});
     await storageReady;
     const pendingWrite = layoutManager._savePendingProfiles();
     const changed = new GLib.Variant('av', [

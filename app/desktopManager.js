@@ -775,6 +775,7 @@ const DesktopManager = class {
     _getIconPlacementContext() {
         // Temporary renderer adapters while ordinary placement migrates.
         return {
+            geometryTransition: this.windowManager.geometryTransition,
             desktops: this._desktops,
             preferredDesktop: this.preferredDisplayDesktop,
             preferences: {
