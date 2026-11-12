@@ -41,6 +41,7 @@ export class LayoutManager {
         this._profiles = new Map();
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
+        this._layoutTransition = null;
 
         // Live geometry and occupancy shared with DesktopGrid.
         this._gridGeometries = new Map();
@@ -150,6 +151,30 @@ export class LayoutManager {
 
     _registerCurrentProfile() {
         const profileKey = this._currentMonitorConfiguration.key;
+
+        if (this._layoutTransition?.destination.profileKey !== profileKey) {
+            const previousProfileKey =
+                this._layoutTransition?.destination.profileKey;
+            const previousLayout =
+                this._rememberedLayouts.get(previousProfileKey);
+            const sourceLayout = previousLayout?.namespace === this._namespace
+                ? previousLayout : null;
+            const destinationLayout =
+                this._rememberedLayouts.get(profileKey) ?? null;
+
+            this._layoutTransition = Object.freeze({
+                source: sourceLayout ? Object.freeze({
+                    profileKey: previousProfileKey,
+                    layout: sourceLayout,
+                }) : null,
+                destination: Object.freeze({
+                    profileKey,
+                    layout: destinationLayout,
+                }),
+                requiresTransformation:
+                    sourceLayout !== null && destinationLayout === null,
+            });
+        }
 
         // Seed unseen configurations only. Returning to a known key retains
         // its remembered data, including placements loaded from disk.
@@ -486,6 +511,24 @@ export class LayoutManager {
 
     async waitForProfiles() {
         await this._loadProfilesPromise;
+
+        // Resolve the already selected destination against loaded memory.
+        // Geometry arriving later selects directly from that same memory.
+        const transition = this._layoutTransition;
+        const destinationLayout = transition &&
+            this._rememberedLayouts.get(transition.destination.profileKey);
+
+        if (destinationLayout &&
+            destinationLayout !== transition.destination.layout) {
+            this._layoutTransition = Object.freeze({
+                ...transition,
+                destination: Object.freeze({
+                    profileKey: transition.destination.profileKey,
+                    layout: destinationLayout,
+                }),
+                requiresTransformation: false,
+            });
+        }
     }
 
     stopLayoutManager() {
@@ -2168,6 +2211,20 @@ export class LayoutManager {
 
     // Getters and setters
     // Expose remembered profile data separately from live monitor enumeration.
+
+    // Null before profile selection. Frozen references selected at transition:
+    // {
+    //     source: null | {profileKey, layout},
+    //     destination: {profileKey, layout: null | rememberedLayout},
+    //     requiresTransformation: boolean,
+    // }
+    // An unseen destination with no source uses ordinary initial placement.
+    // Same-key geometry updates retain the selection. Later reconciliation
+    // does not replace these snapshots; rememberedLayout exposes live memory.
+    // Startup last-active selection will be added with its persistence.
+    get layoutTransition() {
+        return this._layoutTransition;
+    }
 
     get rememberedLayout() {
         return this._rememberedLayouts.get(

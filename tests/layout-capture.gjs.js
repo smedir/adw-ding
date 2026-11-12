@@ -910,6 +910,8 @@ const startupWidgets = {
         }}}),
     }},
     async loadState(state) {
+        // Profile readiness is enforced inside the state-loading path.
+        await this._desktopManager.layoutManager.waitForProfiles();
         const instance = state.instances[0];
         assert(state === startupWidgetState &&
             instance.config.keep && instance.pinned,
