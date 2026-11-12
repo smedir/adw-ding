@@ -462,7 +462,7 @@ for (const secondary of [false, true]) {
 }
 print('Established monitors retained; new/arranged items use preference');
 
-// Preparation uses existing transition flags, in the original order.
+// An unseen target with a source keeps the existing transformation order.
 for (const initialRead of [false, true]) {
     for (const redisplay of [false, true]) {
         for (const gridschanged of [false, true]) {
@@ -471,6 +471,11 @@ for (const initialRead of [false, true]) {
                 const preparationManager = Object.create(
                     LayoutManager.prototype
                 );
+                preparationManager._layoutTransition = {
+                    requiresTransformation: true,
+                };
+                preparationManager._currentMonitorConfiguration = {key: 'new'};
+                preparationManager._rememberedLayouts = new Map();
                 preparationManager.applyRememberedIconPositions = () =>
                     events.push('profile');
                 preparationManager._sortFilesByCurrentPosition = () =>
@@ -481,6 +486,7 @@ for (const initialRead of [false, true]) {
                     events.push('grid');
                 const context = {
                     desktops: [], primaryMonitorIndex: null,
+                    geometryTransition: {},
                     preferences: {
                         freePositionIcons, startCorner: [false, false],
                     },
@@ -501,6 +507,7 @@ for (const initialRead of [false, true]) {
 
                 events.length = 0;
                 context.operationFlags = {};
+                context.geometryTransition = null;
                 preparationManager.placeFilesOnDesktop([], context);
 
                 if (events.length)
@@ -511,6 +518,41 @@ for (const initialRead of [false, true]) {
     }
 }
 print('Transition preparation order and ordinary placement isolation passed');
+
+// Profile selection gates entry; the transform itself need not restore targets.
+const entryManager = Object.create(LayoutManager.prototype);
+entryManager._currentMonitorConfiguration = {key: 'target'};
+entryManager._rememberedLayouts = new Map();
+entryManager.applyRememberedIconPositions = () => {};
+let transformations = 0;
+entryManager._transformLayout = () => {transformations++;};
+const entryContext = {
+    desktops: [], primaryMonitorIndex: null, preferences: {},
+    operationFlags: {redisplay: true}, geometryTransition: {},
+};
+entryManager._layoutTransition = {requiresTransformation: false};
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations)
+    throw new Error('No-source initial placement entered transformation');
+entryManager._layoutTransition = {requiresTransformation: true};
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations !== 1)
+    throw new Error('Unseen geometry target did not enter transformation');
+entryManager._rememberedLayouts.set('target', {});
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations !== 1)
+    throw new Error('Established target was transformed again');
+entryManager._rememberedLayouts.clear();
+entryContext.geometryTransition = null;
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations !== 1)
+    throw new Error('Ordinary redraw entered transformation');
+entryContext.operationFlags = {initialRead: true};
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations !== 2)
+    throw new Error('Unseen startup target did not enter transformation');
+print('Transformation entry follows source, destination and request selection');
+
 
 // Cell recomputation preserves bounds, remainder pixels and window fallback.
 const cellManager = Object.create(LayoutManager.prototype);

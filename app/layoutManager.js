@@ -1827,10 +1827,17 @@ export class LayoutManager {
             desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
         );
 
-        this._transformLayout(fileList, placementContext, preferredDesktop);
+        // Only adapt an unseen destination with a source to transform.
+        // Check live memory too: reconciliation may already have established
+        // the destination since layoutTransition was selected.
+        if ((operationFlags.initialRead ||
+            placementContext.geometryTransition) &&
+            this.layoutTransition?.requiresTransformation &&
+            !this.rememberedLayout) {
+            this._transformLayout(fileList, placementContext, preferredDesktop);
+        }
 
-        // A remembered destination is authoritative after adaptation. Do not
-        // transform or recompute its cell again during this operation.
+        // Restore known positions; assign fresh items sequentially.
         if (operationFlags.redisplay || operationFlags.initialRead ||
             operationFlags.monitorschanged || operationFlags.gridschanged)
             this.applyRememberedIconPositions(fileList, desktops);
