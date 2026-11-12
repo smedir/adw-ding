@@ -1689,28 +1689,26 @@ export class LayoutManager {
     }
 
     // Geometry transformation
-    // Adapt the complete icon list before sequential placement. Transition
+    // Adapt the complete icon list before sequential placement.
     // Geometry is available through placementContext.geometryTransition;
     // source/destination layouts through this.layoutTransition. The existing
-    // transforms still use runtime positions and legacy flags.
+    // transforms still use runtime positions and operation flags.
 
-    _transformLayout(fileList, placementContext, transition) {
-        const {desktops, preferences} = placementContext;
+    _transformLayout(fileList, placementContext, preferredDesktop) {
+        const {desktops, preferences, operationFlags = {}} = placementContext;
 
-        if (transition.redisplay || transition.initialRead) {
+        if (operationFlags.redisplay || operationFlags.initialRead) {
             this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
-            this._recomputeWindowPositions(fileList, placementContext);
+            this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
         }
 
         // Preserve relative cells when grid sizing changes in snapped mode.
-        if (transition.gridschanged && !preferences.freePositionIcons)
+        if (operationFlags.gridschanged && !preferences.freePositionIcons)
             this._recomputeGridPositions(fileList, desktops);
 
     }
 
-    _recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop,
-    }) {
+    _recomputeWindowPositions(fileList, desktops, preferredDesktop) {
         if (!desktops.length)
             return;
 
@@ -1821,17 +1819,20 @@ export class LayoutManager {
         return preparedFiles;
     }
 
-    // Transition flags come from the existing window update path. Calls
-    // without them, including drag placement, skip geometry preparation.
-    placeFilesOnDesktop(fileList, placementContext, transition = {}) {
-        const {desktops, preferredDesktop, preferences} = placementContext;
+    // Calls without operation flags skip geometry preparation.
+    placeFilesOnDesktop(fileList, placementContext) {
+        const {desktops, primaryMonitorIndex, preferences,
+            operationFlags = {}} = placementContext;
+        const preferredDesktop = this.getPreferredDesktop(
+            desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
+        );
 
-        this._transformLayout(fileList, placementContext, transition);
+        this._transformLayout(fileList, placementContext, preferredDesktop);
 
         // A remembered destination is authoritative after adaptation. Do not
-        // transform or recompute its cell again during this transition.
-        if (transition.redisplay || transition.initialRead ||
-            transition.monitorschanged || transition.gridschanged)
+        // transform or recompute its cell again during this operation.
+        if (operationFlags.redisplay || operationFlags.initialRead ||
+            operationFlags.monitorschanged || operationFlags.gridschanged)
             this.applyRememberedIconPositions(fileList, desktops);
 
         if (!preferredDesktop)

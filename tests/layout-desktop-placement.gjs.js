@@ -252,7 +252,7 @@ migratedMethods._recomputeGridPositions = function () {
 };
 migratedMethods._recomputeWindowPositions = function () {
     this.layoutManager._recomputeWindowPositions(
-        this._displayList, this._getIconPlacementContext()
+        this._displayList, this._desktops, this.preferredDisplayDesktop
     );
 };
 const layoutManager = Object.create(LayoutManager.prototype);
@@ -357,8 +357,9 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
     });
     layoutManager._hasAvailableCell = index =>
         desktops[index].isAvailable();
-    const preferredDesktop = desktops[secondary ? 1 : primaryIndex] ??
-        desktops[0];
+    const preferredDesktop = layoutManager.getPreferredDesktop(
+        desktops, primaryIndex, secondary
+    );
     return {
         ...methods, layoutManager, _desktops: desktops, _displayList: items,
         preferredDisplayDesktop: preferredDesktop,
@@ -367,7 +368,8 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             showOnSecondaryMonitor: secondary, StartCorner: [false, false],
         },
         Enums: {StoredCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2}},
-        windowManager: {getClosestDesktop: x => {
+        windowManager: {primaryMonitorIndex: primaryIndex,
+            getClosestDesktop: x => {
             return desktops.find(desktop => desktop.isAvailable()) ?? null;
         }},
         events,
@@ -478,13 +480,13 @@ for (const initialRead of [false, true]) {
                 preparationManager._recomputeGridPositions = () =>
                     events.push('grid');
                 const context = {
-                    desktops: [], preferredDesktop: null,
+                    desktops: [], primaryMonitorIndex: null,
                     preferences: {
                         freePositionIcons, startCorner: [false, false],
                     },
                 };
-                preparationManager.placeFilesOnDesktop([], context,
-                    {initialRead, redisplay, gridschanged});
+                context.operationFlags = {initialRead, redisplay, gridschanged};
+                preparationManager.placeFilesOnDesktop([], context);
                 const expected = initialRead || redisplay
                     ? ['sort', 'window'] : [];
 
@@ -498,6 +500,7 @@ for (const initialRead of [false, true]) {
                     throw new Error('Transition preparation changed order');
 
                 events.length = 0;
+                context.operationFlags = {};
                 preparationManager.placeFilesOnDesktop([], context);
 
                 if (events.length)
