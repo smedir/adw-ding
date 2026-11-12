@@ -1691,10 +1691,12 @@ export class LayoutManager {
     // Geometry transformation
     // Adapt the complete icon list before sequential placement.
     // Geometry is available through placementContext.geometryTransition;
-    // source/destination layouts through this.layoutTransition. The existing
-    // transforms still use runtime positions and operation flags.
+    // sourceLayout is the selected remembered arrangement. The existing
+    // transforms still use runtime positions; source-based mapping follows.
 
-    _transformLayout(fileList, placementContext, preferredDesktop) {
+    _transformLayout(fileList, sourceLayout, placementContext,
+        preferredDesktop) {
+
         const {desktops, preferences, operationFlags = {}} = placementContext;
 
         if (operationFlags.redisplay || operationFlags.initialRead) {
@@ -1834,7 +1836,10 @@ export class LayoutManager {
             placementContext.geometryTransition) &&
             this.layoutTransition?.requiresTransformation &&
             !this.rememberedLayout) {
-            this._transformLayout(fileList, placementContext, preferredDesktop);
+            this._transformLayout(
+                fileList, this.layoutTransition.source.layout,
+                placementContext, preferredDesktop
+            );
         }
 
         // Restore known positions; assign fresh items sequentially.

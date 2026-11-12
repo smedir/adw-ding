@@ -472,7 +472,7 @@ for (const initialRead of [false, true]) {
                     LayoutManager.prototype
                 );
                 preparationManager._layoutTransition = {
-                    requiresTransformation: true,
+                    source: {layout: {}}, requiresTransformation: true,
                 };
                 preparationManager._currentMonitorConfiguration = {key: 'new'};
                 preparationManager._rememberedLayouts = new Map();
@@ -525,7 +525,13 @@ entryManager._currentMonitorConfiguration = {key: 'target'};
 entryManager._rememberedLayouts = new Map();
 entryManager.applyRememberedIconPositions = () => {};
 let transformations = 0;
-entryManager._transformLayout = () => {transformations++;};
+const selectedSourceLayout = {};
+entryManager._transformLayout = (_files, sourceLayout) => {
+    if (sourceLayout !== selectedSourceLayout)
+        throw new Error('Transformation did not receive the selected source');
+
+    transformations++;
+};
 const entryContext = {
     desktops: [], primaryMonitorIndex: null, preferences: {},
     operationFlags: {redisplay: true}, geometryTransition: {},
@@ -534,7 +540,9 @@ entryManager._layoutTransition = {requiresTransformation: false};
 entryManager.placeFilesOnDesktop([], entryContext);
 if (transformations)
     throw new Error('No-source initial placement entered transformation');
-entryManager._layoutTransition = {requiresTransformation: true};
+entryManager._layoutTransition = {
+    source: {layout: selectedSourceLayout}, requiresTransformation: true,
+};
 entryManager.placeFilesOnDesktop([], entryContext);
 if (transformations !== 1)
     throw new Error('Unseen geometry target did not enter transformation');
