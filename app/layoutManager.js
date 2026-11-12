@@ -1698,6 +1698,30 @@ export class LayoutManager {
         preferredDesktop) {
 
         const {desktops, preferences, operationFlags = {}} = placementContext;
+        const destinationMonitorIndices = this._resolveSourceMonitorIndices(
+            sourceLayout, preferredDesktop
+        );
+        this._normalizeSourceIconCoordinates(
+            fileList, sourceLayout, destinationMonitorIndices
+        );
+
+        if (operationFlags.redisplay || operationFlags.initialRead) {
+            this._sortFilesByCurrentPosition(
+                fileList, preferences.startCorner
+            );
+            this._recomputeWindowPositions(
+                fileList, desktops, preferredDesktop
+            );
+        }
+
+        // Preserve relative cells when grid sizing changes in snapped mode.
+        if (operationFlags.gridschanged && !preferences.freePositionIcons)
+            this._remapIconsToGridCells(fileList, desktops);
+
+    }
+
+    // Resolve saved monitor references to current indices before normalization.
+    _resolveSourceMonitorIndices(sourceLayout, preferredDesktop) {
         const currentMonitors = this._currentMonitorConfiguration.monitors;
         const sourceMonitors = Object.entries(sourceLayout.monitors);
         const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
@@ -1725,6 +1749,13 @@ export class LayoutManager {
                 : preferredDesktop?.monitorIndex);
         });
 
+        return destinationMonitorIndices;
+    }
+
+    // Seed positions and normalized coordinates without changing source memory.
+    _normalizeSourceIconCoordinates(fileList, sourceLayout,
+        destinationMonitorIndices) {
+
         for (const fileItem of fileList) {
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
             const monitorIndex = sourcePosition &&
@@ -1749,20 +1780,6 @@ export class LayoutManager {
                 monitorIndex,
             ];
         }
-
-        if (operationFlags.redisplay || operationFlags.initialRead) {
-            this._sortFilesByCurrentPosition(
-                fileList, preferences.startCorner
-            );
-            this._recomputeWindowPositions(
-                fileList, desktops, preferredDesktop
-            );
-        }
-
-        // Preserve relative cells when grid sizing changes in snapped mode.
-        if (operationFlags.gridschanged && !preferences.freePositionIcons)
-            this._remapIconsToGridCells(fileList, desktops);
-
     }
 
     // Compare whole logical groups, including every mirrored physical member.
