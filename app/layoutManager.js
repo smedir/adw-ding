@@ -42,6 +42,7 @@ export class LayoutManager {
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
         this._layoutTransition = null;
+        this._lastActiveProfileKeysByNamespace = {};
 
         // Live geometry and occupancy shared with DesktopGrid.
         this._gridGeometries = new Map();
@@ -154,7 +155,8 @@ export class LayoutManager {
 
         if (this._layoutTransition?.destination.profileKey !== profileKey) {
             const previousProfileKey =
-                this._layoutTransition?.destination.profileKey;
+                this._layoutTransition?.destination.profileKey ??
+                this._lastActiveProfileKeysByNamespace[this._namespace];
             const previousLayout =
                 this._rememberedLayouts.get(previousProfileKey);
             const sourceLayout = previousLayout?.namespace === this._namespace
@@ -470,6 +472,11 @@ export class LayoutManager {
 
         // Repeated capture must not replace an established arrangement with
         // temporary adaptations. Intentional edits will have their own path.
+        if (this._lastActiveProfileKeysByNamespace[this._namespace] !== snapshot.key) {
+            this._lastActiveProfileKeysByNamespace[this._namespace] = snapshot.key;
+            this._queueSave();
+        }
+
         if (this._rememberedLayouts.has(snapshot.key))
             return;
 
@@ -515,18 +522,33 @@ export class LayoutManager {
         // Resolve the already selected destination against loaded memory.
         // Geometry arriving later selects directly from that same memory.
         const transition = this._layoutTransition;
-        const destinationLayout = transition &&
-            this._rememberedLayouts.get(transition.destination.profileKey);
 
-        if (destinationLayout &&
-            destinationLayout !== transition.destination.layout) {
+        if (!transition)
+            return;
+
+        const destinationLayout = this._rememberedLayouts.get(
+            transition.destination.profileKey
+        ) ?? null;
+        const sourceProfileKey = this._lastActiveProfileKeysByNamespace[
+            this._namespace
+        ];
+        const sourceLayout = sourceProfileKey !==
+            transition.destination.profileKey
+            ? this._rememberedLayouts.get(sourceProfileKey) : null;
+        const source = transition.source ?? (sourceLayout ? Object.freeze({
+            profileKey: sourceProfileKey, layout: sourceLayout,
+        }) : null);
+
+        if (destinationLayout !== transition.destination.layout ||
+            source !== transition.source) {
             this._layoutTransition = Object.freeze({
-                ...transition,
+                source,
                 destination: Object.freeze({
                     profileKey: transition.destination.profileKey,
                     layout: destinationLayout,
                 }),
-                requiresTransformation: false,
+                requiresTransformation:
+                    source !== null && destinationLayout === null,
             });
         }
     }
@@ -613,6 +635,11 @@ export class LayoutManager {
             }
         }
 
+        this._lastActiveProfileKeysByNamespace = {
+            ...savedState?.lastActiveProfileKeysByNamespace,
+            ...this._lastActiveProfileKeysByNamespace,
+        };
+
         if (hasNewProfiles || hasRuntimeLayouts)
             this._queueSave();
         else
@@ -680,6 +707,20 @@ export class LayoutManager {
             loadedProfiles.set(expectedKey, this._freezeSavedValue({
                 ...savedProfile, placements: placements ?? {},
             }));
+        }
+
+        const activeKeys = savedState.lastActiveProfileKeysByNamespace;
+
+        if (!activeKeys || typeof activeKeys !== 'object' ||
+            Array.isArray(activeKeys))
+            throw new Error('Invalid last-active profile keys');
+
+        for (const [namespace, profileKey] of Object.entries(activeKeys)) {
+            const profile = loadedProfiles.get(profileKey);
+
+            if (profile?.namespace !== namespace || !profile.placements?.icons)
+                throw new Error('Invalid last-active profile reference');
+
         }
 
         return loadedProfiles;
@@ -756,6 +797,9 @@ export class LayoutManager {
 
             const savedState = {
                 version: 2,
+                // Namespace -> last settled profile key table.
+                lastActiveProfileKeysByNamespace:
+                    {...this._lastActiveProfileKeysByNamespace},
                 profiles: Array.from(
                     pendingSave.profiles.values(), profile =>
                         this._rememberedLayouts.get(profile.key) ?? {
@@ -2221,7 +2265,7 @@ export class LayoutManager {
     // An unseen destination with no source uses ordinary initial placement.
     // Same-key geometry updates retain the selection. Later reconciliation
     // does not replace these snapshots; rememberedLayout exposes live memory.
-    // Startup last-active selection will be added with its persistence.
+    // Startup sources use the last settled profile saved for this namespace.
     get layoutTransition() {
         return this._layoutTransition;
     }
