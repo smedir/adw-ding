@@ -600,10 +600,12 @@ const physicalMember = connector => ({
 const sourceLayout = {
     monitors: {
         m0: {width: 1920, height: 1080,
-            members: [physicalMember('DP-1'), physicalMember('HDMI-1')]},
-        m1: {width: 1920, height: 1080, members: [physicalMember('eDP-1')]},
+            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('DP-1'), physicalMember('HDMI-1')]},
+        m1: {width: 1920, height: 1080,
+            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('eDP-1')]},
     },
-    placements: {icons: {a: {monitor: 'm0'}, b: {monitor: 'm1'}}},
+    placements: {icons: {a: {monitor: 'm0', x: 900, y: 250},
+        b: {monitor: 'm1', x: 450, y: 500}}},
 };
 const preferredDesktop = {monitorIndex: 7};
 const correspondenceContext = {
@@ -633,13 +635,16 @@ for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
     };
     const files = ['a', 'b', 'new'].map(uri => ({
         uri, _monitorIndex: 0,
-        set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+        set savedCoordinates(position) {
+            this._monitorIndex = position?.[4] ?? null;
+        },
     }));
     transformedIndices.length = 0;
     correspondenceManager._transformLayout(
         files, sourceLayout, correspondenceContext, preferredDesktop
     );
-    const expectedIndices = scenario === 'renumbered' ? [2, 7, 0] : [7, 7, 0];
+    const expectedIndices = scenario === 'renumbered'
+        ? [2, 7, null] : [7, 7, null];
 
     if (transformedIndices.length !== 2 || transformedIndices.some(indices =>
         JSON.stringify(indices) !== JSON.stringify(expectedIndices)))
@@ -683,7 +688,7 @@ correspondenceManager._currentMonitorConfiguration = {
 };
 const duplicateFiles = ['a', 'b'].map(uri => ({
     uri, _monitorIndex: 0,
-    set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+    set savedCoordinates(position) {this._monitorIndex = position?.[4] ?? null;},
 }));
 transformedIndices.length = 0;
 correspondenceManager._transformLayout(
@@ -692,3 +697,53 @@ correspondenceManager._transformLayout(
 if (transformedIndices.some(indices => indices.some(index => index !== 7)))
     throw new Error('Source-side ambiguity did not use placement fallback');
 print('Serial hierarchy, incomplete data, mirror groups and ambiguity passed');
+
+// Saved local positions work without runtime state, including shifted origins.
+const sourceMappingManager = Object.create(LayoutManager.prototype);
+sourceMappingManager._sortFilesByCurrentPosition = () => {};
+sourceMappingManager._currentMonitorConfiguration = {monitors: [
+    {monitorIndex: 2, members: sourceLayout.monitors.m0.members},
+    {monitorIndex: 7, members: sourceLayout.monitors.m1.members},
+]};
+const mappingSurfaces = [
+    {monitorIndex: 2,
+        setNormalizedCoordinates: (x, y) => [x * 900, y * 600],
+        coordinatesLocalToGlobal: (x, y) => [x - 480, y + 40]},
+    {monitorIndex: 7,
+        setNormalizedCoordinates: (x, y) => [x * 600, y * 400],
+        coordinatesLocalToGlobal: (x, y) => [x + 1000, y + 100]},
+];
+const sourceBeforeMapping = JSON.stringify(sourceLayout);
+for (const coldStartup of [false, true]) {
+    const files = ['a', 'b', 'new'].map(uri => ({
+        uri, column: null, row: null, dropCoordinates: [12, 34],
+        _savedCoordinates: coldStartup ? null : [9999, 9999],
+        _normalCoordinates: coldStartup ? null : [0.99, 0.99],
+        _monitorIndex: coldStartup ? null : 99,
+        get savedCoordinates() {return this._savedCoordinates;},
+        set savedCoordinates(position) {
+            this._savedCoordinates = position?.slice(0, 2) ?? null;
+            this._normalCoordinates = position?.slice(2, 4) ?? null;
+            this._monitorIndex = position?.[4] ?? null;
+        },
+        set temporarySavedPosition(position) {this._savedCoordinates = position;},
+        set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+    }));
+    sourceMappingManager._transformLayout(files, sourceLayout, {
+        desktops: mappingSurfaces,
+        preferences: {freePositionIcons: coldStartup},
+        operationFlags: {initialRead: coldStartup,
+            redisplay: !coldStartup, gridschanged: !coldStartup},
+    }, mappingSurfaces[1]);
+
+    if (JSON.stringify(files.map(file => file.savedCoordinates)) !==
+        JSON.stringify([[-30, 190], [1150, 300], null]))
+        throw new Error('Source mapping used stale runtime/global coordinates');
+
+    if (files[2].dropCoordinates.join() !== '12,34')
+        throw new Error('Unknown icon lost its pending drop');
+
+}
+if (JSON.stringify(sourceLayout) !== sourceBeforeMapping)
+    throw new Error('Transformation mutated remembered source positions');
+print('Source local coordinates map on startup and live changes without mutation');

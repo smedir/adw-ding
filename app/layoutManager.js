@@ -1691,8 +1691,8 @@ export class LayoutManager {
     // Geometry transformation
     // Adapt the complete icon list before sequential placement.
     // Geometry is available through placementContext.geometryTransition;
-    // sourceLayout is the selected remembered arrangement. The existing
-    // transforms still use runtime positions; source-based mapping follows.
+    // Seed normalized coordinates from the selected source arrangement.
+    // Existing coordinate conversion and live grid-cell mapping follow.
 
     _transformLayout(fileList, sourceLayout, placementContext,
         preferredDesktop) {
@@ -1727,13 +1727,27 @@ export class LayoutManager {
 
         for (const fileItem of fileList) {
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
+            const monitorIndex = sourcePosition &&
+                destinationMonitorIndices.get(sourcePosition.monitor);
 
-            if (sourcePosition) {
-                fileItem.temporaryMonitorIndex =
-                    destinationMonitorIndices.get(sourcePosition.monitor) ??
-                    null;
+            // No source means no adaptation. Sequential placement assigns
+            // these items; pending drop destinations remain untouched.
+            if (!sourcePosition || monitorIndex == null) {
+                fileItem.savedCoordinates = null;
+                continue;
             }
 
+            const sourceMonitor = sourceLayout.monitors[sourcePosition.monitor];
+
+            // The existing setter accepts X/Y, normalized X/Y and monitor index.
+            // Source X/Y are temporary; conversion below maps them to the
+            // destination's usable area and current global origin.
+            fileItem.savedCoordinates = [
+                sourcePosition.x, sourcePosition.y,
+                sourcePosition.x / sourceMonitor.usableWidth,
+                sourcePosition.y / sourceMonitor.usableHeight,
+                monitorIndex,
+            ];
         }
 
         if (operationFlags.redisplay || operationFlags.initialRead) {

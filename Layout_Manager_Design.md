@@ -513,7 +513,12 @@ The transformation boundary is in place; placement behavior is unchanged.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
 
-Next, make transformations use the selected source layout for unseen targets.
+For unseen targets, normalized mapping now starts from saved source-local
+positions divided by the source usable dimensions. Destination conversion
+supplies the new usable size and global origin. Icons without source positions
+remain unassigned; the source profile is unchanged. Live grid-cell remapping
+still follows where applicable; historical grid reconstruction is not added.
+
 Known targets restore their memory. Better transformations will improve the
 proposed positions; sorting, stacking and sequential placement remain the
 working display path. Geometry comparison stays in WindowManager, while
