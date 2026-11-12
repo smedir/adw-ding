@@ -30,6 +30,7 @@
  */
 
 import {Gio, GLib} from '../dependencies/gi.js';
+import {WebCola} from '../dependencies/localFiles.js';
 
 export class LayoutManager {
     // Construction and owned state
@@ -1718,6 +1719,7 @@ export class LayoutManager {
         if (operationFlags.gridschanged && !preferences.freePositionIcons)
             this._remapIconsToGridCells(fileList, desktops);
 
+        this._refineAffineLayout(fileList, sourceLayout, desktops, preferences);
     }
 
     // Resolve saved monitor references to current indices before normalization.
@@ -1932,7 +1934,7 @@ export class LayoutManager {
     }
 
     // WebCoLa input preparation
-    // Build one source-surface/destination-surface problem after affine mapping.
+    // Build one destination-surface problem after affine mapping.
     // All node positions are centres in destination usable-area-local pixels.
     // The builders do not alter file items, profiles or the current display.
 
@@ -1945,12 +1947,10 @@ export class LayoutManager {
     // }
     // Boundary guides have fixed: 1 and zero size. Validate their positions
     // after solving; WebCoLa can move them when constraints are infeasible.
-    _createWebColaInput(fileList, sourceLayout, sourceMonitorReference,
-        desktop, preferences) {
+    _createWebColaInput(fileList, sourceLayout, desktop, preferences) {
 
         const nodes = this._createWebColaIconNodes(
-            fileList, sourceLayout, sourceMonitorReference,
-            desktop, preferences.freePositionIcons
+            fileList, sourceLayout, desktop, preferences.freePositionIcons
         );
         const iconCount = nodes.length;
         const width = desktop.normalizedWidth;
@@ -1960,7 +1960,7 @@ export class LayoutManager {
             nodes, sourceLayout
         );
         const constraints = this._createWebColaSurfaceConstraints(
-            nodes, sourceLayout, sourceMonitorReference
+            nodes, sourceLayout
         );
 
         this._addWebColaBoundaryGuides(nodes, width, height);
@@ -1969,8 +1969,8 @@ export class LayoutManager {
             settings: {width, height, maximumIterations: 80}};
     }
 
-    _createWebColaIconNodes(fileList, sourceLayout, sourceMonitorReference,
-        desktop, freePositionIcons) {
+    _createWebColaIconNodes(fileList, sourceLayout, desktop,
+        freePositionIcons) {
 
         const {cellWidth, cellHeight} = this.getGridGeometry(desktop.index);
         const spacing = freePositionIcons ? desktop.elementSpacing : 0;
@@ -1981,7 +1981,7 @@ export class LayoutManager {
         for (const fileItem of fileList) {
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
 
-            if (sourcePosition?.monitor !== sourceMonitorReference ||
+            if (!sourcePosition ||
                 fileItem._monitorIndex !== desktop.monitorIndex ||
                 fileItem.savedCoordinates === null)
                 continue;
@@ -2019,6 +2019,12 @@ export class LayoutManager {
                     return;
 
                 const destination = sourceLayout.placements.icons[other.id];
+
+                // Separate source surfaces do not share a local coordinate
+                // system. Their icons still share destination overlap rules.
+                if (source.monitor !== destination.monitor)
+                    return;
+
                 const dx = destination.x + other.width / 2 -
                     source.x - node.width / 2;
                 const dy = destination.y + other.height / 2 -
@@ -2026,8 +2032,12 @@ export class LayoutManager {
                 const distance = Math.hypot(dx / node.width, dy / node.height);
 
                 if (distance <= 2) {
+                    // Coincident source positions are valid, but WebCoLa
+                    // divides by link length. Allow room for both footprints.
                     neighbours.push({index: otherIndex, distance,
-                        length: Math.hypot(dx, dy)});
+                        length: Math.max(Math.hypot(dx, dy),
+                            Math.min(node.width + other.width,
+                                node.height + other.height) / 2)});
                 }
 
             });
@@ -2055,16 +2065,14 @@ export class LayoutManager {
     // Bounds and firm source edge gaps, as verified in the isolated prototype.
     // Reject incompatible output instead of clamping after the solve;
     // the existing affine result will be the fallback.
-    _createWebColaSurfaceConstraints(nodes, sourceLayout,
-        sourceMonitorReference) {
-
-        const sourceMonitor = sourceLayout.monitors[sourceMonitorReference];
+    _createWebColaSurfaceConstraints(nodes, sourceLayout) {
         const minimumGuide = nodes.length;
         const maximumGuide = nodes.length + 1;
         const constraints = [];
 
         nodes.forEach((node, index) => {
             const sourcePosition = sourceLayout.placements.icons[node.id];
+            const sourceMonitor = sourceLayout.monitors[sourcePosition.monitor];
 
             for (const [axis, size, sourceSize] of [
                 ['x', 'width', sourceMonitor.usableWidth],
@@ -2086,6 +2094,71 @@ export class LayoutManager {
         });
 
         return constraints;
+    }
+
+    // WebCoLa execution and accepted positions
+    // Keep affine file coordinates until a complete surface result is valid.
+
+    _refineAffineLayout(fileList, sourceLayout, desktops, preferences) {
+        for (const desktop of desktops) {
+
+            if (!this._gridGeometries.has(desktop.index))
+                continue;
+
+            try {
+                const input = this._createWebColaInput(
+                    fileList, sourceLayout, desktop, preferences
+                );
+                const positions = this._runWebColaLayout(input);
+
+                if (!positions)
+                    continue;
+
+                for (const position of positions) {
+                    const fileItem = fileList.find(item =>
+                        item.uri === position.id);
+                    fileItem.temporarySavedPosition =
+                        desktop.coordinatesLocalToGlobal(
+                            position.x, position.y
+                        );
+                }
+            } catch (error) {
+                console.error(error,
+                    'WebCoLa failed; keeping affine positions');
+            }
+        }
+    }
+
+    _runWebColaLayout(input) {
+        const {nodes, links, constraints, iconCount, settings} = input;
+
+        if (!iconCount || nodes.slice(0, iconCount).some(node =>
+            !Number.isFinite(node.x) || !Number.isFinite(node.y) ||
+            !Number.isFinite(node.width) || !Number.isFinite(node.height) ||
+            node.width <= 0 || node.height <= 0 ||
+            node.width > settings.width || node.height > settings.height))
+            return null;
+
+        new WebCola.Layout().nodes(nodes).links(links)
+            .linkDistance(link => link.length)
+            .constraints(constraints).avoidOverlaps(true)
+            .handleDisconnected(false).size([settings.width, settings.height])
+            .start(0, 0, settings.maximumIterations, 0, false, false);
+
+        if (!this._isWebColaResultValid(input))
+            return null;
+
+        return nodes.slice(0, iconCount).map(node => ({
+            id: node.id,
+            x: node.x - node.width / 2,
+            y: node.y - node.height / 2,
+        }));
+    }
+
+    _isWebColaResultValid({nodes, iconCount}) {
+        // Sequential placement handles final bounds, snapping and overlaps.
+        return nodes.length === iconCount + 2 && nodes.every(node =>
+            Number.isFinite(node.x) && Number.isFinite(node.y));
     }
 
     // Current placement algorithm — sequential placement

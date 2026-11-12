@@ -17,7 +17,10 @@ const desktop = {
     coordinatesGlobalToLocal: (x, y) => [x + 500, y - 200],
 };
 const sourceLayout = {
-    monitors: {m0: {usableWidth: 1000, usableHeight: 700}},
+    monitors: {
+        m0: {usableWidth: 1000, usableHeight: 700},
+        m1: {usableWidth: 1000, usableHeight: 700},
+    },
     placements: {icons: {
         tl: {monitor: 'm0', x: 10, y: 12},
         tr: {monitor: 'm0', x: 874, y: 10},
@@ -29,7 +32,8 @@ const sourceLayout = {
     }},
 };
 const files = Object.entries(sourceLayout.placements.icons).map(
-    ([uri, position]) => ({uri, _monitorIndex: 2,
+    ([uri, position]) => ({uri,
+        _monitorIndex: position.monitor === 'm0' ? 2 : 3,
         savedCoordinates: [position.x * 0.6 - 500,
             position.y * 400 / 700 + 200]})
 );
@@ -38,7 +42,7 @@ const originalState = JSON.stringify({sourceLayout, files});
 
 for (const freePositionIcons of [true, false]) {
     const input = manager._createWebColaInput(
-        files, sourceLayout, 'm0', desktop, {freePositionIcons}
+        files, sourceLayout, desktop, {freePositionIcons}
     );
     const expectedWidth = freePositionIcons ? 116 : 120;
     const expectedHeight = freePositionIcons ? 96 : 100;
@@ -93,3 +97,95 @@ for (const freePositionIcons of [true, false]) {
         'Source top-left edge attachment was not preserved');
 }
 print('WebCoLa input, footprints, neighbours, bounds and source memory passed');
+
+// Coincident requests must not give the solver a zero desired distance.
+const coincidentSource = {
+    monitors: sourceLayout.monitors,
+    placements: {icons: {
+        a: {monitor: 'm0', x: 320, y: 300},
+        b: {monitor: 'm0', x: 320, y: 300},
+    }},
+};
+const coincidentFiles = files.filter(file => ['a', 'b'].includes(file.uri));
+const coincidentInput = manager._createWebColaInput(
+    coincidentFiles, coincidentSource, desktop, {freePositionIcons: true}
+);
+assert(coincidentInput.links.length === 1 &&
+    coincidentInput.links[0].length === 96,
+    'Coincident source positions need a positive footprint-based distance');
+assert(manager._runWebColaLayout(coincidentInput) !== null,
+    'Coincident source positions should produce valid separated rectangles');
+
+// Integration: affine coordinates are changed only after a valid full solve.
+desktop.coordinatesLocalToGlobal = (x, y) => [x - 500, y + 200];
+function affineFiles() {
+    return files.map(file => ({
+        uri: file.uri, _monitorIndex: file._monitorIndex,
+        savedCoordinates: [...file.savedCoordinates],
+        set temporarySavedPosition(position) {this.savedCoordinates = position;},
+    }));
+}
+const acceptedFiles = affineFiles();
+manager._refineAffineLayout(acceptedFiles, sourceLayout, [desktop],
+    {freePositionIcons: true});
+assert(Math.abs(acceptedFiles[0].savedCoordinates[0] - (-490)) < 0.05 &&
+    Math.abs(acceptedFiles[0].savedCoordinates[1] - 212) < 0.05,
+    'Accepted solver output did not replace affine global coordinates');
+assert(acceptedFiles.at(-1).savedCoordinates.join() === '0,0',
+    'Solver changed an icon without source positions');
+
+// Solver rejection and exceptions both retain every affine position.
+const runSolver = manager._runWebColaLayout;
+for (const solve of [() => null, () => {throw new Error('Test solver failure');}]) {
+    manager._runWebColaLayout = solve;
+    const fallbackFiles = affineFiles();
+    const before = JSON.stringify(fallbackFiles);
+    manager._refineAffineLayout(fallbackFiles, sourceLayout, [desktop],
+        {freePositionIcons: true});
+    assert(JSON.stringify(fallbackFiles) === before,
+        'Failed solver changed affine fallback positions');
+}
+manager._runWebColaLayout = runSolver;
+const narrowDesktop = {...desktop, normalizedWidth: 200, normalizedHeight: 150};
+const infeasibleFiles = affineFiles();
+manager._refineAffineLayout(infeasibleFiles, sourceLayout, [narrowDesktop],
+    {freePositionIcons: true});
+assert(infeasibleFiles.every(file => file.savedCoordinates.every(
+    coordinate => Number.isFinite(coordinate))),
+    'Conflicting boundaries produced unusable placement coordinates');
+
+// Combined fallback surfaces do not create links across unrelated local origins.
+const combinedFiles = affineFiles();
+combinedFiles.find(file => file.uri === 'elsewhere')._monitorIndex = 2;
+const combinedInput = manager._createWebColaInput(combinedFiles, sourceLayout,
+    desktop, {freePositionIcons: true});
+assert(combinedInput.iconCount === 7 && combinedInput.links.every(link =>
+    sourceLayout.placements.icons[combinedInput.nodes[link.source].id].monitor ===
+    sourceLayout.placements.icons[combinedInput.nodes[link.target].id].monitor),
+    'Fallback surfaces were omitted or linked across unrelated origins');
+
+// Reject unusable results; sequential placement settles finite icon positions.
+const validInput = manager._createWebColaInput(files, sourceLayout, desktop,
+    {freePositionIcons: true});
+assert(manager._runWebColaLayout(validInput), 'Valid solve unexpectedly failed');
+for (const corrupt of [
+    input => {input.nodes[0].x = NaN;},
+    input => {input.nodes.pop();},
+]) {
+    const invalidInput = {...validInput,
+        nodes: validInput.nodes.map(node => ({
+            x: node.x, y: node.y, width: node.width, height: node.height,
+        }))};
+    corrupt(invalidInput);
+    assert(!manager._isWebColaResultValid(invalidInput),
+        'Invalid solver result passed validation');
+}
+validInput.nodes[validInput.iconCount].x = 2;
+validInput.nodes[0].x = -100;
+validInput.nodes[1].x = validInput.nodes[0].x;
+validInput.nodes[1].y = validInput.nodes[0].y;
+assert(manager._isWebColaResultValid(validInput),
+    'Finite positions should be left for sequential placement to settle');
+assert(JSON.stringify({sourceLayout, files}) === originalState,
+    'Solver integration mutated source or original affine inputs');
+print('Solver application, invalid results and affine fallbacks passed');
