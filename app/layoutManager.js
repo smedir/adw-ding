@@ -1704,7 +1704,7 @@ export class LayoutManager {
 
         // Preserve relative cells when grid sizing changes in snapped mode.
         if (operationFlags.gridschanged && !preferences.freePositionIcons)
-            this._recomputeGridPositions(fileList, desktops);
+            this._remapIconsToGridCells(fileList, desktops);
 
     }
 
@@ -1749,7 +1749,7 @@ export class LayoutManager {
         });
     }
 
-    _recomputeGridPositions(fileList, desktops) {
+    _remapIconsToGridCells(fileList, desktops) {
         fileList.forEach(fileItem => {
             if (fileItem.savedCoordinates === null)
                 return;
@@ -1772,13 +1772,13 @@ export class LayoutManager {
                 return;
 
             const [newGlobalX, newGlobalY] =
-                this._recomputeGridPosition(desktop, column, row);
+                this._getGlobalPositionForGridCell(desktop, column, row);
 
             fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
         });
     }
 
-    _recomputeGridPosition(desktop, column, row) {
+    _getGlobalPositionForGridCell(desktop, column, row) {
         const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
 
         // Preserve the strict bounds check and window-origin fallback.

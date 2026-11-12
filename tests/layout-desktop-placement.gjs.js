@@ -5,7 +5,7 @@ import {LayoutManager} from './load-layout-manager.gjs.js';
 // Original placement oracle, with the deliberate established-monitor policy
 // update in window transformation. New-item and arrangement preference remain.
 const originalMethods = {
-    _recomputeGridPositions(fileList) {
+    _remapIconsToGridCells(fileList) {
         if (!fileList)
             fileList = this._displayList;
 
@@ -245,8 +245,8 @@ const delegateSource = methodNames.map(name => {
 }).join(',\n');
 const migratedMethods = new Function(`return ({${delegateSource}});`)();
 // Preserve the existing arithmetic oracle's direct grid-transform exercise.
-migratedMethods._recomputeGridPositions = function () {
-    this.layoutManager._recomputeGridPositions(
+migratedMethods._remapIconsToGridCells = function () {
+    this.layoutManager._remapIconsToGridCells(
         this._displayList, this._desktops
     );
 };
@@ -396,7 +396,7 @@ let comparisons = 0;
                                     manager._recomputeWindowPositions();
 
                                 if (transform === 'grid')
-                                    manager._recomputeGridPositions();
+                                    manager._remapIconsToGridCells();
 
                                 manager._addFilesToDesktop(
                                     manager._displayList, mode);
@@ -477,7 +477,7 @@ for (const initialRead of [false, true]) {
                     events.push('sort');
                 preparationManager._recomputeWindowPositions = () =>
                     events.push('window');
-                preparationManager._recomputeGridPositions = () =>
+                preparationManager._remapIconsToGridCells = () =>
                     events.push('grid');
                 const context = {
                     desktops: [], primaryMonitorIndex: null,
@@ -527,7 +527,7 @@ for (const column of [-1, 0, 2, 3, 4]) {
             ? [-500, 200]
             : [Math.floor(301 * column / 3) - 480,
                 Math.floor(203 * row / 2) + 230];
-        const actual = cellManager._recomputeGridPosition(
+        const actual = cellManager._getGlobalPositionForGridCell(
             cellSurface, column, row
         );
 
