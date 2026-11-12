@@ -1698,16 +1698,120 @@ export class LayoutManager {
         preferredDesktop) {
 
         const {desktops, preferences, operationFlags = {}} = placementContext;
+        const currentMonitors = this._currentMonitorConfiguration.monitors;
+        const sourceMonitors = Object.entries(sourceLayout.monitors);
+        const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
+            currentMonitors.map(currentMonitor =>
+                this._getMonitorMatchScore(sourceMonitor, currentMonitor)));
+        const destinationMonitorIndices = new Map();
+
+        // Accept only a unique best match in both directions. Otherwise this
+        // is ordinary fallback placement, not a physical identity assignment.
+        sourceMonitors.forEach(([reference], sourceIndex) => {
+            const scores = matchScores[sourceIndex];
+            const bestScore = Math.max(0, ...scores);
+            const destinationIndex = scores.indexOf(bestScore);
+            const reverseScores = matchScores.map(row =>
+                row[destinationIndex]);
+
+            const uniqueMatch = bestScore > 0 &&
+                scores.lastIndexOf(bestScore) === destinationIndex &&
+                Math.max(...reverseScores) === bestScore &&
+                reverseScores.filter(score => score === bestScore)
+                    .length === 1;
+
+            destinationMonitorIndices.set(reference, uniqueMatch
+                ? currentMonitors[destinationIndex].monitorIndex
+                : preferredDesktop?.monitorIndex);
+        });
+
+        for (const fileItem of fileList) {
+            const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
+
+            if (sourcePosition) {
+                fileItem.temporaryMonitorIndex =
+                    destinationMonitorIndices.get(sourcePosition.monitor) ??
+                    null;
+            }
+
+        }
 
         if (operationFlags.redisplay || operationFlags.initialRead) {
-            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
-            this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
+            this._sortFilesByCurrentPosition(
+                fileList, preferences.startCorner
+            );
+            this._recomputeWindowPositions(
+                fileList, desktops, preferredDesktop
+            );
         }
 
         // Preserve relative cells when grid sizing changes in snapped mode.
         if (operationFlags.gridschanged && !preferences.freePositionIcons)
             this._remapIconsToGridCells(fileList, desktops);
 
+    }
+
+    // Compare whole logical groups, including every mirrored physical member.
+    // Require unique member matches rather than guessing between displays.
+    _getMonitorMatchScore(sourceMonitor, currentMonitor) {
+        if (!sourceMonitor.members.length ||
+            sourceMonitor.members.length !== currentMonitor.members.length)
+            return 0;
+
+        const matchedMembers = new Set();
+        let totalScore = 0;
+
+        for (const sourceMember of sourceMonitor.members) {
+            const scores = currentMonitor.members.map(currentMember =>
+                this._getPhysicalMonitorMatchScore(sourceMember, currentMember)
+            );
+            const bestScore = Math.max(...scores);
+            const memberIndex = scores.indexOf(bestScore);
+
+            if (!bestScore || scores.lastIndexOf(bestScore) !== memberIndex ||
+                matchedMembers.has(memberIndex))
+                return 0;
+
+            matchedMembers.add(memberIndex);
+            totalScore += bestScore;
+        }
+
+        return totalScore;
+    }
+
+    // Serial is strongest; connector corroborates it or provides fallback.
+    // Missing fields are unknown. Conflicting populated hardware fields veto.
+    _getPhysicalMonitorMatchScore(source, current) {
+        for (const field of ['vendor', 'product']) {
+
+            if (source[field] && current[field] &&
+                source[field] !== current[field])
+                return 0;
+
+        }
+
+        const usableSerial = serial => {
+            const value = (serial ?? '').trim();
+
+            if (/^(?:0x)?0+$|^(?:unknown|none|n\/a)$/i.test(value))
+                return '';
+
+            return value;
+        };
+        const sourceSerial = usableSerial(source.serial);
+        const currentSerial = usableSerial(current.serial);
+        const sameConnector = Boolean(source.connector) &&
+            source.connector === current.connector;
+
+        if (sourceSerial && currentSerial) {
+
+            if (sourceSerial !== currentSerial)
+                return 0;
+
+            return sameConnector ? 3 : 2;
+        }
+
+        return sameConnector ? 1 : 0;
     }
 
     _recomputeWindowPositions(fileList, desktops, preferredDesktop) {

@@ -518,3 +518,17 @@ Known targets restore their memory. Better transformations will improve the
 proposed positions; sorting, stacking and sequential placement remain the
 working display path. Geometry comparison stays in WindowManager, while
 profile selection and transformation policy stay in LayoutManager.
+
+### Monitor correspondence during transformation
+
+Match the whole logical group, including all mirrored members. A meaningful
+serial is the strongest evidence; a matching connector strengthens it. When
+serial information is unavailable, use the connector and any available hardware
+fields. Empty or zero serials and common unknown markers provide no evidence.
+Conflicting vendor, product or meaningful serial values reject a match.
+
+Accept only a unique best correspondence in both directions. Missing data,
+indistinguishable displays or changed mirror groups may remain unresolved;
+place their icons through the preferred-desktop fallback instead of claiming an
+identity. Resolution and runtime numbering do not affect this comparison.
+Profile keys and saved monitor specifications remain unchanged.

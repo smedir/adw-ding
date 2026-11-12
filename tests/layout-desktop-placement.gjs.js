@@ -472,9 +472,13 @@ for (const initialRead of [false, true]) {
                     LayoutManager.prototype
                 );
                 preparationManager._layoutTransition = {
-                    source: {layout: {}}, requiresTransformation: true,
+                    source: {layout: {
+                        monitors: {}, placements: {icons: {}},
+                    }}, requiresTransformation: true,
                 };
-                preparationManager._currentMonitorConfiguration = {key: 'new'};
+                preparationManager._currentMonitorConfiguration = {
+                    key: 'new', monitors: [],
+                };
                 preparationManager._rememberedLayouts = new Map();
                 preparationManager.applyRememberedIconPositions = () =>
                     events.push('profile');
@@ -587,3 +591,104 @@ for (const column of [-1, 0, 2, 3, 4]) {
     }
 }
 print('Cell recomputation bounds, remainder pixels and fallback passed');
+
+// Correspondence follows physical membership across resolution and numbering.
+const correspondenceManager = Object.create(LayoutManager.prototype);
+const physicalMember = connector => ({
+    connector, vendor: 'vendor', product: 'product', serial: connector,
+});
+const sourceLayout = {
+    monitors: {
+        m0: {width: 1920, height: 1080,
+            members: [physicalMember('DP-1'), physicalMember('HDMI-1')]},
+        m1: {width: 1920, height: 1080, members: [physicalMember('eDP-1')]},
+    },
+    placements: {icons: {a: {monitor: 'm0'}, b: {monitor: 'm1'}}},
+};
+const preferredDesktop = {monitorIndex: 7};
+const correspondenceContext = {
+    desktops: [], preferences: {freePositionIcons: false},
+    operationFlags: {redisplay: true, gridschanged: true},
+};
+const transformedIndices = [];
+correspondenceManager._sortFilesByCurrentPosition = () => {};
+correspondenceManager._recomputeWindowPositions = files =>
+    transformedIndices.push(files.map(file => file._monitorIndex));
+correspondenceManager._remapIconsToGridCells = files =>
+    transformedIndices.push(files.map(file => file._monitorIndex));
+for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
+    const currentMonitors = [
+        {monitorIndex: 7, members: [physicalMember('eDP-1')]},
+    ];
+
+    if (scenario !== 'removed')
+        currentMonitors.push({monitorIndex: 2,
+            members: [...sourceLayout.monitors.m0.members].reverse()});
+
+    if (scenario === 'ambiguous')
+        currentMonitors.push({...currentMonitors[1], monitorIndex: 9});
+
+    correspondenceManager._currentMonitorConfiguration = {
+        monitors: currentMonitors,
+    };
+    const files = ['a', 'b', 'new'].map(uri => ({
+        uri, _monitorIndex: 0,
+        set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+    }));
+    transformedIndices.length = 0;
+    correspondenceManager._transformLayout(
+        files, sourceLayout, correspondenceContext, preferredDesktop
+    );
+    const expectedIndices = scenario === 'renumbered' ? [2, 7, 0] : [7, 7, 0];
+
+    if (transformedIndices.length !== 2 || transformedIndices.some(indices =>
+        JSON.stringify(indices) !== JSON.stringify(expectedIndices)))
+        throw new Error('Transform used stale or ambiguous monitor indices');
+
+}
+print('Physical membership remaps indices before both transformations');
+
+// Serial-first hierarchy: missing data is unknown, conflicts are not fuzzy.
+const serialSource = {connector: 'DP-1', vendor: 'V', product: 'P', serial: '42'};
+for (const [current, expectedScore] of [
+    [{...serialSource}, 3],
+    [{...serialSource, connector: 'HDMI-1'}, 2],
+    [{...serialSource, vendor: '', product: ''}, 3],
+    [{...serialSource, serial: ''}, 1],
+    [{...serialSource, serial: '0x00000000'}, 1],
+    [{...serialSource, serial: 'unknown'}, 1],
+    [{...serialSource, serial: '43'}, 0],
+    [{...serialSource, vendor: 'other'}, 0],
+    [{...serialSource, product: 'other'}, 0],
+    [{connector: '', vendor: 'V', product: 'P', serial: ''}, 0],
+]) {
+    if (correspondenceManager._getPhysicalMonitorMatchScore(
+        serialSource, current) !== expectedScore)
+        throw new Error('Physical monitor hierarchy accepted weak/conflicting data');
+}
+if (correspondenceManager._getMonitorMatchScore(
+    {members: []}, {members: []}) !== 0)
+    throw new Error('Empty membership established physical identity');
+if (correspondenceManager._getMonitorMatchScore(sourceLayout.monitors.m0,
+    {members: [physicalMember('DP-1')]}) !== 0)
+    throw new Error('Changed mirror membership matched a partial group');
+
+// Two indistinguishable sources cannot both claim the same destination.
+const duplicateSources = {
+    monitors: {m0: sourceLayout.monitors.m1, m1: sourceLayout.monitors.m1},
+    placements: sourceLayout.placements,
+};
+correspondenceManager._currentMonitorConfiguration = {
+    monitors: [{monitorIndex: 2, members: [physicalMember('eDP-1')]}],
+};
+const duplicateFiles = ['a', 'b'].map(uri => ({
+    uri, _monitorIndex: 0,
+    set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+}));
+transformedIndices.length = 0;
+correspondenceManager._transformLayout(
+    duplicateFiles, duplicateSources, correspondenceContext, preferredDesktop
+);
+if (transformedIndices.some(indices => indices.some(index => index !== 7)))
+    throw new Error('Source-side ambiguity did not use placement fallback');
+print('Serial hierarchy, incomplete data, mirror groups and ambiguity passed');
