@@ -180,7 +180,9 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, layoutRequest) {
-        await this.loadState(this._preferences.widgetState);
+        await this.loadState(
+            this._preferences.widgetState, layoutRequest.widgetPlacements
+        );
         await this.applyLayoutChange(desktops, layoutRequest);
     }
 
@@ -941,13 +943,13 @@ const WidgetManager = class {
      * It also has to deal with null, undefined, or missing fields gracefully.
      */
     // eslint-disable-next-line consistent-return
-    async loadState(state) {
+    async loadState(state, widgetPlacements) {
         if (this._loadStatePromise) {
-            this._pendingLoadState = state;
+            this._pendingLoadState = {state, widgetPlacements};
             return this._loadStatePromise;
         }
 
-        this._loadStatePromise = this._loadStateInner(state);
+        this._loadStatePromise = this._loadStateInner(state, widgetPlacements);
 
         try {
             await this._loadStatePromise;
@@ -956,12 +958,12 @@ const WidgetManager = class {
             if (this._pendingLoadState) {
                 const pending = this._pendingLoadState;
                 this._pendingLoadState = null;
-                await this.loadState(pending);
+                await this.loadState(pending.state, pending.widgetPlacements);
             }
         }
     }
 
-    async _loadStateInner(state) {
+    async _loadStateInner(state, widgetPlacements) {
         if (!state || typeof state !== 'object')
             return;
 
@@ -987,8 +989,12 @@ const WidgetManager = class {
         if (!Array.isArray(state.instances))
             return;
 
-        const restoredPlacements = this._desktopManager.layoutManager
-            .createWidgetAffinePlacements(this._desktopManager._desktops);
+        // Startup already prepared these positions with icon adaptation.
+        // Independent settings reloads still resolve their own placements.
+        const restoredPlacements = widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                this._desktopManager._desktops
+            );
         const prevSelection = this._selectedInstanceId;
 
         // Avoid emitting stateChanged while rebuilding from persisted state.

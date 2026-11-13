@@ -984,6 +984,9 @@ let releaseProfiles;
 const startupProfileRead = new Promise(resolve => {releaseProfiles = resolve;});
 const startupWidgetState = {instances: [{instanceId: 'w', pinned: true,
     normX: 0, normY: 0, config: {keep: true}}]};
+const preparedStartupPlacements = {w: {
+    monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
+}};
 const startupWidgets = {
     _preferences: {widgetState: startupWidgetState},
     _desktopManager: {layoutManager: {
@@ -992,7 +995,9 @@ const startupWidgets = {
             monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
         }}),
     }},
-    async loadState(state) {
+    async loadState(state, placements) {
+        assert(placements === preparedStartupPlacements,
+            'Startup did not pass prepared placements to state loading');
         // Profile readiness is enforced inside the state-loading path.
         await this._desktopManager.layoutManager.waitForProfiles();
         const instance = state.instances[0];
@@ -1007,7 +1012,8 @@ const widgetsStarting = startWidgets.call(startupWidgets, [{
     monitorIndex: 7,
     getNormalizedCoordinates: (x, y) => [x / 100, y / 100],
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
-}], {operationFlags: {redisplay: true}});
+}], {operationFlags: {redisplay: true},
+    widgetPlacements: preparedStartupPlacements});
 await Promise.resolve();
 assert(!startupWidgetEvents.length, 'Widget loaded before profile readiness');
 releaseProfiles();
@@ -1115,6 +1121,16 @@ const settingsInput = {version: 5, instances: [{
     pinnedGlobalX: 9000, pinnedGlobalY: 9000, width: 1, height: 1,
 }]};
 await loadWidgetSettings.call(settingsLoader, settingsInput);
+// Prepared startup frames bypass monitor matching and affine recalculation.
+const calculateWidgetPlacements = settingsLoader._desktopManager.layoutManager
+    .createWidgetAffinePlacements;
+settingsLoader._desktopManager.layoutManager.createWidgetAffinePlacements =
+    () => {throw new Error('Prepared widget placements were recalculated');};
+await loadWidgetSettings.call(
+    settingsLoader, settingsInput, currentWidgetPlan.widgets
+);
+settingsLoader._desktopManager.layoutManager.createWidgetAffinePlacements =
+    calculateWidgetPlacements;
 const loadedWidget = settingsLoader._instances.get('w');
 assert(loadedWidget.monitorIndex === 7 && loadedWidget.normX === -0.03 &&
     loadedWidget.normY === 0.0875 && loadedWidget.pinnedGlobalX === -1030 &&
