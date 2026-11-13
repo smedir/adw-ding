@@ -194,6 +194,7 @@ const WidgetManager = class {
      *   {
      *     operationFlags: {redisplay, monitorschanged, gridschanged},
      *     geometryTransition: object | null,
+     *     widgetPlacements: object, // prepared affine positions by instance ID
      *   }
      */
     async applyLayoutChange(desktops, layoutRequest) {
@@ -207,10 +208,12 @@ const WidgetManager = class {
 
         this._rebuildSurfacesFrom(desktops);
 
-        // Restore destination-profile frames before attaching actors/windows.
+        // Apply saved affine positions before attaching actors/windows.
         // Unresolved or unknown widgets retain the existing fallback path.
-        const placements = this._desktopManager.layoutManager
-            .createRestorePlan(desktops)?.widgets ?? {};
+        const placements = layoutRequest.widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                desktops
+            );
 
         for (const [instanceId, placement] of Object.entries(placements)) {
             const instance = this._instances.get(instanceId);
@@ -228,9 +231,6 @@ const WidgetManager = class {
         this._detachInstancesWithoutSurface();
         await this._reattachAllInstances(layoutRequest);
         this._stopWebkitIfUnneeded();
-        // Surfaces and actors are ready; known adapted frames stay effective
-        // only, while newly loaded widgets can establish their baselines.
-        this._desktopManager.reconcileLayout();
     }
 
     handleWidgetContainerLayerChange(monitorIndex, onTop) {
@@ -959,8 +959,6 @@ const WidgetManager = class {
                 await this.loadState(pending);
             }
         }
-
-        this._desktopManager.reconcileLayout();
     }
 
     async _loadStateInner(state) {
@@ -990,7 +988,7 @@ const WidgetManager = class {
             return;
 
         const restoredPlacements = this._desktopManager.layoutManager
-            .createRestorePlan(this._desktopManager._desktops)?.widgets ?? {};
+            .createWidgetAffinePlacements(this._desktopManager._desktops);
         const prevSelection = this._selectedInstanceId;
 
         // Avoid emitting stateChanged while rebuilding from persisted state.
