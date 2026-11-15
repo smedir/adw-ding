@@ -16,6 +16,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
+import {beginTrace, traceLayoutPayload} from '../../utils/startupTrace.js';
 import {Gio, GLib, DesktopAppInfo} from '../../dependencies/gi.js';
 import {_} from '../../dependencies/gettext.js';
 import {WebUtils} from '../../dependencies/localFiles.js';
@@ -972,22 +974,37 @@ const DesktopIconsUtil = class {
      * @param {Gio.File} file File to read JSON from.
      * @param {Gio.Cancellable?} cancellable Optional cancellable for the read.
      * @param {boolean} strict Propagate errors instead of returning null.
+     * @param {object|null} diagnostics Optional layout trace context.
      * @returns {Promise<object|null>}
      */
-    async readJsonFile(file, cancellable = null, strict = false) {
+    async readJsonFile(file, cancellable = null, strict = false, diagnostics = null) {
+        let finish = () => {};
+        let decoding = false;
         try {
+            if (diagnostics)
+                finish = beginTrace('layout.io.read', diagnostics);
             const [contents] = await file.load_contents_async(cancellable);
-
-            return JSON.parse(new TextDecoder().decode(contents));
+            finish('complete', {bytes: contents.length});
+            const text = new TextDecoder().decode(contents);
+            if (diagnostics) {
+                traceLayoutPayload('layout.io.read.payload', () => ({rawJson: text}), diagnostics);
+                finish = beginTrace('layout.format.decode', diagnostics);
+            }
+            decoding = true;
+            const decoded = JSON.parse(text);
+            finish('complete');
+            if (diagnostics)
+                traceLayoutPayload('layout.format.decode.payload', () => decoded, diagnostics);
+            return decoded;
         } catch (error) {
+            if (diagnostics)
+                traceLayoutPayload(decoding ? 'layout.format.decode.error' : 'layout.io.read.error', () => ({error: String(error)}), diagnostics);
+            const missing = error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
+            finish(missing ? 'skipped' : 'error', {reason: missing ? 'missing-file' : 'read-or-decode-failed'});
             if (strict)
                 throw error;
-
-            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
-                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`,
-                    error);
-            }
-
+            if (!missing)
+                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`, error);
             return null;
         }
     }
@@ -1000,28 +1017,43 @@ const DesktopIconsUtil = class {
      * @param {Gio.File} file File to write JSON into.
      * @param {object} data Plain object to serialize as JSON.
      * @param {Gio.Cancellable?} cancellable Optional cancellable for the write.
+     * @param {object|null} diagnostics Optional layout trace context.
      */
-    async writeJsonFile(file, data, cancellable = null) {
-        const parent = file.get_parent();
-
-        if (parent) {
-            try {
-                await this.FileUtils.recursivelyMakeDir(parent, cancellable);
-            } catch (e) {
-                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
-                    throw e;
-            }
-        }
-
-        let text;
+    async writeJsonFile(file, data, cancellable = null, diagnostics = null) {
+        let finish = () => {};
         try {
-            text = JSON.stringify(data, null, 2);
-        } catch (e) {
-            console.error('writeJsonFile: JSON.stringify failed:', e);
-            throw e;
+            if (diagnostics)
+                finish = beginTrace('layout.io.write.prepare', diagnostics);
+            const parent = file.get_parent();
+            if (parent) {
+                try {
+                    await this.FileUtils.recursivelyMakeDir(parent, cancellable);
+                } catch (error) {
+                    if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                        throw error;
+                }
+            }
+            finish('complete');
+            if (diagnostics)
+                finish = beginTrace('layout.format.encode', diagnostics);
+            let text;
+            try {
+                text = JSON.stringify(data, null, 2);
+            } catch (error) {
+                console.error('writeJsonFile: JSON.stringify failed:', error);
+                throw error;
+            }
+            finish('complete');
+            if (diagnostics) {
+                traceLayoutPayload('layout.format.encode.payload', () => ({state: data, rawJson: text}), diagnostics);
+                finish = beginTrace('layout.io.write', diagnostics);
+            }
+            await this.replaceFileContentsAsync(file, text, cancellable);
+            finish('complete', {bytes: new TextEncoder().encode(text).length});
+        } catch (error) {
+            finish('error', {reason: 'write-or-encode-failed', retainedForRetry: Boolean(diagnostics)});
+            throw error;
         }
-
-        await this.replaceFileContentsAsync(file, text, cancellable);
     }
 
     /**

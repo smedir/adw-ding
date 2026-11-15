@@ -16,6 +16,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
+import {traceDisplayPlan} from '../utils/layoutTrace.js';
 import {trace, traceAsync, beginTrace, traceId, widgetState, reportShutdownSummary} from '../utils/startupTrace.js';
 import {
     AppChooser,
@@ -82,6 +84,7 @@ const DesktopManager = class {
         trace('manager.component', {component: 'windowManager'});
         this.clipboardManager = new ClipboardManager(this);
         this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
+        this.layoutManager.traceMutation = () => this._desktopMutationOwner;
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
             asDesktop,
@@ -241,8 +244,10 @@ const DesktopManager = class {
 
     _runSerializedDrawDesktop(fileList, layoutRequest = {}, trigger) {
         return this.runSerializedDesktopMutation(async () => {
-            if (this.windowsPromiseResolve || !fileList)
-                return this._drawDesktop(fileList, layoutRequest);
+            if (this.windowsPromiseResolve || !fileList) {
+                await this._drawDesktop(fileList, layoutRequest);
+                return;
+            }
 
             // The glide runs outside the FIFO. Remove the old snapshots
             // before this queued redraw replaces the live actors.
@@ -524,6 +529,7 @@ const DesktopManager = class {
     _startWidgetDisplay(layoutRequest = {
         operationFlags: {redisplay: true},
     }) {
+        traceDisplayPlan(this.layoutManager, layoutRequest, [], 'widgets-before-start');
         trace('widgets.start.request');
         return this.widgetManager
         .startWidgetDisplay(this._desktops, layoutRequest);
@@ -970,6 +976,7 @@ const DesktopManager = class {
             ),
         };
 
+        traceDisplayPlan(this.layoutManager, layoutRequest, this.desktopMonitor?.fileList ?? [], 'icons-and-widgets-before-display');
         await Promise.all([
             this._reFrameDesktop(layoutRequest),
             this.widgetManager.applyLayoutChange(
@@ -1057,6 +1064,7 @@ const DesktopManager = class {
             return;
         }
 
+        traceDisplayPlan(this.layoutManager, layoutRequest, fileList, 'icons-before-display');
         const {operationFlags} = layoutRequest;
         const selectedFiles = this.getCurrentSelectionAsUri();
         const displayList = [...fileList];
@@ -1891,7 +1899,7 @@ const DesktopManager = class {
         // Snap the existing layout as a whole, without transformation or sort.
         await this._runSerializedDrawDesktop(
             [...this.desktopMonitor.fileList],
-            {operationFlags: {snapToGrid: true}}
+            {operationFlags: {snapToGrid: true}}, 'preference-snap-to-grid'
         );
     }
 
@@ -1983,7 +1991,7 @@ const DesktopManager = class {
 
         await this._runSerializedDrawDesktop(fileList, {
             operationFlags: {initialRead: true},
-        }, 'preference-icon-size');
+        }, 'preference-icon-size-draw');
     }
 
     async _drawDesktopAfterIconSizeChange(fileList, layoutRequest, direction) {

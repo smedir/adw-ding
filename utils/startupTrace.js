@@ -167,6 +167,57 @@ export function trace(stage, details = {}) {
     }
 }
 
+/** Emit a complete, lazily collected layout payload in journal-sized pieces.
+ *
+ * @param {string} stage
+ * @param {Function} collect
+ * @param {object} details
+ */
+export function traceLayoutPayload(stage, collect, details = {}) {
+    try {
+        const policy = policyFor(stage, details);
+        if (!traceAllowed(policy.configuration, stage, {verboseOnly: true}, policy.category))
+            return;
+        const identities = new Map();
+        const anonymous = value => {
+            if (!identities.has(value))
+                identities.set(value, `redacted-${identities.size + 1}`);
+            return identities.get(value);
+        };
+        const redact = (value, parent = null) => {
+            if (typeof value === 'string')
+                return anonymous(value);
+            if (Array.isArray(value))
+                return value.map(entry => redact(entry));
+            if (!value || typeof value !== 'object')
+                return value;
+            return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+                !['profiles', 'registeredProfiles', 'icons', 'widgets', 'lastActiveProfileKeysByNamespace'].includes(parent) &&
+                /^[a-zA-Z_][a-zA-Z_0-9-]*$/.test(key) ? key : anonymous(key), redact(entry, key),
+            ]));
+        };
+        const serialized = JSON.stringify(collect(), (_key, value) => {
+            if (value instanceof Map)
+                return Object.fromEntries(value);
+            return value === undefined ? {absent: true} : value;
+        });
+        const text = policy.configuration && !policy.configuration.payloadPreviews
+            ? JSON.stringify(redact(JSON.parse(serialized))) : serialized;
+        const payloadId = ++operation;
+        // Small even after JSON escaping; concatenate chunks before JSON.parse.
+        const chunks = Math.max(1, Math.ceil(text.length / 1500));
+        for (let part = 0; part < chunks; part++) {
+            writeTrace(stage, {
+                ...details, verboseOnly: true, payloadId, part: part + 1, parts: chunks,
+                redacted: Boolean(policy.configuration && !policy.configuration.payloadPreviews),
+                chunk: text.slice(part * 1500, (part + 1) * 1500),
+            }, policy);
+        }
+    } catch (error) {
+        trace(stage, {...details, result: 'error', reason: 'diagnostic-payload-failed'});
+    }
+}
+
 /**
  * Check selection before collecting optional diagnostic object details.
  *

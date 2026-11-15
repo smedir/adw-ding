@@ -31,6 +31,8 @@
 
 import {Gio, GLib} from '../dependencies/gi.js';
 import {WebCola} from '../dependencies/localFiles.js';
+import {instrumentLayoutManager, nextLayoutSave} from '../utils/layoutTrace.js';
+import {trace} from '../utils/startupTrace.js';
 
 export class LayoutManager {
     // Construction and owned state
@@ -58,6 +60,7 @@ export class LayoutManager {
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
+        instrumentLayoutManager(this);
         this._loadProfilesPromise = this._initializeProfiles();
     }
 
@@ -218,6 +221,7 @@ export class LayoutManager {
     _findMatchingProfileKey(configuration) {
         this._clearDestinationMonitorIndices();
         const exactLayout = this._rememberedLayouts.get(configuration.key);
+        trace('layout.select.exact', {...this._layoutTraceContext, matched: Boolean(exactLayout)});
 
         if (exactLayout) {
             this._destinationMonitorIndices = this._resolveSourceMonitorIndices(
@@ -254,6 +258,13 @@ export class LayoutManager {
                 matchingProfiles.push({key, destinations});
         }
 
+        let matchReason = matchingProfiles.length ? 'ambiguous-new-profile' : 'unseen-profile';
+        if (matchingProfiles.length === 1)
+            matchReason = 'unique-match';
+        trace('layout.select.match', {
+            ...this._layoutTraceContext, candidates: matchingProfiles.length,
+            reason: matchReason,
+        });
         if (matchingProfiles.length === 1) {
             const match = matchingProfiles[0];
             this._destinationMonitorIndices = match.destinations;
@@ -752,7 +763,7 @@ export class LayoutManager {
 
         try {
             savedState = await this._desktopUtilities.readJsonFile(
-                this._layoutsStateFile, null, true
+                this._layoutsStateFile, null, true, this._layoutTraceContext
             );
 
             if (savedState === null)
@@ -946,7 +957,15 @@ export class LayoutManager {
 
     _queueSave() {
         // Keep the latest request, as in the widget-state writer.
-        this._pendingSave = {profiles: this._profiles};
+        const previousSaveId = this._pendingSave?.traceContext?.saveId;
+        this._pendingSave = {
+            profiles: this._profiles,
+            traceContext: nextLayoutSave(this._layoutTraceContext),
+        };
+        trace('layout.io.write.queue', {
+            ...this._pendingSave.traceContext, previousSaveId,
+            coalesced: Boolean(previousSaveId), writerRunning: Boolean(this._savingProfiles),
+        });
 
         if (this._savingProfiles || this._saveTimeoutId)
             return;
@@ -989,7 +1008,7 @@ export class LayoutManager {
             // data and cannot change underneath the asynchronous writer.
             // eslint-disable-next-line no-await-in-loop
             await this._desktopUtilities.writeJsonFile(
-                this._layoutsStateFile, savedState
+                this._layoutsStateFile, savedState, null, pendingSave.traceContext
             );
 
             // Clear only the request that completed. A newer request remains
@@ -1917,6 +1936,19 @@ export class LayoutManager {
             keepStacked: Boolean(preferences.keepStacked),
         });
 
+        trace('layout.plan.stages', {
+            ...this._layoutTraceContext,
+            layoutRequested, layoutNeeded, unseenDestination,
+            adaptRememberedLayoutForMargins: Boolean(layoutChangeFacts.marginsChanged &&
+                currentProfileLayout && !layoutChangeFacts.monitorProfileChanged),
+            adaptSavedLayoutToTargetArea: Boolean(layoutNeeded && currentProfileLayout &&
+                !operationFlags.snapToGrid && !savedLayoutMatchesTargetGrid &&
+                layoutChangeFacts.referenceUsableAreaMatches === false),
+            savedLayoutMatchesTargetGrid,
+            ...stages,
+            freePositionIcons: preferences.freePositionIcons,
+            keepArranged: preferences.keepArranged, keepStacked: preferences.keepStacked,
+        });
         return {
             ...layoutRequest,
             sourceLayout,
@@ -2199,6 +2231,13 @@ export class LayoutManager {
     _adaptIconPositions(fileList, placementContext, preferredDesktop) {
         const {desktops, preferences, operationFlags = {}} = placementContext;
 
+        for (const [flag, verb] of Object.entries({
+            restorePositions: 'restore', applyAffine: 'transform',
+            applyWebCola: 'refine', applyHungarian: 'assign',
+        })) {
+            if (!operationFlags[flag])
+                trace(`layout.${verb}`, {...this._layoutTraceContext, result: 'skipped', reason: 'not-selected', flag});
+        }
         // The request selected these stages before display mutation began.
         if (operationFlags.restorePositions)
             this.applyRememberedIconPositions(fileList, desktops);
@@ -2648,8 +2687,10 @@ export class LayoutManager {
 
     _refineAffineLayout(fileList, sourceLayout, desktops, preferences) {
         for (const desktop of desktops) {
-            if (!this._gridGeometries.has(desktop.index))
+            if (!this._gridGeometries.has(desktop.index)) {
+                trace('layout.refine', {...this._layoutTraceContext, result: 'skipped', reason: 'missing-grid', monitor: desktop.index});
                 continue;
+            }
 
             try {
                 const input = this._createWebColaInput(
@@ -2669,6 +2710,7 @@ export class LayoutManager {
                         );
                 }
             } catch (error) {
+                trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'solver-exception', monitor: desktop.index});
                 console.error(error,
                     'WebCoLa failed; keeping affine positions');
             }
@@ -2682,8 +2724,10 @@ export class LayoutManager {
             !Number.isFinite(node.x) || !Number.isFinite(node.y) ||
             !Number.isFinite(node.width) || !Number.isFinite(node.height) ||
             node.width <= 0 || node.height <= 0 ||
-            node.width > settings.width || node.height > settings.height))
+            node.width > settings.width || node.height > settings.height)) {
+            trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: iconCount ? 'invalid-input' : 'no-icons'});
             return null;
+        }
 
         new WebCola.Layout().nodes(nodes).links(links)
             .linkDistance(link => link.length)
@@ -2691,8 +2735,10 @@ export class LayoutManager {
             .handleDisconnected(false).size([settings.width, settings.height])
             .start(0, 0, settings.maximumIterations, 0, false, false);
 
-        if (!this._isWebColaResultValid(input))
+        if (!this._isWebColaResultValid(input)) {
+            trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'invalid-output'});
             return null;
+        }
 
         return nodes.slice(0, iconCount).map(node => ({
             id: node.id,
@@ -2737,8 +2783,14 @@ export class LayoutManager {
     _assignPositionsToGrid(positions, desktop) {
         const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
 
-        if (!positions.length || !columnCount || !rowCount)
+        if (!positions.length || !columnCount || !rowCount) {
+            trace('layout.assign', {
+                ...this._layoutTraceContext, result: 'fallback',
+                reason: positions.length ? 'no-cells' : 'no-icons',
+                icons: positions.length, cells: columnCount * rowCount,
+            });
             return positions;
+        }
 
         const cells = [];
 
@@ -2762,6 +2814,11 @@ export class LayoutManager {
             const transposedCosts = cells.map((_cell, column) =>
                 costs.map(row => row[column]));
             const assignedIcons = this._findMinimumCostAssignment(transposedCosts);
+            trace('layout.assign', {
+                ...this._layoutTraceContext, result: 'partial',
+                reason: 'overcrowded-grid', icons: positions.length,
+                cells: cells.length, unassigned: positions.length - cells.length,
+            });
             return assignedIcons.map((iconIndex, cellIndex) => ({
                 id: positions[iconIndex].id, ...cells[cellIndex],
             }));
@@ -2879,8 +2936,10 @@ export class LayoutManager {
 
         this._adaptIconPositions(fileList, placementContext, preferredDesktop);
 
-        if (!preferredDesktop)
+        if (!preferredDesktop) {
+            trace('layout.place', {...this._layoutTraceContext, result: 'skipped', reason: 'no-preferred-desktop'});
             return;
+        }
 
         let outOfDesktops = [];
         let notAssignedYet = [];

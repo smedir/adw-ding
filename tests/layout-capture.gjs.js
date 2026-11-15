@@ -10,8 +10,8 @@ function loadMethod(fileName, methodName) {
     const start = source.search(declaration);
     const end = source.indexOf('\n    }', start) + 6;
     const methods = new Function('Gio', 'WIDGETS_STATE_SCHEMA_VERSION',
-        'TransferTrace', 'trace', 'traceAsync', 'traceId', 'cloneWidgetConfig', `return ({${source.slice(start, end)}});`)(
-        Gio, 5, {transferTrace() {}, listPreview: value => value}, () => {}, (_stage, fn) => fn(), () => 0, value => JSON.parse(JSON.stringify(value))
+        'traceDisplayPlan', 'TransferTrace', 'trace', 'traceAsync', 'traceId', 'cloneWidgetConfig', `return ({${source.slice(start, end)}});`)(
+        Gio, 5, () => {}, {transferTrace() {}, listPreview: value => value}, () => {}, (_stage, fn) => fn(), () => 0, value => JSON.parse(JSON.stringify(value))
     );
     const [accessor, property] = methodName.split(' ');
     return property

@@ -57,7 +57,8 @@ producer.visibleArea = {
 };
 
 const manager = Object.create(Manager.prototype);
-const Layout = eval(`(${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`);
+const Layout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 'nextLayoutSave', 'trace',
+    `return (${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`)(Gio, GLib, () => {}, () => ({}), () => {});
 let finishStorageRead;
 const storageRead = new Promise(resolve => {
     finishStorageRead = resolve;

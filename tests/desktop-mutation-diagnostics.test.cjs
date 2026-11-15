@@ -13,6 +13,7 @@ function fixture() {
     const spans = [];
     let now = 0;
     const Manager = vm.runInNewContext(`(class {${method}${draw}})`, {
+        traceDisplayPlan() {},
         GLib: {get_monotonic_time: () => now},
         traceAsync: (_stage, callback) => Promise.resolve().then(callback),
         trace: (stage, details) => records.push({stage, ...details}),

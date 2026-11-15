@@ -1,6 +1,6 @@
 # Startup debug branch
 
-Branch: `debug/startup-branch`. This separate diagnostics branch is intended to be rebased onto the latest `main` as needed. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
+Branch: `debug/layout-manager-diagnostics`. This separate diagnostics branch is intended to be rebased onto `feature/layout-manager` as needed. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
 
 ## Select tracing at runtime
 
@@ -44,7 +44,7 @@ For `dingtest`, use `~/.config/com.desktop.dingtest/trace.json` in the commands 
 
 | Configuration key | Required | Accepted value | Default when omitted |
 | --- | --- | --- | --- |
-| `operations` | Yes | Array containing any combination of the 13 operation selectors listed below; an empty array disables diagnostic tracing. | No default: omitting this key makes the file invalid. |
+| `operations` | Yes | Array containing any combination of the operation selectors listed below; an empty array disables diagnostic tracing. | No default: omitting this key makes the file invalid. |
 | `verbose` | No | Boolean `true` or `false`; includes intermediate/polling records for selected operations when true. | `false` |
 | `payloadPreviews` | No | Boolean `true` or `false`; includes payload text, file-reference previews and Shell target paths/names when true. | `false` |
 
@@ -66,7 +66,7 @@ This is the complete configuration with all accepted keys and all available oper
     "paste",
     "paste-as-link",
     "file-operations",
-    "desktop-mutation"
+    "desktop-mutation", "layout", "layout-io", "layout-format"
   ],
   "verbose": true,
   "payloadPreviews": true
@@ -117,7 +117,7 @@ The following JSON Schema describes the accepted input. It is a schema reference
           "paste",
           "paste-as-link",
           "file-operations",
-          "desktop-mutation"
+          "desktop-mutation", "layout", "layout-io", "layout-format"
         ]
       }
     },
@@ -138,6 +138,10 @@ Key order does not matter. Duplicate operation names are accepted and deduplicat
 ## Operation selectors
 
 The `operations` array accepts the following exact strings. Select any combination; duplicate names are ignored and unknown names invalidate the configuration. An empty array turns diagnostic tracing off. There is no `"all"` selector: omit the configuration file for full tracing, or list every selector explicitly.
+
+* **`layout`** — Profile selection, stage planning, restore/transform/refine/assign/place execution, widgets, capture, acceptance and reconciliation.
+* **`layout-io`** — Layout JSON reads, queued/coalesced saves and write attempts/results.
+* **`layout-format`** — JSON decode, schema validation and JSON encode results.
 
 * **`startup`** — App entry, options, dependencies, manager initialization and startup steps; Shell enable, launch, child exit/respawn, D-Bus ownership and general lifecycle; 5/15/30-second state and pending-span reports. Also includes diagnostic stages that do not belong to a more specific group.
 * **`shutdown`** — Manager termination, extension disable, destruction, window unmap/unrealize and widget backend shutdown requests, plus the pre-cancellation `shutdown.summary`. Generic teardown events take precedence over their usual windows/widgets/files/clipboard groups. Shell drag cleanup remains under `shell-drag-drop`.
@@ -286,7 +290,7 @@ Normal mode suppresses unchanged targets/results/cursor decisions. Verbose mode 
 
 ## Maintaining the branch
 
-Keep diagnostics on `debug/startup-branch` and rebase its committed changes onto the latest `main` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
+Keep diagnostics on `debug/layout-manager-diagnostics` and rebase its committed changes onto `feature/layout-manager` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
 
 ## Desktop mutation lock diagnostics
 
@@ -309,3 +313,62 @@ Redraw callers supply these specific `trigger` values, also reflected in `ownerT
 These labels identify the immediate callback requesting the redraw. For example, `gtk-icon-theme-changed` confirms GTK's signal fired; it does not establish which external process changed the icon cache.
 
 `desktop.mutation.wait.slow` reports a request waiting at least 1,000 ms, including the current owner's ID/trigger and waiting count. `desktop.mutation.hold.slow` reports a holder still running after 1,000 ms. Each fires once per span; these diagnostics do not time out, cancel or unlock work. Set `verbose` to `true` to include `desktop.mutation.wait` and `desktop.mutation.hold` begin/completion records. Payload previews do not change these records.
+
+
+## Layout diagnostics
+
+This branch preserves the `feature/layout-manager` pipeline. Select the three
+layout operations independently, or capture them together with mutation ownership:
+
+```json
+{
+  "operations": ["layout", "layout-io", "layout-format", "desktop-mutation"],
+  "verbose": true,
+  "payloadPreviews": true
+}
+```
+
+Use the existing desktop or dingtest `trace.json` location described above.
+Normal verbosity includes stage decisions, timings, fallback reasons and I/O
+outcomes. Verbose mode adds complete payloads. `payloadPreviews: false` retains
+structure, numbers and boolean flags but anonymizes string values and identity
+keys, including file paths, monitor identities and profile keys. Raw JSON is
+redacted as a string in that mode. Enable both controls for exact JSON captures.
+
+* `layout.select.*` explains exact, unique, unseen or ambiguous profile selection.
+* `layout.plan.stages` records the predicates used to select stages.
+  `layout.plan.manifest` includes the selected request, all operation flags,
+  preferences, source profile, monitor correspondence and grid geometry. Missing
+  values are represented by `{"absent":true}`, distinct from explicit `false`.
+  The manifests immediately before icon/widget display include the final request,
+  widget placements and icon inputs with saved, temporary and drop coordinates.
+* `layout.restore`, `layout.transform`, `layout.refine`, `layout.assign` and
+  `layout.place` report execution. Unselected stages report `skipped`;
+  invalid solver data, exceptions and overcrowding report explicit fallbacks.
+  A completed method span means the method returned, even if a nested event
+  reports a fallback. Final sequential placement remains authoritative.
+* `layout.stack`, `layout.widgets`, `layout.capture` and `layout.accept` expose
+  stacked originals, widget adaptation and accepted settled state.
+* `layout.reconcile.input` contains the incoming snapshot, previous state and
+  intentional-edit arguments. Its output contains resulting state, per-record
+  added/updated/retained/removed classifications, authority changes and pending
+  save identity. Ordinary absence retains remembered positions.
+* `layout.io.read` reports the actual file read; its verbose payload contains raw
+  JSON, including malformed input. `layout.format.decode` reports parsing and the
+  decoded state; `layout.format.validate` reports schema acceptance or rejection.
+* `layout.io.write.queue` identifies each request and the request it superseded.
+  `layout.format.encode.payload` contains the exact state and serialized JSON
+  passed to the writer. `layout.io.write` records write completion or failure.
+  Failed writes retain their pending request for the existing retry path.
+
+`layoutId` connects planning and execution. `mutationId` and `trigger` connect
+pipeline work to the serialized desktop update when available. `saveId` connects
+reconciliation and queued requests to serialization and the eventual write.
+Startup reads may precede any desktop mutation and therefore have no mutation ID.
+
+Verbose payloads are emitted as numbered chunks without silent truncation.
+Group records by process `pid` and `payloadId`, verify that all `parts` are present,
+sort by `part` (starting at 1), concatenate the decoded `chunk` strings, then parse
+that concatenation as JSON. Journal loss can leave a payload incomplete; the part
+count makes this visible. Payloads are collected only when verbose tracing is
+selected. The existing journal export commands capture these records unchanged.
