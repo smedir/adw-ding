@@ -66,7 +66,13 @@ This is the complete configuration with all accepted keys and all available oper
     "paste",
     "paste-as-link",
     "file-operations",
-    "desktop-mutation", "layout", "layout-io", "layout-format"
+    "desktop-mutation",
+    "layout",
+    "layout-profile",
+    "layout-solver",
+    "layout-reconcile",
+    "layout-io",
+    "layout-format"
   ],
   "verbose": true,
   "payloadPreviews": true
@@ -117,7 +123,13 @@ The following JSON Schema describes the accepted input. It is a schema reference
           "paste",
           "paste-as-link",
           "file-operations",
-          "desktop-mutation", "layout", "layout-io", "layout-format"
+          "desktop-mutation",
+          "layout",
+          "layout-profile",
+          "layout-solver",
+          "layout-reconcile",
+          "layout-io",
+          "layout-format"
         ]
       }
     },
@@ -139,13 +151,16 @@ Key order does not matter. Duplicate operation names are accepted and deduplicat
 
 The `operations` array accepts the following exact strings. Select any combination; duplicate names are ignored and unknown names invalidate the configuration. An empty array turns diagnostic tracing off. There is no `"all"` selector: omit the configuration file for full tracing, or list every selector explicitly.
 
-* **`layout`** — Profile selection, stage planning, restore/transform/refine/assign/place execution, widgets, capture, acceptance and reconciliation.
+* **`layout`** — Pipeline trigger, planned display manifest and flags, stage selection, execution order/timings, skipped stages and final placement outcome.
+* **`layout-profile`** — Physical monitor collection/transport, desktop-window associations, profile candidates and matching decisions, selected profile and monitor correspondence.
+* **`layout-solver`** — Detailed restore/affine/WebCoLa/Hungarian execution, fallback reasons, resulting coordinates, stacked originals and widget adaptation.
+* **`layout-reconcile`** — Capture, accepted settled state, reconciliation inputs/results, per-record changes, placement authority and pending save identity.
 * **`layout-io`** — Layout JSON reads, queued/coalesced saves and write attempts/results.
 * **`layout-format`** — JSON decode, schema validation and JSON encode results.
 
 * **`startup`** — App entry, options, dependencies, manager initialization and startup steps; Shell enable, launch, child exit/respawn, D-Bus ownership and general lifecycle; 5/15/30-second state and pending-span reports. Also includes diagnostic stages that do not belong to a more specific group.
 * **`shutdown`** — Manager termination, extension disable, destruction, window unmap/unrealize and widget backend shutdown requests, plus the pre-cancellation `shutdown.summary`. Generic teardown events take precedence over their usual windows/widgets/files/clipboard groups. Shell drag cleanup remains under `shell-drag-drop`.
-* **`windows`** — `windows.*`, `grid.*`, `geometry.*`, Shell window policy/management and Shell geometry delivery: creation, mapping, allocation, readiness/fallback and compositor policy observations. Generic teardown events belong to `shutdown`.
+* **`windows`** — `windows.*`, `grid.*`, `geometry.*`, Shell window policy/management and Shell geometry delivery, plus the shared `layout.profile.monitors.*` records described below: creation, mapping, allocation, readiness/fallback and compositor policy observations. Generic teardown events belong to `shutdown`.
 * **`widgets`** — Widget state loading, startup/layout, widget window events and backend selection, launch, protocol responsiveness, disconnection and process exit. Generic destruction/shutdown events belong to `shutdown`.
 * **`files`** — Desktop folder monitoring, enumeration/metadata updates, refresh requests, desktop draw results. It does not enable file-transfer commands; those follow their transfer scope or `file-operations`.
 * **`desktop-mutation`** — Serialized desktop update requests, lock acquisition/release, trigger, mutation ID, current owner, waiting count, wait/hold durations and errors. Outstanding wait/hold spans emit slow diagnostics after 1,000 ms. Verbose mode includes their begin/completion records. Independent of `files`.
@@ -317,54 +332,95 @@ These labels identify the immediate callback requesting the redraw. For example,
 
 ## Layout diagnostics
 
-This branch preserves the `feature/layout-manager` pipeline. Select the three
-layout operations independently, or capture them together with mutation ownership:
+Operation selection controls scope; `verbose` controls detail within the selected
+scope. All selectors are independent: `layout-profile` does not enable `layout`
+or solver/reconciliation payloads. To investigate physical monitor/profile matching:
 
 ```json
 {
-  "operations": ["layout", "layout-io", "layout-format", "desktop-mutation"],
+  "operations": ["layout-profile"],
   "verbose": true,
   "payloadPreviews": true
 }
 ```
 
 Use the existing desktop or dingtest `trace.json` location described above.
-Normal verbosity includes stage decisions, timings, fallback reasons and I/O
-outcomes. Verbose mode adds complete payloads. `payloadPreviews: false` retains
-structure, numbers and boolean flags but anonymizes string values and identity
-keys, including file paths, monitor identities and profile keys. Raw JSON is
-redacted as a string in that mode. Enable both controls for exact JSON captures.
+For the pipeline overview, select `layout`. Add `layout-solver` for detailed
+coordinate adaptation, `layout-reconcile` for remembered-state decisions,
+`layout-io` for actual file access, `layout-format` for JSON interpretation, or
+`desktop-mutation` for queue ownership and waiting.
 
-* `layout.select.*` explains exact, unique, unseen or ambiguous profile selection.
-* `layout.plan.stages` records the predicates used to select stages.
-  `layout.plan.manifest` includes the selected request, all operation flags,
-  preferences, source profile, monitor correspondence and grid geometry. Missing
-  values are represented by `{"absent":true}`, distinct from explicit `false`.
-  The manifests immediately before icon/widget display include the final request,
-  widget placements and icon inputs with saved, temporary and drop coordinates.
-* `layout.restore`, `layout.transform`, `layout.refine`, `layout.assign` and
-  `layout.place` report execution. Unselected stages report `skipped`;
-  invalid solver data, exceptions and overcrowding report explicit fallbacks.
-  A completed method span means the method returned, even if a nested event
-  reports a fallback. Final sequential placement remains authoritative.
-* `layout.stack`, `layout.widgets`, `layout.capture` and `layout.accept` expose
-  stacked originals, widget adaptation and accepted settled state.
-* `layout.reconcile.input` contains the incoming snapshot, previous state and
-  intentional-edit arguments. Its output contains resulting state, per-record
-  added/updated/retained/removed classifications, authority changes and pending
-  save identity. Ordinary absence retains remembered positions.
-* `layout.io.read` reports the actual file read; its verbose payload contains raw
-  JSON, including malformed input. `layout.format.decode` reports parsing and the
-  decoded state; `layout.format.validate` reports schema acceptance or rejection.
-* `layout.io.write.queue` identifies each request and the request it superseded.
-  `layout.format.encode.payload` contains the exact state and serialized JSON
-  passed to the writer. `layout.io.write` records write completion or failure.
-  Failed writes retain their pending request for the existing retry path.
+| Operation | Normal output | Additional verbose output |
+| --- | --- | --- |
+| `layout` | `layout.plan.stages` decision predicates, reference geometry/grid matches, icon-size direction and selected stages including reference protection; `layout.pipeline.stage` ordered begin/complete/error/skipped records; `layout.place` final placement span/outcome | `layout.plan.manifest`: full request, all flags, source profile, monitor mapping, grid geometry and relevant preferences; pre-display manifests include icon inputs and widget placements; placement results |
+| `layout-profile` | `layout.profile.select.*` exact/unique/new/ambiguous selection outcomes; `layout.profile.monitors.*` transport/application status | Physical and logical monitor snapshots, candidate rejection explanations, member match scores/reasons, correspondence, selected saved profile and backing file, grid/window associations |
+| `layout-solver` | `layout.solver.restore/transform/refine/assign/stack/widgets` execution spans and fallback reasons | Per-stage coordinate results, original stacked positions and widget adaptation output |
+| `layout-reconcile` | `layout.reconcile.capture/update/accept` spans and failures | Input snapshot, previous/resulting remembered state, intentional-edit arguments, added/updated/retained/removed records, authority changes and pending save ID |
+| `layout-io` | `layout.io.read`, `layout.io.load`, `layout.io.write.queue`, `layout.io.write.prepare`, `layout.io.write`: read/load, coalescing, write preparation and completion/failure | Raw JSON read, including malformed input; loaded state |
+| `layout-format` | `layout.format.decode/validate/encode` spans and errors | Decoded JSON, validation input/result, exact state and serialized JSON passed to the writer |
+
+These are emitted `stage` names, not extra configuration selectors. A completed
+method span means it returned; a nested event can still report a fallback.
+Sequential placement remains authoritative. Missing manifest fields are encoded
+as `{"absent":true}`, distinct from explicit `false` flags. Ordinary absence in
+a captured layout retains remembered positions; it does not delete them.
+Failed writes retain their pending request for the existing retry path.
+
+### Physical monitors, windows and saved profiles
+
+`layout.profile.monitors.*` is shared: selecting **either `windows` or
+`layout-profile`** emits it. Selecting both emits each record once. All other
+profile matching events require `layout-profile`; window mapping/allocation and
+compositor policy events retain their existing selectors.
+
+The extension emits `collected` and `sent` snapshots, followed by `dispatched`,
+or a skipped-send reason when there are no monitors/remote actions. `sent` means
+about to dispatch; `dispatched` means the action call returned, not application
+acknowledgement. Snapshots contain logical geometry and each logical monitor's
+physical members (connector, vendor, product, serial), including mirrored groups.
+
+WindowManager emits `received` (with queue/superseded-pending status), `decoded`,
+`unchanged`, `windows-created`, and `applied`. The decoded event identifies
+geometry changes; the applied event also identifies profile changes, including
+membership-only changes with unchanged geometry. Creation/application payloads
+connect `monitorIndex` to `gridId`, `windowId`, `windowTitle`, geometry,
+`physicalMembers`, and cached `sourceMonitorReferences`, alongside active and
+source profile keys. `correspondenceAvailable: false` means the cache has not
+been established or has been invalidated; empty references must not be treated
+as proof of a match. Diagnostics do not recompute matching or change the cache.
+
+Profile events complete the chain:
+
+* `layout.profile.physical-match`: compared members, score, and vendor/product
+  conflict, serial conflict/match, or connector fallback/mismatch reason.
+* `layout.profile.correspondence`: score matrix, saved monitor references,
+  current indices and the resulting correspondence. Matching requires a unique
+  best match in both directions, with the existing unique exact-identity fallback.
+* `layout.profile.candidate`: candidate key and acceptance/rejection, with
+  namespace/count mismatch or dimensions/correspondence evidence.
+* `layout.profile.select.output`: current live configuration, active saved key,
+  adaptation source key, cached correspondence, selected saved snapshot and
+  backing `layouts.json` path. Repeated identical selection payloads report
+  `unchanged: true` instead of dumping the same saved snapshot. This does not
+  dump every stored profile.
+
+Monitor indices are local to a snapshot and can change after reconfiguration.
+Grid/window IDs are process-local and must be read with `pid`. Compare the
+extension and application snapshots using physical membership and geometry;
+there is no cross-process window ID or added transport field.
+
+### Correlation and payload controls
 
 `layoutId` connects planning and execution. `mutationId` and `trigger` connect
 pipeline work to the serialized desktop update when available. `saveId` connects
 reconciliation and queued requests to serialization and the eventual write.
 Startup reads may precede any desktop mutation and therefore have no mutation ID.
+
+Normal verbosity reports summaries. Verbose mode adds complete payloads.
+`payloadPreviews: false` retains structure, numbers and boolean flags but anonymizes
+string values and identity keys, including file paths, monitor identities and
+profile keys. Raw JSON is redacted as a string in that mode. Enable both controls
+for complete physical identifiers, matching explanations and exact JSON captures.
 
 Verbose payloads are emitted as numbered chunks without silent truncation.
 Group records by process `pid` and `payloadId`, verify that all `parts` are present,

@@ -18,6 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 /* exported init, enable, disable */
+import {traceMonitorSnapshot} from './utils/layoutTrace.js';
 import {trace, traceId} from './utils/startupTrace.js';
 import * as ShellDragTrace from './utils/shellDragTrace.js';
 import Gio from 'gi://Gio';
@@ -569,16 +570,26 @@ const DingManager = class {
         this._cancelDesktopMarginUpdate();
         trace('shell.geometry.update', {remoteActions: Boolean(this.remoteDingActions), monitors: Main.layoutManager.monitors});
 
-        if (!this.remoteDingActions || !Main.layoutManager.monitors.length)
+        if (!this.remoteDingActions || !Main.layoutManager.monitors.length) {
+            traceMonitorSnapshot('sent', () => ({}), {
+                result: 'skipped',
+                reason: this.remoteDingActions
+                    ? 'no-monitors' : 'no-remote-actions',
+            });
             return;
+        }
 
         if (!marginSignal) {
             const geometry = this._getDesktopGeometry();
-            trace('shell.geometry.sent', {geometry: geometry.print(true)});
+            traceMonitorSnapshot('sent', () => ({
+                geometry: geometry.get_child_value(0).get_variant().recursiveUnpack(),
+                monitorMembers: geometry.get_child_value(1).get_variant().recursiveUnpack(),
+            }), {result: 'dispatching'});
             this.remoteDingActions.activate_action(
                 'updateGridWindows',
                 geometry
             );
+            traceMonitorSnapshot('dispatched', () => ({}), {result: 'complete'});
             return;
         }
 
@@ -678,10 +689,15 @@ const DingManager = class {
 
         // One atomic snapshot, two consumers: window geometry and future layout
         // correspondence. Current monitor indices join them, never array order.
-        return new GLib.Variant('av', [
+        const snapshot = new GLib.Variant('av', [
             new GLib.Variant('av', desktopList),
             new GLib.Variant('a{iaa{sv}}', monitorMembers),
         ]);
+        traceMonitorSnapshot('collected', () => ({
+            geometry: snapshot.get_child_value(0).get_variant().recursiveUnpack(),
+            monitorMembers: snapshot.get_child_value(1).get_variant().recursiveUnpack(),
+        }), {logicalMonitors: desktopList.length});
+        return snapshot;
     }
 
     /**

@@ -32,7 +32,7 @@
 import {Gio, GLib} from '../dependencies/gi.js';
 import {WebCola} from '../dependencies/localFiles.js';
 import {instrumentLayoutManager, nextLayoutSave} from '../utils/layoutTrace.js';
-import {trace} from '../utils/startupTrace.js';
+import {trace, traceLayoutPayload} from '../utils/startupTrace.js';
 
 export class LayoutManager {
     // Construction and owned state
@@ -221,7 +221,7 @@ export class LayoutManager {
     _findMatchingProfileKey(configuration) {
         this._clearDestinationMonitorIndices();
         const exactLayout = this._rememberedLayouts.get(configuration.key);
-        trace('layout.select.exact', {...this._layoutTraceContext, matched: Boolean(exactLayout)});
+        trace('layout.profile.select.exact', {...this._layoutTraceContext, matched: Boolean(exactLayout)});
 
         if (exactLayout) {
             this._destinationMonitorIndices = this._resolveSourceMonitorIndices(
@@ -235,8 +235,13 @@ export class LayoutManager {
         for (const [key, layout] of this._rememberedLayouts) {
             if (layout.namespace !== configuration.namespace ||
                 Object.keys(layout.monitors).length !==
-                    configuration.monitors.length)
+                    configuration.monitors.length) {
+                traceLayoutPayload('layout.profile.candidate', () => ({
+                    profileKey: key, accepted: false,
+                    reason: layout.namespace !== configuration.namespace ? 'namespace-mismatch' : 'logical-monitor-count',
+                }), this._layoutTraceContext);
                 continue;
+            }
 
             const destinations = this._resolveSourceMonitorIndices(
                 layout, configuration.monitors
@@ -254,6 +259,12 @@ export class LayoutManager {
                 }
             );
 
+            traceLayoutPayload('layout.profile.candidate', () => ({
+                profileKey: key, accepted: matches,
+                reason: matches ? 'matching-configuration' : 'dimensions-or-correspondence',
+                savedMonitors: layout.monitors, currentMonitors: configuration.monitors,
+                correspondence: Object.fromEntries(destinations),
+            }), this._layoutTraceContext);
             if (matches)
                 matchingProfiles.push({key, destinations});
         }
@@ -261,7 +272,7 @@ export class LayoutManager {
         let matchReason = matchingProfiles.length ? 'ambiguous-new-profile' : 'unseen-profile';
         if (matchingProfiles.length === 1)
             matchReason = 'unique-match';
-        trace('layout.select.match', {
+        trace('layout.profile.select.match', {
             ...this._layoutTraceContext, candidates: matchingProfiles.length,
             reason: matchReason,
         });
@@ -1945,6 +1956,7 @@ export class LayoutManager {
                 !operationFlags.snapToGrid && !savedLayoutMatchesTargetGrid &&
                 layoutChangeFacts.referenceUsableAreaMatches === false),
             savedLayoutMatchesTargetGrid,
+            ...layoutChangeFacts,
             ...stages,
             freePositionIcons: preferences.freePositionIcons,
             keepArranged: preferences.keepArranged, keepStacked: preferences.keepStacked,
@@ -2236,7 +2248,7 @@ export class LayoutManager {
             applyWebCola: 'refine', applyHungarian: 'assign',
         })) {
             if (!operationFlags[flag])
-                trace(`layout.${verb}`, {...this._layoutTraceContext, result: 'skipped', reason: 'not-selected', flag});
+                trace('layout.pipeline.stage', {...this._layoutTraceContext, result: 'skipped', reason: 'not-selected', step: verb, flag});
         }
         // The request selected these stages before display mutation began.
         if (operationFlags.restorePositions)
@@ -2328,6 +2340,13 @@ export class LayoutManager {
         if (destinationMonitorIndices.size === 0)
             throw new Error('Saved source has no monitor correspondence');
 
+        traceLayoutPayload('layout.profile.correspondence', () => ({
+            sourceProfileKey: sourceLayout.key,
+            savedReferences: sourceMonitors.map(([reference]) => reference),
+            currentMonitorIndices: currentMonitors.map(monitor => monitor.monitorIndex),
+            matchScores, correspondence: Object.fromEntries(destinationMonitorIndices),
+            policy: 'unique-best-both-directions-or-unique-exact-identity',
+        }), this._layoutTraceContext);
         return destinationMonitorIndices;
     }
 
@@ -2397,10 +2416,16 @@ export class LayoutManager {
     // Serial is strongest; connector corroborates it or provides fallback.
     // Missing fields are unknown. Conflicting populated hardware fields veto.
     _getPhysicalMonitorMatchScore(source, current) {
+        const outcome = (score, reason) => {
+            traceLayoutPayload('layout.profile.physical-match', () => ({
+                source, current, score, reason,
+            }), this._layoutTraceContext);
+            return score;
+        };
         for (const field of ['vendor', 'product']) {
             if (source[field] && current[field] &&
                 source[field] !== current[field])
-                return 0;
+                return outcome(0, `${field}-conflict`);
         }
 
         const usableSerial = serial => {
@@ -2418,12 +2443,12 @@ export class LayoutManager {
 
         if (sourceSerial && currentSerial) {
             if (sourceSerial !== currentSerial)
-                return 0;
+                return outcome(0, 'serial-conflict');
 
-            return sameConnector ? 3 : 2;
+            return outcome(sameConnector ? 3 : 2, 'serial-match');
         }
 
-        return sameConnector ? 1 : 0;
+        return outcome(sameConnector ? 1 : 0, sameConnector ? 'connector-fallback' : 'connector-mismatch');
     }
 
     _recomputeWindowPositions(fileList, desktops, preferredDesktop) {
@@ -2688,7 +2713,7 @@ export class LayoutManager {
     _refineAffineLayout(fileList, sourceLayout, desktops, preferences) {
         for (const desktop of desktops) {
             if (!this._gridGeometries.has(desktop.index)) {
-                trace('layout.refine', {...this._layoutTraceContext, result: 'skipped', reason: 'missing-grid', monitor: desktop.index});
+                trace('layout.solver.refine', {...this._layoutTraceContext, result: 'skipped', reason: 'missing-grid', monitor: desktop.index});
                 continue;
             }
 
@@ -2710,7 +2735,7 @@ export class LayoutManager {
                         );
                 }
             } catch (error) {
-                trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'solver-exception', monitor: desktop.index});
+                trace('layout.solver.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'solver-exception', monitor: desktop.index});
                 console.error(error,
                     'WebCoLa failed; keeping affine positions');
             }
@@ -2725,7 +2750,7 @@ export class LayoutManager {
             !Number.isFinite(node.width) || !Number.isFinite(node.height) ||
             node.width <= 0 || node.height <= 0 ||
             node.width > settings.width || node.height > settings.height)) {
-            trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: iconCount ? 'invalid-input' : 'no-icons'});
+            trace('layout.solver.refine', {...this._layoutTraceContext, result: 'fallback', reason: iconCount ? 'invalid-input' : 'no-icons'});
             return null;
         }
 
@@ -2736,7 +2761,7 @@ export class LayoutManager {
             .start(0, 0, settings.maximumIterations, 0, false, false);
 
         if (!this._isWebColaResultValid(input)) {
-            trace('layout.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'invalid-output'});
+            trace('layout.solver.refine', {...this._layoutTraceContext, result: 'fallback', reason: 'invalid-output'});
             return null;
         }
 
@@ -2784,7 +2809,7 @@ export class LayoutManager {
         const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
 
         if (!positions.length || !columnCount || !rowCount) {
-            trace('layout.assign', {
+            trace('layout.solver.assign', {
                 ...this._layoutTraceContext, result: 'fallback',
                 reason: positions.length ? 'no-cells' : 'no-icons',
                 icons: positions.length, cells: columnCount * rowCount,
@@ -2814,7 +2839,7 @@ export class LayoutManager {
             const transposedCosts = cells.map((_cell, column) =>
                 costs.map(row => row[column]));
             const assignedIcons = this._findMinimumCostAssignment(transposedCosts);
-            trace('layout.assign', {
+            trace('layout.solver.assign', {
                 ...this._layoutTraceContext, result: 'partial',
                 reason: 'overcrowded-grid', icons: positions.length,
                 cells: cells.length, unassigned: positions.length - cells.length,

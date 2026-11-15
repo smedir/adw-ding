@@ -170,8 +170,14 @@ Shell dock/actor drag diagnostics use the separate `shell-drag-drop` selector. I
 
 ### Layout tracing on this branch
 
-`layout`, `layout-io` and `layout-format` independently select layout logic,
-file access and JSON formatting/validation. For complete display manifests,
-reconciliation snapshots and exact JSON input/output, enable `verbose` and
+Use `layout` for the display pipeline and full planned manifest, `layout-profile`
+for monitor/profile matching, `layout-solver` for coordinate adaptation, and
+`layout-reconcile` for remembered-state decisions. `layout-io` and `layout-format`
+separately cover file access and JSON interpretation/serialization.
+
+Physical monitor snapshots and grid/window associations are available under either
+`windows` or `layout-profile`; selecting both emits each shared record once.
+For complete payloads and physical identities, enable `verbose` and
 `payloadPreviews`. See [layout diagnostics](STARTUP-DEBUG.md#layout-diagnostics)
-for correlation IDs, fallback outcomes and payload chunk reconstruction.
+for the operation/output table, matching reasons, correlation IDs and payload
+reconstruction instructions.

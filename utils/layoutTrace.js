@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- Internal diagnostic projections and observers. */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import {beginTrace, traceLayoutPayload} from './startupTrace.js';
+import {trace, beginTrace, traceLayoutPayload} from './startupTrace.js';
 
 let layoutSequence = 0;
 let saveSequence = 0;
@@ -75,7 +75,7 @@ function changes(before, after) {
 export function instrumentLayoutManager(manager) {
     manager._layoutTraceContext = {};
     const methods = {
-        _registerCurrentProfile: 'select',
+        _registerCurrentProfile: 'profile.select',
         selectLayoutAdaptations: 'plan',
         applyRememberedIconPositions: 'restore',
         _transformLayout: 'transform',
@@ -104,10 +104,17 @@ export function instrumentLayoutManager(manager) {
                 };
             }
             const context = {...this._layoutTraceContext};
-            const stage = `layout.${verb}`;
+            let stage = `layout.${verb}`;
+            if (['restore', 'transform', 'refine', 'assign', 'stack', 'widgets'].includes(verb))
+                stage = `layout.solver.${verb}`;
+            if (['capture', 'reconcile', 'accept'].includes(verb))
+                stage = `layout.reconcile.${verb === 'reconcile' ? 'update' : verb}`;
             let finish = () => {};
+            let pipelineFinish = () => {};
             let before;
             try {
+                if (stage.startsWith('layout.solver.'))
+                    pipelineFinish = beginTrace('layout.pipeline.stage', {...context, step: verb});
                 finish = beginTrace(stage, {
                     ...context, count: Array.isArray(args[0]) ? args[0].length : undefined,
                 });
@@ -123,6 +130,7 @@ export function instrumentLayoutManager(manager) {
             } catch (_) { /* Diagnostics must not affect layout execution. */ }
             const complete = (result, error) => {
                 try {
+                    pipelineFinish(error ? 'error' : 'complete');
                     finish(error ? 'error' : 'complete', error ? {reason: 'operation-failed'} : {});
                     if (error) {
                         traceLayoutPayload(`${stage}.error`, () => ({error: String(error)}), context);
@@ -144,7 +152,24 @@ export function instrumentLayoutManager(manager) {
                             pendingSaveId: this._pendingSave?.traceContext?.saveId,
                             persistenceScheduled: Boolean(this._pendingSave),
                         }), context);
-                    } else if (verb === 'select' || verb === 'io.load' || verb === 'format.validate') {
+                    } else if (verb === 'profile.select') {
+                        traceLayoutPayload(`${stage}.output`, () => {
+                            const selected = {
+                                file: this._layoutsStateFile?.get_path?.() ?? this._layoutsStateFile,
+                                configuration: this._currentMonitorConfiguration,
+                                activeProfileKey: this._currentMonitorConfiguration?.key,
+                                sourceProfileKey: this._sourceLayout?.key,
+                                correspondence: this._destinationMonitorIndices
+                                    ? Object.fromEntries(this._destinationMonitorIndices) : null,
+                                selectedProfile: this.rememberedLayout,
+                            };
+                            const fingerprint = JSON.stringify(selected);
+                            if (fingerprint === this._profileTraceFingerprint)
+                                return {unchanged: true};
+                            this._profileTraceFingerprint = fingerprint;
+                            return selected;
+                        }, context);
+                    } else if (verb === 'io.load' || verb === 'format.validate') {
                         traceLayoutPayload(`${stage}.output`, () => ({
                             state: state(this), result,
                             configuration: this._currentMonitorConfiguration,
@@ -184,4 +209,11 @@ export function instrumentLayoutManager(manager) {
 
 export function nextLayoutSave(context) {
     return {...context, saveId: ++saveSequence};
+}
+
+// One record stream, selected by either windows or layout-profile.
+export function traceMonitorSnapshot(phase, collect, details = {}) {
+    const stage = `layout.profile.monitors.${phase}`;
+    trace(stage, details);
+    traceLayoutPayload(`${stage}.payload`, collect, details);
 }

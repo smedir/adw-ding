@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 export const TRACE_OPERATIONS = [
-    'layout', 'layout-io', 'layout-format',
+    'layout', 'layout-profile', 'layout-solver', 'layout-reconcile', 'layout-io', 'layout-format',
     'startup', 'shutdown', 'windows', 'widgets', 'files', 'icons', 'desktop-mutation',
     'drag-drop', 'shell-drag-drop', 'clipboard', 'copy', 'paste', 'paste-as-link', 'file-operations',
 ];
@@ -32,6 +32,12 @@ export function parseTraceConfiguration(text) {
  * @param {object} details
  */
 export function traceCategory(stage, details = {}) {
+    if (stage.startsWith('layout.profile.'))
+        return 'layout-profile';
+    if (stage.startsWith('layout.solver.'))
+        return 'layout-solver';
+    if (stage.startsWith('layout.reconcile.'))
+        return 'layout-reconcile';
     if (stage.startsWith('layout.io.'))
         return 'layout-io';
     if (stage.startsWith('layout.format.'))
@@ -76,7 +82,9 @@ export function traceCategory(stage, details = {}) {
 export function traceAllowed(configuration, stage, details = {}, category = traceCategory(stage, details)) {
     if (!configuration)
         return true;
-    if (!configuration.operations.includes(category))
+    const sharedMonitor = stage.startsWith('layout.profile.monitors.');
+    if (!configuration.operations.includes(category) &&
+        !(sharedMonitor && configuration.operations.includes('windows')))
         return false;
     if (stage.startsWith('layout.'))
         return !details.verboseOnly || configuration.verbose;

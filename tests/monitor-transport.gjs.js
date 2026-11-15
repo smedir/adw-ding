@@ -15,10 +15,14 @@ function getRegisteredProfile(manager) {
 // Load production methods without starting Shell, GTK, or desktop windows.
 const source = read('app/windowManager.js');
 const profileErrors = [];
-const Manager = new Function('GLib', 'console', 'trace',
+const monitorRecords = [];
+const traceMonitorSnapshot = (phase, collect, details) => {
+    monitorRecords.push({phase, ...details, payload: collect()});
+};
+const Manager = new Function('GLib', 'console', 'trace', 'traceMonitorSnapshot', 'traceId',
     `return (${source.slice(source.indexOf('const WindowManager = class'))
         .replace('const WindowManager = ', '').trim().replace(/;$/, '')});`)(
-    GLib, {error: (...args) => profileErrors.push(args)}, () => {}
+    GLib, {error: (...args) => profileErrors.push(args)}, () => {}, traceMonitorSnapshot, object => object.testId
 );
 const desktopSource = read('app/desktopManager.js');
 const Desktop = new Function(
@@ -38,7 +42,7 @@ const logical = {
     get_number: () => 0,
     get_monitors: () => [physical('DP-1'), physical('HDMI-1')],
 };
-const producer = new Function('GLib', 'global', 'Main', 'St',
+const producer = new Function('GLib', 'global', 'Main', 'St', 'traceMonitorSnapshot',
     `return ({${shellSource.slice(methodStart, methodEnd)}});`)(
     GLib,
     {
@@ -47,7 +51,7 @@ const producer = new Function('GLib', 'global', 'Main', 'St',
         stage: {},
     },
     {layoutManager: {monitors: [{}], primaryIndex: 0}},
-    {ThemeContext: {get_for_stage: () => ({scaleFactor: 1})}}
+    {ThemeContext: {get_for_stage: () => ({scaleFactor: 1})}}, traceMonitorSnapshot
 );
 producer.visibleArea = {
     getMonitorGeometry: () => ({
@@ -57,8 +61,8 @@ producer.visibleArea = {
 };
 
 const manager = Object.create(Manager.prototype);
-const Layout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 'nextLayoutSave', 'trace',
-    `return (${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`)(Gio, GLib, () => {}, () => ({}), () => {});
+const Layout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 'nextLayoutSave', 'trace', 'traceLayoutPayload',
+    `return (${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`)(Gio, GLib, () => {}, () => ({}), () => {}, () => {});
 let finishStorageRead;
 const storageRead = new Promise(resolve => {
     finishStorageRead = resolve;
@@ -104,6 +108,17 @@ assert(decoded.monitorMembers[0].length === 2, 'mirrored members lost');
 assert(decoded.monitorMembers[0][1].serial === '', 'missing specification not handled');
 const desktopList = decoded.geometry.recursiveUnpack();
 assert(!('monitorMembers' in desktopList[0]), 'identity leaked into geometry');
+assert(JSON.stringify(monitorRecords.find(record => record.phase === 'collected').payload.monitorMembers) ===
+    JSON.stringify(decoded.monitorMembers), 'Collected monitor diagnostics disagree with transported data');
+manager._desktops = [{testId: 10, _window: {testId: 11}, monitorIndex: 0, index: 0}];
+manager._monitorMembers = decoded.monitorMembers;
+manager._traceMonitorWindows('test-association', desktopList);
+const association = monitorRecords.at(-1).payload.windows[0];
+assert(association.gridId === 10 && association.windowId === 11 &&
+    association.monitorIndex === 0 && association.physicalMembers.length === 2,
+'Physical members lost their grid/window association');
+manager._desktops = [];
+
 
 const withoutMembers = new GLib.Variant('av', [
     decoded.geometry, new GLib.Variant('a{iaa{sv}}', {}),
@@ -349,6 +364,8 @@ let failure = null;
 loop.run();
 if (failure)
     throw failure;
+assert(monitorRecords.some(record => record.phase === 'applied' && record.geometryChanged === false),
+    'Membership-only update missing from applied diagnostics');
 print('Monitor transport, identity-only deduplication, A-B-A, and recovery passed');
 
 // WindowManager compares margins once; the geometry snapshot does not repeat flags.

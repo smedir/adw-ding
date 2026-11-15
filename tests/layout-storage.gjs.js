@@ -497,7 +497,7 @@ const [, schedulingBytes] = Gio.File.new_for_path('app/layoutManager.js')
 const schedulingSource = new TextDecoder().decode(schedulingBytes)
     .replace(/^import .*;\n/gm, '')
     .replace('export class LayoutManager', 'class LayoutManager');
-const SchedulingLayout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 'nextLayoutSave', 'trace',
+const SchedulingLayout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 'nextLayoutSave', 'trace', 'traceLayoutPayload',
     `return (${schedulingSource});`)(Gio, {
     PRIORITY_DEFAULT: 0, SOURCE_REMOVE: false,
     timeout_add(_priority, delay, callback) {
@@ -509,7 +509,7 @@ const SchedulingLayout = new Function('Gio', 'GLib', 'instrumentLayoutManager', 
     source_remove(id) {
         assert(scheduledTimers.delete(id), 'Cancelled an inactive timer');
     },
-}, () => {}, () => ({}), () => {});
+}, () => {}, () => ({}), () => {}, () => {});
 const schedulingManager = new SchedulingLayout(desktopUtilities({
     read: () => schedulingRead.promise,
     write: async () => {

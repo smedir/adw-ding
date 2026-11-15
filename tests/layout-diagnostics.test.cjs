@@ -86,11 +86,26 @@ test('layout selectors, verbose collection, redaction and complete chunk reconst
     assert.equal(payload.operationFlags.applyAffine, false);
     assert.doesNotMatch(JSON.stringify(payload), /privateKey|secretWidget|file:\/\/\/private/);
     assert.equal(f.records.some(record => record.stage.startsWith('layout.io.')), false);
-    for (const category of ['layout', 'layout-io', 'layout-format']) {
+    for (const category of ['layout', 'layout-profile', 'layout-solver', 'layout-reconcile', 'layout-io', 'layout-format']) {
         const config = {operations: [category], verbose: true};
-        for (const [stage, expected] of [['layout.plan', 'layout'], ['layout.io.read', 'layout-io'], ['layout.format.decode', 'layout-format']])
+        for (const [stage, expected] of [['layout.plan', 'layout'], ['layout.profile.select', 'layout-profile'], ['layout.solver.assign', 'layout-solver'], ['layout.reconcile.accept', 'layout-reconcile'], ['layout.io.read', 'layout-io'], ['layout.format.decode', 'layout-format']])
             assert.equal(f.scope.traceAllowed(config, stage), category === expected);
     }
+    for (const operations of [['windows'], ['layout-profile'], ['windows', 'layout-profile']]) {
+        const shared = fixture({operations, verbose: true, payloadPreviews: true});
+        // Independent selections use the same shared event path.
+        // eslint-disable-next-line no-await-in-loop
+        await shared.manager.waitForProfiles();
+        shared.scope.traceMonitorSnapshot('test', () => ({monitorIndex: 0, serial: 'serial'}));
+        assert.equal(shared.records.filter(record => record.stage === 'layout.profile.monitors.test').length, 1);
+        assert.equal(shared.payloads('layout.profile.monitors.test.payload')[0].serial, 'serial');
+    }
+    const profile = fixture({operations: ['layout-profile'], verbose: true, payloadPreviews: true});
+    await configure(profile);
+    assert.equal(profile.manager._getPhysicalMonitorMatchScore(
+        {vendor: 'a'}, {vendor: 'b'}), 0);
+    assert.equal(profile.payloads('layout.profile.physical-match').at(-1).reason, 'vendor-conflict');
+    assert.equal(profile.records.some(record => record.stage === 'layout.plan.manifest'), false);
     const quiet = fixture({operations: ['layout'], verbose: false});
     await quiet.manager.waitForProfiles();
     quiet.scope.traceLayoutPayload('layout.plan.manifest', () => assert.fail('must stay lazy'));
@@ -113,9 +128,37 @@ test('planned flags and executed stages share the desktop mutation identity', as
     assert.equal(manifest.operationFlags.applyAffine, false);
     assert.equal(manifest.operationFlags.applyHungarian, true);
     assert.deepEqual(manifest.operationFlags.marginsChanged, {absent: true});
-    const assignment = f.records.find(record => record.stage === 'layout.assign' && record.result === 'complete');
+    const assignment = f.records.find(record => record.stage === 'layout.solver.assign' && record.result === 'complete');
     assert.equal(assignment.mutationId, 42);
     assert.equal(assignment.layoutId, f.records.find(record => record.stage === 'layout.plan' && record.result === 'begin').layoutId);
+});
+
+test('margin and icon-size plan records expose the reference decisions', async () => {
+    const f = fixture({operations: ['layout'], verbose: false});
+    const snapshot = await configure(f);
+    snapshot.monitors.m0.grid = {columnCount: 10, rowCount: 8};
+    f.manager.reconcileLayout(snapshot);
+    f.manager._sourceLayout = f.manager.rememberedLayout;
+    f.manager._destinationMonitorIndices = new Map([['m0', 0]]);
+    f.manager._gridGeometries.set(0, {columnCount: 10, rowCount: 8});
+    const desktop = {index: 0, monitorIndex: 0, normalizedWidth: 1880, normalizedHeight: 1080};
+    f.manager.selectLayoutAdaptations({
+        operationFlags: {redisplay: true, gridschanged: true, marginsChanged: true},
+        geometryTransition: {changes: {profileChanged: false}},
+    }, [desktop], {freePositionIcons: true});
+    let plan = f.records.filter(record => record.stage === 'layout.plan.stages').at(-1);
+    assert.equal(plan.referenceUsableAreaMatches, false);
+    assert.equal(plan.referenceGridCountsMatch, true);
+    assert.equal(plan.applyAffine, true);
+    assert.equal(plan.applyWebCola, false);
+    assert.equal(plan.skipAutomaticReferenceRewrite, true);
+
+    f.manager.selectLayoutAdaptations({
+        operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased',
+    }, [desktop], {freePositionIcons: true});
+    plan = f.records.filter(record => record.stage === 'layout.plan.stages').at(-1);
+    assert.equal(plan.iconSizeDirection, 'decreased');
+    assert.equal(plan.skipAutomaticReferenceRewrite, true);
 });
 
 test('read, reconcile and write expose actual state, authority changes and serialized JSON', async () => {
@@ -125,7 +168,7 @@ test('read, reconcile and write expose actual state, authority changes and seria
     const changed = JSON.parse(JSON.stringify(snapshot));
     changed.placements.icons.secretFile.x = 80;
     assert.equal(f.manager.reconcileLayout(changed, ['secretFile']), undefined);
-    const reconciliation = f.payloads('layout.reconcile.output').at(-1);
+    const reconciliation = f.payloads('layout.reconcile.update.output').at(-1);
     assert.equal(reconciliation.changes[0].action, 'updated');
     assert.equal(reconciliation.changes[0].after.authority, 'user');
     await f.manager._savePendingProfiles();

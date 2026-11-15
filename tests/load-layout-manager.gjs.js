@@ -18,8 +18,8 @@ const testGLib = {
     timeout_add: () => 0,
 };
 
-export const LayoutManager = new Function('Gio', 'GLib', 'WebCola', 'console', 'instrumentLayoutManager', 'nextLayoutSave', 'trace',
+export const LayoutManager = new Function('Gio', 'GLib', 'WebCola', 'console', 'instrumentLayoutManager', 'nextLayoutSave', 'trace', 'traceLayoutPayload',
     `return (${source});`)(Gio, testGLib, WebCola, {
     log() {},
     error: (...args) => console.error(...args),
-}, () => {}, () => ({}), () => {});
+}, () => {}, () => ({}), () => {}, () => {});

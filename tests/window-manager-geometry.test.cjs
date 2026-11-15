@@ -32,6 +32,7 @@ function fixture() {
     const Manager = vm.runInNewContext(`${source.slice(source.indexOf('const WindowManager = class'))}\nWindowManager`, {
         GLib: {Variant},
         trace() {},
+        traceMonitorSnapshot() {},
     });
     const manager = Object.create(Manager.prototype);
     // Existing queue tests use symbolic geometry A/B. Structured transport

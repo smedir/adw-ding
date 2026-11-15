@@ -14,6 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {traceMonitorSnapshot} from '../utils/layoutTrace.js';
 import {trace, traceAsync, traceId} from '../utils/startupTrace.js';
 import {
     DesktopGrid
@@ -118,6 +119,13 @@ const WindowManager = class {
         // Keep only the latest pending request while a grid update is already
         // running. That lets us serialize the actual work and skip bursty
         // intermediate geometry changes that would be replaced anyway.
+        traceMonitorSnapshot('received', () => ({
+            geometry: updateData.get_child_value(0).get_variant().recursiveUnpack(),
+            monitorMembers: updateData.get_child_value(1).get_variant().recursiveUnpack(),
+        }), {
+            queued: Boolean(this._gridWindowsUpdatePromise),
+            supersededPending: Boolean(this._pendingGridWindowsUpdate),
+        });
         this._pendingGridWindowsUpdate = updateData;
 
         if (this._gridWindowsUpdatePromise != null) {
@@ -139,8 +147,10 @@ const WindowManager = class {
                     await this._desktopManager.runSerializedDesktopMutation(
                         async () => {
                             if (!this._geometryNeedsRecovery &&
-                                this._lastReceivedDesktopUpdate?.equal(nextUpdate))
+                                this._lastReceivedDesktopUpdate?.equal(nextUpdate)) {
+                                traceMonitorSnapshot('unchanged', () => ({}), {result: 'skipped'});
                                 return;
+                            }
 
                             const {geometry, monitorMembers} =
                                 this._decodeDesktopUpdate(nextUpdate);
@@ -149,6 +159,10 @@ const WindowManager = class {
                             const geometryChanged = this._geometryNeedsRecovery ||
                                 !this._lastAppliedGeometry?.equal(geometry);
                             const desktopList = geometry.recursiveUnpack();
+                            traceMonitorSnapshot('decoded', () => ({geometry: desktopList, monitorMembers}), {
+                                geometryChanged,
+                                mutationId: this._desktopManager._desktopMutationOwner?.mutationId,
+                            });
 
                             let profileChanged = false;
 
@@ -180,6 +194,7 @@ const WindowManager = class {
                                         });
                                 }
 
+                                this._traceMonitorWindows('applied', desktopList, {geometryChanged, profileChanged});
                                 this._lastReceivedDesktopUpdate = nextUpdate;
                                 return;
                             }
@@ -192,6 +207,7 @@ const WindowManager = class {
                                 this._geometryNeedsRecovery = true;
                                 throw e;
                             }
+                            this._traceMonitorWindows('applied', desktopList, {geometryChanged, profileChanged});
                             this._geometryNeedsRecovery = false;
                             this._lastAppliedGeometry = geometry;
                             this._lastReceivedDesktopUpdate = nextUpdate;
@@ -216,6 +232,31 @@ const WindowManager = class {
 
         if (this._pendingGridWindowsUpdate != null)
             await this.updateGridWindows(this._pendingGridWindowsUpdate);
+    }
+
+    _traceMonitorWindows(phase, desktopList, details = {}) {
+        traceMonitorSnapshot(phase, () => {
+            const layout = this._desktopManager.layoutManager;
+            const correspondence = layout?._destinationMonitorIndices ?? new Map();
+            return {
+                geometry: desktopList,
+                monitorMembers: this._monitorMembers,
+                activeProfileKey: layout?._currentMonitorConfiguration?.key,
+                sourceProfileKey: layout?._sourceLayout?.key,
+                correspondenceAvailable: layout?._destinationMonitorIndices != null,
+                windows: (this._desktops ?? []).map(grid => ({
+                    gridId: traceId(grid),
+                    windowId: grid._window ? traceId(grid._window) : null,
+                    windowTitle: grid.name,
+                    monitorIndex: grid.monitorIndex, gridIndex: grid.index,
+                    geometry: desktopList.find(monitor => monitor.monitorIndex === grid.monitorIndex),
+                    physicalMembers: this._monitorMembers[grid.monitorIndex] ?? [],
+                    sourceMonitorReferences: [...correspondence]
+                        .filter(([, index]) => index === grid.monitorIndex)
+                        .map(([reference]) => reference),
+                })),
+            };
+        }, {...details, mutationId: this._desktopManager._desktopMutationOwner?.mutationId});
     }
 
     _decodeDesktopUpdate(updateData) {
@@ -562,6 +603,8 @@ const WindowManager = class {
                 })
             );
         });
+
+        this._traceMonitorWindows('windows-created', this._desktopList);
 
         const displayPromises =
             this._desktops.map(desktop => traceAsync('grid.map.wait', () => desktop.ensureMapped(), {grid: traceId(desktop)}));
