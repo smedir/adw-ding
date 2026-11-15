@@ -182,10 +182,10 @@ const WidgetManager = class {
 
     async startWidgetDisplay(desktops, layoutRequest) {
         trace('widgets.start.begin', {grids: desktops.length});
-        await this.loadState(
+        await traceAsync('widgets.loadState', () => this.loadState(
             this._preferences.widgetState, layoutRequest.widgetPlacements
-        );
-        await this.applyLayoutChange(desktops, layoutRequest);
+        ));
+        await traceAsync('widgets.layout', () => this.applyLayoutChange(desktops, layoutRequest));
         trace('widgets.start.complete');
     }
 

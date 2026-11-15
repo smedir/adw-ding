@@ -242,7 +242,7 @@ const DesktopManager = class {
     _runSerializedDrawDesktop(fileList, layoutRequest = {}, trigger) {
         return this.runSerializedDesktopMutation(async () => {
             if (this.windowsPromiseResolve || !fileList)
-                return;
+                return this._drawDesktop(fileList, layoutRequest);
 
             // The glide runs outside the FIFO. Remove the old snapshots
             // before this queued redraw replaces the live actors.

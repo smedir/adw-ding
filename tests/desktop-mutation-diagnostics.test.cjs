@@ -122,6 +122,7 @@ test('actual draw completion remains distinct from an early skip', async () => {
     let placed = false;
     Object.assign(manager, {
         getCurrentSelectionAsUri: () => null,
+        Prefs: {}, layoutManager: {recordDropPositions() {}},
         _clearAllFilesFromGrids: () => {},
         _placeAllFilesOnGrids: () => {
             placed = true;
@@ -129,7 +130,7 @@ test('actual draw completion remains distinct from an early skip', async () => {
         _refreshMenus: () => {},
     });
     assert.equal(await manager.runSerializedDesktopMutation(
-        manager._drawDesktop.bind(manager, []), 'startup-draw'
+        manager._drawDesktop.bind(manager, [], {operationFlags: {}}), 'startup-draw'
     ), undefined);
     assert.equal(placed, true);
     const released = records.find(record => record.stage.endsWith('.released'));

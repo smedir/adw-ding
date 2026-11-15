@@ -346,9 +346,9 @@ const desktopManagerSource = new TextDecoder().decode(desktopManagerBytes);
 const terminationStart = desktopManagerSource.indexOf('    terminateProgram()');
 const terminationEnd = desktopManagerSource.indexOf(
     '\n    }', terminationStart) + '\n    }'.length;
-const terminateProgram = new Function(`return ({${
+const terminateProgram = new Function('trace', 'reportShutdownSummary', `return ({${
     desktopManagerSource.slice(terminationStart, terminationEnd)
-}}).terminateProgram;`)();
+}}).terminateProgram;`)(() => {}, () => {});
 const pendingShutdownSave = deferred();
 const shutdownOrder = [];
 let saveRequested = false;

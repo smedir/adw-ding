@@ -715,7 +715,8 @@ test('internal copies prepare pending placement but internal moves do not', asyn
         'file:///desktop/Example',
     ]);
     assert.deepEqual(Array.from(prepared[0][1]), [120, 240]);
-    assert.equal(prepared[0].length, 2);
+    assert.equal(prepared[0].length, 3);
+    assert.equal(prepared[0][2].transferId, undefined);
 
     prepared.length = 0;
     await operations.handleFileDrop(

@@ -15,10 +15,10 @@ function getRegisteredProfile(manager) {
 // Load production methods without starting Shell, GTK, or desktop windows.
 const source = read('app/windowManager.js');
 const profileErrors = [];
-const Manager = new Function('GLib', 'console',
+const Manager = new Function('GLib', 'console', 'trace',
     `return (${source.slice(source.indexOf('const WindowManager = class'))
         .replace('const WindowManager = ', '').trim().replace(/;$/, '')});`)(
-    GLib, {error: (...args) => profileErrors.push(args)}
+    GLib, {error: (...args) => profileErrors.push(args)}, () => {}
 );
 const desktopSource = read('app/desktopManager.js');
 const Desktop = new Function(
@@ -115,10 +115,10 @@ const extractMethod = name => {
     const end = appSource.indexOf('\n        }', start) + '\n        }'.length;
     return appSource.slice(start, end);
 };
-const commandProducer = new Function('GLib', `return ({
+const commandProducer = new Function('GLib', 'trace', `return ({
     ${extractMethod('_initializeDesktopOptions')},
     ${extractMethod('_onCommandLine')}
-});`)(GLib);
+});`)(GLib, () => {});
 let commandSnapshot;
 commandProducer.newdesktops = [{...desktopList[0]}];
 commandProducer.primaryIndex = 0;
