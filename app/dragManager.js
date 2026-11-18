@@ -343,6 +343,7 @@ const DragManager = class {
     // Drag Methods
 
     startRubberband(X, Y) {
+        this._clearKeyboardSelection();
         this.rubberBandInitX = X;
         this.rubberBandInitY = Y;
         this.rubberBand = true;
@@ -574,7 +575,7 @@ const DragManager = class {
     }
 
     _clearKeyboardSelection() {
-        this._displayList.forEach(item => item.keyboardUnSelected());
+        this._desktopManager.setKeyboardSelected(null);
         this._desktopManager.desktopActions.lastAnchorSelected = null;
     }
 

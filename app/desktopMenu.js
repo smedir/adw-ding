@@ -783,8 +783,7 @@ const DesktopActions = class {
     }
 
     _setKeyboardSelected(fileItem) {
-        this._displayList.forEach(f => f.keyboardUnSelected());
-        fileItem.keyboardSelected();
+        this._desktopManager.setKeyboardSelected(fileItem);
     }
 
     _menuKeyPressed() {
