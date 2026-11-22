@@ -1880,7 +1880,7 @@ export class LayoutManager {
     // Called before display mutation, once profile and current grids are known.
     // Each optional stage reads its preset flag; sequential placement is last.
     selectLayoutAdaptations(layoutRequest, desktops, preferences) {
-        const {operationFlags = {}, geometryTransition} = layoutRequest;
+        const {operationFlags = {}, geometryTransition, iconSizeDirection} = layoutRequest;
         const currentProfileLayout = this.rememberedLayout;
 
         const layoutRequested = Boolean(operationFlags.initialRead ||
@@ -1925,6 +1925,30 @@ export class LayoutManager {
             currentProfileLayout, desktops
         );
 
+        // Preserve the complete change record for diagnostic traces.
+        if (operationFlags.iconSizeChanged &&
+            !['increased', 'decreased'].includes(iconSizeDirection))
+            throw new Error('Icon-size change requires an increase or decrease');
+        const layoutChangeFacts = {
+            initialRead: Boolean(operationFlags.initialRead),
+            desktopRedisplay: Boolean(operationFlags.redisplay),
+            monitorGeometryChanged: Boolean(operationFlags.monitorschanged),
+            gridGeometryChanged: Boolean(operationFlags.gridschanged),
+            marginsChanged: Boolean(operationFlags.marginsChanged),
+            iconSizeChanged: Boolean(operationFlags.iconSizeChanged),
+            iconSizeDirection: operationFlags.iconSizeChanged ? iconSizeDirection : null,
+            snapToGridRequested: Boolean(operationFlags.snapToGrid),
+            unstackRequested: Boolean(operationFlags.unstack),
+            monitorProfileChanged: Boolean(geometryTransition?.changes?.profileChanged),
+            destinationProfileIsRemembered: Boolean(currentProfileLayout),
+            destinationNeedsSourceAdaptation: Boolean(unseenDestination),
+            keepIconsArranged: Boolean(preferences.keepArranged),
+            keepIconsStacked: Boolean(preferences.keepStacked),
+            iconsUseFreePositions: Boolean(preferences.freePositionIcons),
+            referenceUsableAreaMatches,
+            referenceGridCountsMatch,
+        };
+
         const stages = this._selectLayoutPipelineStages({
             // Request and source.
             layoutRequested, layoutNeeded,
@@ -1964,6 +1988,7 @@ export class LayoutManager {
         return {
             ...layoutRequest,
             sourceLayout,
+            layoutChangeFacts,
             sourceMonitorIndices: sourceLayout
                 ? this.sourceMonitorIndices : new Map(),
             operationFlags: {

@@ -1,6 +1,6 @@
 # Startup debug branch
 
-Branch: `debug/layout-manager-diagnostics`. This separate diagnostics branch is intended to be rebased onto `feature/layout-manager` as needed. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
+Branch: `debug/startup-branch`. This separate diagnostics branch is intended to be rebased onto `main` as needed. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
 
 ## Select tracing at runtime
 
@@ -305,7 +305,7 @@ Normal mode suppresses unchanged targets/results/cursor decisions. Verbose mode 
 
 ## Maintaining the branch
 
-Keep diagnostics on `debug/layout-manager-diagnostics` and rebase its committed changes onto `feature/layout-manager` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
+Keep diagnostics on `debug/startup-branch` and rebase its committed changes onto `main` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
 
 ## Desktop mutation lock diagnostics
 
@@ -349,6 +349,18 @@ For the pipeline overview, select `layout`. Add `layout-solver` for detailed
 coordinate adaptation, `layout-reconcile` for remembered-state decisions,
 `layout-io` for actual file access, `layout-format` for JSON interpretation, or
 `desktop-mutation` for queue ownership and waiting.
+
+The diagnostic branch collects a complete `layoutChangeFacts` record for the
+manifest and `layout.plan.stages`, including request reasons, icon-size
+direction, profile status, mode, and reference area/grid comparisons. The
+pipeline selector receives only the individual inputs needed to choose stages;
+the remaining facts describe the request and do not change its behavior.
+Unknown reference comparisons remain `null`, not `false`.
+
+For overcrowded grids, `layout.solver.assign` reports `result: "partial"`,
+`reason: "overcrowded-grid"`, and icon, cell, and unassigned counts. A
+completed assignment span can contain this partial result; excess icons use
+sequential fallback and may not be shown.
 
 | Operation | Normal output | Additional verbose output |
 | --- | --- | --- |

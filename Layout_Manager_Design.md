@@ -226,6 +226,7 @@ The free-position comparison also tests WebCoLa alone, WebCoLa followed by Hunga
 Each monitor profile has one saved reference arrangement, shared across icon sizes. Automatic adaptations start from that reference and do not overwrite it. A manual move updates the relevant position; an explicit arrangement can establish a new reference. A new monitor profile is adapted from the previous profile and saved. Returning to a remembered profile starts from its saved arrangement.
 
 `LayoutManager` selects the stages from the request and saved and current geometry before placement; it does not scan transformed icon positions to choose a pipeline.
+The diagnostic branch additionally records all change facts for trace analysis; only the facts needed for stage selection are passed to the selector. See [layout diagnostics](STARTUP-DEBUG.md#layout-diagnostics).
 
 | Transition | Selected stages |
 | --- | --- |

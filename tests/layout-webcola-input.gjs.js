@@ -1,6 +1,7 @@
 // Run: gjs -m tests/layout-webcola-input.gjs.js
 import {LayoutManager} from './load-layout-manager.gjs.js';
 import {WebCola} from '../dependencies/webcola.js';
+import Gio from 'gi://Gio';
 
 function assert(condition, message) {
     if (!condition)
@@ -552,6 +553,99 @@ assert(!rewriteFlag({operationFlags: {initialRead: true}}),
     'An unseen destination must be allowed to establish its reference');
 selector._profileTransition = {requiresTransformation: false};
 print('Pipeline identifies automatic reference rewrites without changing reconciliation');
+
+// Named facts describe changes without changing the existing stage selection.
+selector._rememberedLayouts = new Map([['target', changedArea]]);
+let described = selector.selectLayoutAdaptations(marginRequest, [desktop],
+    {freePositionIcons: true}).layoutChangeFacts;
+assert(described.marginsChanged && described.gridGeometryChanged &&
+    !described.monitorGeometryChanged && described.destinationProfileIsRemembered &&
+    !described.monitorProfileChanged && described.iconsUseFreePositions &&
+    described.referenceUsableAreaMatches === false &&
+    described.referenceGridCountsMatch === true,
+'A margin resize must distinguish usable-area changes from matching grid counts');
+
+selector._rememberedLayouts = new Map([['target', changedGrid]]);
+described = selector.selectLayoutAdaptations({
+    operationFlags: {iconSizeChanged: true, monitorschanged: true},
+    iconSizeDirection: 'increased',
+    geometryTransition: {changes: {profileChanged: true}},
+}, [desktop], {keepStacked: true}).layoutChangeFacts;
+assert(described.iconSizeChanged && described.monitorGeometryChanged &&
+    described.monitorProfileChanged && described.keepIconsStacked &&
+    described.iconSizeDirection === 'increased' &&
+    described.referenceGridCountsMatch === false &&
+    described.referenceUsableAreaMatches === true,
+'Combined reasons and changed grid counts must remain independently visible');
+
+const preferencesFile = Gio.File.new_for_uri(import.meta.url)
+    .get_parent().get_parent().get_child('app/preferences.js');
+const [, preferencesBytes] = preferencesFile.load_contents(null);
+const preferencesSource = new TextDecoder().decode(preferencesBytes);
+const classifyMethod = preferencesSource.match(
+    / {4}_classifyIconSizeChange\([\s\S]*?(?=\n {4}\/\/ Monitoring)/
+)[0].trim().replace('_classifyIconSizeChange', 'function');
+const classifyIconSizeChange = new Function(`return (${classifyMethod});`)()
+    .bind({_Enums: {ICON_SIZE: {tiny: 36, small: 48, standard: 64, large: 96}}});
+
+for (const previous of [36, 48, 64, 96]) {
+    for (const current of [36, 48, 64, 96]) {
+        const direction = classifyIconSizeChange(previous, current);
+        if (previous === current) {
+            assert(direction === null, 'Repeated icon size should not request a layout');
+            continue;
+        }
+        const request = {
+            operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
+        };
+        const selected = selector.selectLayoutAdaptations(request, [desktop], {});
+        assert(direction === (current > previous ? 'increased' : 'decreased') &&
+            selected.layoutChangeFacts.iconSizeDirection === direction &&
+            selected.operationFlags.applyWebCola,
+        'Each icon-size transition must preserve its direction and stage selection');
+    }
+}
+described = selector.selectLayoutAdaptations({
+    operationFlags: {}, iconSizeDirection: 'increased',
+}, [desktop], {}).layoutChangeFacts;
+assert(described.iconSizeDirection === null,
+    'An icon-size direction must not be reported without a size-change request');
+for (const invalid of [undefined, null, 0, 37, NaN]) {
+    let threw = false;
+    try {
+        classifyIconSizeChange(64, invalid);
+    } catch (_) {
+        threw = true;
+    }
+    assert(threw, 'Invalid icon sizes must be rejected at the settings boundary');
+}
+for (const direction of [undefined, 'unknown', 'unchanged']) {
+    let threw = false;
+    try {
+        selector.selectLayoutAdaptations({
+            operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
+        }, [desktop], {});
+    } catch (_) {
+        threw = true;
+    }
+    assert(threw, 'A size change must have a valid direction');
+}
+
+const unknownGrid = JSON.parse(JSON.stringify(exactProfile));
+delete unknownGrid.monitors.m0.grid;
+selector._rememberedLayouts = new Map([['target', unknownGrid]]);
+described = selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
+    [desktop], {}).layoutChangeFacts;
+assert(described.initialRead && described.referenceGridCountsMatch === null,
+    'A missing saved grid must be reported as unknown');
+selector._rememberedLayouts = new Map();
+described = selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
+    [desktop], {}).layoutChangeFacts;
+assert(!described.destinationProfileIsRemembered &&
+    described.referenceGridCountsMatch === null &&
+    described.referenceUsableAreaMatches === null,
+'A missing reference must not claim a geometry match or change');
+print('Named change facts distinguish request reasons and reference geometry');
 
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
