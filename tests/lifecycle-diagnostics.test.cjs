@@ -32,14 +32,19 @@ test('partial teardown tolerates a null shortcut manager and reports final state
     manager._killCurrentProcess = () => {};
     manager.GnomeShellOverride = {disable() {}};
     manager.windowTypeManager = {disable() {}};
-    manager.visibleArea = {disable() {}};
+    manager.visibleAreaId = 12;
+    manager.visibleArea = {
+        disconnect(id) {
+            assert.equal(id, 12);
+        },
+    };
     manager.disable();
     const returned = records.at(-1);
     assert.equal(returned.stage, 'shell.lifecycle.disable.return');
     assert.equal(returned.objects.ShortcutManager, 'null');
     assert.equal(returned.objects.visibleArea, 'null');
     assert.equal(returned.disableCount, 1);
-    assert.ok(records.some(r => r.stage === 'shell.lifecycle.visibleArea.disable.complete'));
+    assert.ok(records.some(r => r.stage === 'shell.lifecycle.visibleArea.disconnect.complete'));
     manager.disable();
     assert.equal(records.at(-1).disableCount, 2);
     assert.equal(records.at(-1).managerId, returned.managerId);

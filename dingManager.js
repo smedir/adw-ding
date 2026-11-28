@@ -568,7 +568,11 @@ const DingManager = class {
      */
     _updateDesktopGeometry(marginSignal = null) {
         this._cancelDesktopMarginUpdate();
-        trace('shell.geometry.update', {remoteActions: Boolean(this.remoteDingActions), monitors: Main.layoutManager.monitors});
+        trace('shell.geometry.update', {
+            marginSignal,
+            remoteActions: Boolean(this.remoteDingActions),
+            monitors: Main.layoutManager.monitors,
+        });
 
         if (!this.remoteDingActions || !Main.layoutManager.monitors.length) {
             traceMonitorSnapshot('sent', () => ({}), {

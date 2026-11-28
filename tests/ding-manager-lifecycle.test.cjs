@@ -94,6 +94,7 @@ function fixture(startingUp = false) {
         },
         trace() {},
         traceId: () => 1,
+        traceMonitorSnapshot() {},
         GnomeShellVersion: 51, appID: 'test', appPath: '/test',
         Enums: {DESKTOP_MARGIN_COALESCE_MS: 450},
         Main: {layoutManager},
