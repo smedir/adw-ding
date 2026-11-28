@@ -121,14 +121,14 @@ The current regression tests also use Node.js; see the repository test scripts a
 
 ## Using the diagnostics branch
 
-For more detailed startup, desktop, widget, clipboard and drag-and-drop diagnostics, use the separate `debug/layout-manager-diagnostics` branch. This branch is based on `feature/layout-manager`, so it contains the current application with additional tracing that is not included in `main`. Save or commit any local changes before switching branches.
+For more detailed startup, desktop, widget, clipboard and drag-and-drop diagnostics, use the separate `debug/startup-branch` branch. This branch is based on `icon-animation-with-margin-change`, so it contains the current application with additional tracing that is not included in `main`. Save or commit any local changes before switching branches.
 
 ```sh
 git fetch origin
-git switch debug/layout-manager-diagnostics
+git switch debug/startup-branch
 ```
 
-If the branch is not checked out locally, use `git switch --track origin/debug/layout-manager-diagnostics` instead. Check `metadata.json` for the version under test; the debug branch is not tied to a particular release. Install and run the extension using the normal project installation procedure, then reboot and log in if you need to capture startup behavior.
+If the branch is not checked out locally, use `git switch --track origin/debug/startup-branch` instead. Check `metadata.json` for the version under test; the debug branch is not tied to a particular release. Install and run the extension using the normal project installation procedure, then reboot and log in if you need to capture startup behavior.
 
 **Read the detailed “Startup debug branch” documentation on that branch before collecting logs.** It explains the `trace.json` selectors, runtime changes without restarting, journal capture commands and how to interpret the `DING-STARTUP` records. By default, tracing is fully enabled when `~/.config/com.desktop.ding/trace.json` is absent; a valid file selects specific operations, while `{"operations": []}` disables diagnostic tracing. Logs are written to the systemd journal, not to `trace.json`. The separate `dingtest` application uses `~/.config/com.desktop.dingtest/trace.json`.
 
@@ -138,7 +138,7 @@ When finished, switch back to `main` with `git switch main`. The diagnostics bra
 
 ## Startup diagnostics branch
 
-`debug/layout-manager-diagnostics` provides startup logging in GNOME Shell and the DING subprocess. It is a separate diagnostics branch intended to be rebased onto `feature/layout-manager` as needed. Logs are recorded in the systemd journal.
+`debug/startup-branch` provides startup logging in GNOME Shell and the DING subprocess. It is a separate diagnostics branch intended to be rebased onto `icon-animation-with-margin-change` as needed. Logs are recorded in the systemd journal.
 
 Tracing is full by default. An optional runtime file selects operations without restarting:
 

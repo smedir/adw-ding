@@ -620,15 +620,13 @@ for (const invalid of [undefined, null, 0, 37, NaN]) {
     assert(threw, 'Invalid icon sizes must be rejected at the settings boundary');
 }
 for (const direction of [undefined, 'unknown', 'unchanged']) {
-    let threw = false;
-    try {
-        selector.selectLayoutAdaptations({
-            operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
-        }, [desktop], {});
-    } catch (_) {
-        threw = true;
-    }
-    assert(threw, 'A size change must have a valid direction');
+    const selected = selector.selectLayoutAdaptations({
+        operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
+    }, [desktop], {});
+
+    assert(selected.layoutChangeFacts.iconSizeDirection === null &&
+        selected.operationFlags.applyWebCola,
+    'Unknown trace direction must not block icon-size adaptation');
 }
 
 const unknownGrid = JSON.parse(JSON.stringify(exactProfile));

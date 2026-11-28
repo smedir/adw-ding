@@ -3,15 +3,20 @@
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
-function loadMethod(fileName, methodName) {
+function loadMethod(fileName, methodName, recordLayoutPayload = () => {}) {
     const [, contents] = Gio.File.new_for_path(fileName).load_contents(null);
     const source = new TextDecoder().decode(contents);
     const declaration = new RegExp(`^    (?:async )?${methodName}\\(`, 'm');
     const start = source.search(declaration);
     const end = source.indexOf('\n    }', start) + 6;
     const methods = new Function('Gio', 'WIDGETS_STATE_SCHEMA_VERSION',
-        'traceDisplayPlan', 'TransferTrace', 'trace', 'traceAsync', 'traceId', 'cloneWidgetConfig', `return ({${source.slice(start, end)}});`)(
-        Gio, 5, () => {}, {transferTrace() {}, listPreview: value => value}, () => {}, (_stage, fn) => fn(), () => 0, value => JSON.parse(JSON.stringify(value))
+        'traceDisplayPlan', 'TransferTrace', 'trace', 'traceAsync', 'traceId',
+        'cloneWidgetConfig', 'traceLayoutPayload',
+        `return ({${source.slice(start, end)}});`
+    )(
+        Gio, 5, () => {}, {transferTrace() {}, listPreview: value => value},
+        () => {}, (_stage, fn) => fn(), () => 0,
+        value => JSON.parse(JSON.stringify(value)), recordLayoutPayload
     );
     const [accessor, property] = methodName.split(' ');
     return property
@@ -1794,6 +1799,7 @@ let widgetDestination = widgetEnd;
 let widgetGlides = [];
 let hasPlacedIcons = true;
 const widgetActors = new Map();
+let widgetTransitionBounds;
 let destinationBoundsReady = false;
 let destinationBounds = endBounds;
 let glideIsRunning = false;
@@ -1919,6 +1925,12 @@ const desktop = {
     },
 };
 const redisplayManager = {
+    _traceRelayoutTransitions: loadMethod(
+        'app/desktopManager.js', '_traceRelayoutTransitions',
+        (_stage, collect) => {
+            widgetTransitionBounds = collect().widgets;
+        }
+    ),
     Prefs: {globalAnimations: true},
     dragManager: {},
     _desktops: [desktop],
@@ -2240,6 +2252,14 @@ combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
 
 const [widgetGlide] = widgetGlides;
+
+const tracedWidgetBounds = widgetTransitionBounds?.[embeddedWidget.instanceId];
+
+assert(
+    tracedWidgetBounds?.from === widgetStart &&
+    tracedWidgetBounds.to === widgetEnd,
+    'The glide trace lost the widget start or destination bounds'
+);
 
 assert(
     glideIsRunning && !transitions.length && widgetGlide?.moves &&

@@ -18,7 +18,10 @@
  */
 
 import {traceDisplayPlan} from '../utils/layoutTrace.js';
-import {trace, traceAsync, beginTrace, traceId, widgetState, reportShutdownSummary} from '../utils/startupTrace.js';
+import {
+    trace, traceAsync, beginTrace, traceId, widgetState, reportShutdownSummary,
+    traceLayoutPayload
+} from '../utils/startupTrace.js';
 import {
     AppChooser,
     AskRenamePopup,
@@ -773,6 +776,8 @@ const DesktopManager = class {
             startingSnapshots.widgets, endingPositions.widgets
         );
 
+        this._traceRelayoutTransitions(iconTransitions, widgetTransitions);
+
         this._startRelayoutGlides(iconTransitions, widgetTransitions);
     }
 
@@ -908,6 +913,24 @@ const DesktopManager = class {
         }
 
         return merged;
+    }
+
+    _traceRelayoutTransitions(iconTransitions, widgetTransitions) {
+        trace('desktop.redisplay.iconTransitions', {
+            count: iconTransitions.filter(({moves}) => moves).length,
+        });
+
+        if (!widgetTransitions.some(({node}) => node))
+            return;
+
+        traceLayoutPayload('layout.solver.widgets.transitionSnapshots', () => {
+            const capturedWidgets = widgetTransitions.filter(({node}) => node);
+            const widgets = Object.fromEntries(
+                capturedWidgets.map(({id, from, to}) => [id, {from, to}])
+            );
+
+            return {widgets};
+        });
     }
 
     _matchTransitions(preSnapshots, postSnapshots, stackMarkers = new Map()) {

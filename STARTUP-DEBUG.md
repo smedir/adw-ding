@@ -1,6 +1,6 @@
 # Startup debug branch
 
-Branch: `debug/startup-branch`. This separate diagnostics branch is intended to be rebased onto `main` as needed. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
+Branch: `debug/startup-branch`. This branch carries the startup and layout diagnostics history on top of `icon-animation-with-margin-change`. Its final commit adds tracing for margin glides. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
 
 ## Select tracing at runtime
 
@@ -305,7 +305,7 @@ Normal mode suppresses unchanged targets/results/cursor decisions. Verbose mode 
 
 ## Maintaining the branch
 
-Keep diagnostics on `debug/startup-branch` and rebase its committed changes onto `main` when updating the debug build. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
+Rebase the diagnostics history on the feature branch being tested. Both Meson installation and the normal ZIP export include the shared `utils/startupTrace.js` helper automatically.
 
 ## Desktop mutation lock diagnostics
 
@@ -355,7 +355,12 @@ manifest and `layout.plan.stages`, including request reasons, icon-size
 direction, profile status, mode, and reference area/grid comparisons. The
 pipeline selector receives only the individual inputs needed to choose stages;
 the remaining facts describe the request and do not change its behavior.
-Unknown reference comparisons remain `null`, not `false`.
+Unknown reference comparisons and icon-size directions are recorded as `null`.
+
+For margin glides, `files` records `desktop.redisplay.iconTransitions` with
+the number of moving icons. Verbose `layout-solver` with payload previews
+records `layout.solver.widgets.transitionSnapshots` with the starting and
+ending bounds of matched widgets.
 
 For overcrowded grids, `layout.solver.assign` reports `result: "partial"`,
 `reason: "overcrowded-grid"`, and icon, cell, and unassigned counts. A

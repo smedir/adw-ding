@@ -1926,17 +1926,20 @@ export class LayoutManager {
         );
 
         // Preserve the complete change record for diagnostic traces.
-        if (operationFlags.iconSizeChanged &&
-            !['increased', 'decreased'].includes(iconSizeDirection))
-            throw new Error('Icon-size change requires an increase or decrease');
+        const iconSizeChanged = Boolean(operationFlags.iconSizeChanged);
+        const directionKnown = ['increased', 'decreased'].includes(
+            iconSizeDirection
+        );
+
         const layoutChangeFacts = {
             initialRead: Boolean(operationFlags.initialRead),
             desktopRedisplay: Boolean(operationFlags.redisplay),
             monitorGeometryChanged: Boolean(operationFlags.monitorschanged),
             gridGeometryChanged: Boolean(operationFlags.gridschanged),
             marginsChanged: Boolean(operationFlags.marginsChanged),
-            iconSizeChanged: Boolean(operationFlags.iconSizeChanged),
-            iconSizeDirection: operationFlags.iconSizeChanged ? iconSizeDirection : null,
+            iconSizeChanged,
+            iconSizeDirection: iconSizeChanged && directionKnown
+                ? iconSizeDirection : null,
             snapToGridRequested: Boolean(operationFlags.snapToGrid),
             unstackRequested: Boolean(operationFlags.unstack),
             monitorProfileChanged: Boolean(geometryTransition?.changes?.profileChanged),
