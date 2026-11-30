@@ -83,19 +83,19 @@ manager.prepareDropPositions([firstDrop, secondDrop], [desktop]);
 await manager._savePendingProfiles();
 const savedIcons = savedState.profiles.find(profile =>
     profile.key === keyA).placements.icons;
-assert(savedIcons.first.x === 220 && savedIcons.first.y === 220 &&
-    savedIcons.second.x === 220 && savedIcons.second.y === 220 &&
+assert(!Object.hasOwn(savedIcons, 'first') &&
+    !Object.hasOwn(savedIcons, 'second') &&
     savedIcons.known.x === 10 && desktop._fileItems.size === 0,
-'Saving unplaced drop destinations changed an unrelated position');
+'Unplaced drops altered the saved icon positions');
 assert(firstDrop.dropCoordinates.join() === '320,260' &&
     secondDrop.dropCoordinates.join() === '320,260',
-'Saving unplaced drop destinations consumed their live coordinates');
+'Preparing unplaced drops consumed their live coordinates');
 const originals = [known, firstDrop, secondDrop, automatic];
 for (const file of originals)
     file.savedCoordinates = [800, 500];
 const stacked = manager.captureLayout([desktop], {}, originals, true);
 assert(stacked.placements.icons.known.x === 10 &&
-    stacked.placements.icons.first.x === 220 &&
+    !Object.hasOwn(stacked.placements.icons, 'first') &&
     !Object.hasOwn(stacked.placements.icons, 'automatic'),
 'Stack display contaminated individual position memory');
 known.savedCoordinates = [150, 100];
@@ -104,7 +104,7 @@ const edited = manager.captureLayout(
 );
 manager.reconcileLayout(edited, ['known']);
 assert(manager.rememberedLayout.placements.icons.known.x === 50 &&
-    manager.rememberedLayout.placements.icons.first.x === 220,
+    !Object.hasOwn(manager.rememberedLayout.placements.icons, 'first'),
 'Special-icon edit did not preserve other profile positions');
 
 // Unstack restores known positions, then the same sequential algorithm places
@@ -167,8 +167,8 @@ manager.prepareDropPositions([changedMarginDrop], [desktop]);
 manager.applyRememberedIconPositions([changedMarginDrop], [desktop]);
 assert(changedMarginDrop.dropCoordinates.join() === '450,180' &&
     changedMarginDrop.savedCoordinates === null &&
-    manager.rememberedLayout.placements.icons['changed-margin-drop'].x === 400,
-'The pending drop lost its live or reference coordinates');
+    JSON.stringify(manager.rememberedLayout) === settledA,
+'The pending drop changed the reference or lost its live coordinates');
 desktop.normalizedWidth = 800;
 print('Pending drops retain live coordinates until placement');
 

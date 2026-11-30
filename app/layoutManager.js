@@ -940,37 +940,21 @@ export class LayoutManager {
         return {icons, widgets, unresolvedMonitors};
     }
 
-    // Remember drop destinations before placement, and keep them live for placement.
+    // Keep drop destinations live until placement succeeds.
     prepareDropPositions(fileList, desktops) {
-        const positions = [];
         for (const item of fileList) {
             if (item.dropCoordinates == null)
                 continue;
 
             const [x, y] = item.dropCoordinates;
-            const desktop = desktops.find(surface =>
-                surface.coordinatesBelongToThisGridWindow(x, y));
-
             item.savedCoordinates = null;
-            if (desktop) {
+            if (desktops.some(surface =>
+                surface.coordinatesBelongToThisGridWindow(x, y))) {
                 item.pendingPlacementReason = 'user-drop';
-                positions.push({
-                    uri: item.uri,
-                    savedCoordinates: item.dropCoordinates,
-                    _monitorIndex: desktop.monitorIndex,
-                });
             } else {
                 item.dropCoordinates = null;
                 item.pendingPlacementReason = null;
             }
-        }
-
-        if (positions.length) {
-            const snapshot = this.captureLayout(
-                desktops, {}, positions, false, [],
-                this.rememberedLayout?.snappedToGrid ?? false
-            );
-            this.reconcileLayout(snapshot, positions.map(position => position.uri));
         }
     }
 
