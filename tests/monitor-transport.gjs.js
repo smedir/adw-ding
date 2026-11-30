@@ -179,7 +179,7 @@ let failure = null;
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
     finishStorageRead({
-        version: 1, profiles: [],
+        version: 2, profiles: [],
         lastActiveProfileKeysByNamespace: {},
     });
     await storageReady;
@@ -210,7 +210,7 @@ let failure = null;
     release();
     await Promise.all([a, b]);
     assert(applied.length === 3 && applied[2][0].width === 1920, 'A-B-A update lost');
-    assert(discardedPending === 3, 'A-B-A profile changes kept pending drops');
+    assert(discardedPending === 1, 'A-B-A was classified as a profile change');
     assert(profileErrors.length === 0, 'Profile transition reported an error');
     manager._applyGridWindowsUpdate = async () => {
         throw new Error('partial apply');

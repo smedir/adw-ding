@@ -139,15 +139,15 @@ assert(JSON.stringify(manager.rememberedLayout) === settledA,
     'Changed margins replaced remembered individual positions');
 desktop.normalizedWidth = 800;
 
-assert(manager.updateMonitorConfiguration([geometry(600)], members),
-    'Profile transition was not reported');
+assert(!manager.updateMonitorConfiguration([geometry(600)], members),
+    'Resolution change was reported as a profile transition');
 desktop.normalizedWidth = 600;
-const unseen = manager.captureLayout([desktop], {}, originals, true);
-assert(Object.keys(unseen.placements.icons).length === 0,
-    'Unseen profile inherited stacked display positions');
-manager.reconcileLayout(unseen);
-assert(manager.rememberedLayout.key !== keyA,
-    'Different geometry reused the old profile');
+const resized = manager.captureLayout([desktop], {}, originals, true);
+assert(Object.keys(resized.placements.icons).length === 0,
+    'Incompatible geometry was used for exact stacked restoration');
+manager.reconcileLayout(resized);
+assert(manager.rememberedLayout.key === keyA,
+    'Different geometry did not reuse the old profile');
 manager.updateMonitorConfiguration([geometry(800)], members);
 desktop.normalizedWidth = 800;
 assert(JSON.stringify(manager.rememberedLayout) === settledA,

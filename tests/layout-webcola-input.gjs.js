@@ -337,27 +337,21 @@ for (const request of [
     {operationFlags: {initialRead: true}},
     {operationFlags: {redisplay: true}, geometryTransition: {}},
     {operationFlags: {snapToGrid: true}},
-    {operationFlags: {initialRead: true}, unseen: true},
+    {operationFlags: {initialRead: true}, resized: true},
     {operationFlags: {}},
     {operationFlags: {redisplay: true}, freePositionIcons: true},
     {operationFlags: {redisplay: true}, keepArranged: true},
     {operationFlags: {redisplay: true}, keepStacked: true},
 ]) {
-    manager._rememberedLayouts = request.unseen
-        ? new Map([['source', {monitors: {m0: currentMonitor}}]])
-        : new Map([['target', {
-            monitors: {
-                m0: {
-                    ...currentMonitor,
-                    usableWidth: desktop.normalizedWidth,
-                    usableHeight: desktop.normalizedHeight,
-                },
+    manager._rememberedLayouts = new Map([['target', {
+        monitors: {
+            m0: {
+                ...currentMonitor,
+                usableWidth: desktop.normalizedWidth + (request.resized ? 60 : 0),
+                usableHeight: desktop.normalizedHeight,
             },
-        }]]);
-    manager._profileTransition = {
-        requiresTransformation: Boolean(request.unseen),
-        source: {profileKey: 'source', layout: {}},
-    };
+        },
+    }]]);
     const currentFiles = competingPositions.map(position => ({
         uri: position.id, _monitorIndex: desktop.monitorIndex,
         savedCoordinates: desktop.coordinatesLocalToGlobal(
@@ -394,7 +388,7 @@ for (const request of [
     }
 }
 assert(transformations === 1,
-    'Known profiles or ordinary placement unexpectedly transformed');
+    'Only the resized desktop should transform');
 print('Shared Hungarian preparation covers restoration, transformation and toggle');
 
 // Saved grid facts select work once, without scanning individual positions.
@@ -501,11 +495,10 @@ for (let mask = 0; mask < 2048; mask++) {
     const freePositionIcons = bit(8);
     const snappedToGrid = bit(9);
     const layoutNeeded = bit(10);
-    const unseen = !hasReference && hasSource;
     const reference = hasReference ? {snappedToGrid} : null;
     const actual = selector._selectLayoutPipelineStages({
         layoutRequested: true, layoutNeeded, snapToGrid,
-        hasSource, hasReference, destinationNeedsSourceAdaptation: unseen,
+        hasSource, hasReference,
         referenceSnappedToGrid: Boolean(reference?.snappedToGrid),
         marginsChanged, iconSizeChanged, monitorGeometryChanged: false,
         monitorProfileChanged: profileChanged,
@@ -514,16 +507,16 @@ for (let mask = 0; mask < 2048; mask++) {
         savedGeometryAndGridMatch: savedGridMatches,
         gridMode: !freePositionIcons, keepArranged: false, keepStacked: false,
     });
-    const expectedAffine = layoutNeeded && hasSource && (unseen ||
-        marginsChanged && hasReference && !profileChanged ||
-        hasReference && !snapToGrid && !savedGridMatches && !usableAreaMatches);
+    const expectedAffine = layoutNeeded && hasReference && hasSource &&
+        (marginsChanged && !profileChanged ||
+            !snapToGrid && !savedGridMatches && !usableAreaMatches);
     const restoresReferenceGrid = iconSizeChanged && hasReference &&
         savedGridMatches && usableAreaMatches && !profileChanged;
-    const expectedCola = layoutNeeded && hasSource &&
-        (unseen || iconSizeChanged && !restoresReferenceGrid || !savedGridMatches);
+    const expectedCola = layoutNeeded && hasReference && hasSource &&
+        (iconSizeChanged && !restoresReferenceGrid || !savedGridMatches);
     const expectedHungarian = expectedCola || (layoutNeeded && !freePositionIcons &&
-        (snapToGrid || iconSizeChanged && !restoresReferenceGrid ||
-            !reference?.snappedToGrid || !savedGridMatches));
+        (snapToGrid || hasReference && (iconSizeChanged && !restoresReferenceGrid ||
+            !reference?.snappedToGrid || !savedGridMatches)));
     assert(actual.applyAffine === Boolean(expectedAffine) &&
         actual.applyWebCola === Boolean(expectedCola) &&
         actual.applyHungarian === Boolean(expectedHungarian) &&
@@ -532,7 +525,7 @@ for (let mask = 0; mask < 2048; mask++) {
 }
 print('Transition cases select stages for combined changes');
 
-// The flag is only a pipeline decision; reconciliation does not use it yet.
+// Reference protection follows placement policy on both redraws and geometry changes.
 selector._rememberedLayouts = new Map([['target', exactProfile]]);
 const rewriteFlag = (request, prefs = {freePositionIcons: true}) =>
     selector.selectLayoutAdaptations(request, [desktop], prefs)
@@ -540,18 +533,15 @@ const rewriteFlag = (request, prefs = {freePositionIcons: true}) =>
 assert(rewriteFlag(marginRequest) && rewriteFlag({
     operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased',
 }), 'Automatic adaptations should identify an existing reference to preserve');
-assert(!rewriteFlag({operationFlags: {initialRead: true}}) &&
+assert(rewriteFlag({operationFlags: {initialRead: true}}) &&
     !rewriteFlag({operationFlags: {snapToGrid: true}}, {freePositionIcons: false}) &&
     !rewriteFlag(marginRequest, {keepArranged: true}),
-'Ordinary restores and explicit arrangement paths should not skip reference writes');
+'Manual restores preserve the reference while explicit arrangement can write');
 selector._rememberedLayouts = new Map([['source', exactProfile]]);
-selector._profileTransition = {
-    requiresTransformation: true, source: {profileKey: 'source'},
-};
 assert(!rewriteFlag({operationFlags: {initialRead: true}}),
     'An unseen destination must be allowed to establish its reference');
 selector._profileTransition = {requiresTransformation: false};
-print('Pipeline identifies automatic reference rewrites without changing reconciliation');
+print('Reference protection follows placement policy');
 
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
@@ -575,24 +565,16 @@ for (const geometryTransition of [{}, marginRequest.geometryTransition]) {
 }
 print('Geometry snapshots require explicit triggering flags');
 
-// Adaptation sources resolve current memory rather than retained snapshots.
-const oldSource = {revision: 'old'};
-const latestSource = {
-    revision: 'latest', monitors: {m0: currentMonitor},
-};
-selector._profileTransition = {
-    requiresTransformation: true,
-    source: {profileKey: 'source', layout: oldSource},
-};
-selector._rememberedLayouts = new Map([['source', latestSource]]);
+// Adaptation reads the active profile only.
+selector._rememberedLayouts = new Map([['source', exactProfile]]);
 assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
-    [], {freePositionIcons: true}).sourceLayout === latestSource,
-'Unseen destination used a stale source snapshot');
+    [], {freePositionIcons: true}).sourceLayout === null,
+'Unseen monitor configuration borrowed another profile');
 selector._rememberedLayouts.set('target', exactProfile);
 assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
     [], {freePositionIcons: true}).sourceLayout === exactProfile,
 'Existing destination did not select its current remembered layout');
-print('Adaptation source selection resolves latest source or destination memory');
+print('Adaptation reads only the active profile');
 
 // Old profiles can have saved margins unlike today's target, even when the
 // current transition reports only a profile switch (or startup/unstack).

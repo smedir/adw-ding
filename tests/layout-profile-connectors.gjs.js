@@ -69,9 +69,8 @@ manager.updateMonitorConfiguration([
 manager.rememberAdaptedLayout(manager.captureLayout(desktops().slice(0, 1), {}));
 const profileCount = manager._profiles.size;
 configure(manager, 'HDMI-1');
-assert(manager.rememberedLayout === displayPortLayout &&
-    !manager.profileTransition.requiresTransformation,
-'HDMI did not select the saved DisplayPort arrangement');
+assert(manager.rememberedLayout === displayPortLayout,
+    'HDMI did not select the saved DisplayPort arrangement');
 assert(manager._profiles.size === profileCount,
     'Connector change registered a duplicate profile');
 assert(manager._currentMonitorConfiguration.monitors[1]
@@ -174,29 +173,29 @@ manager._validateSavedState(savedState);
 // Geometry can arrive before disk loading. Do not retain its provisional
 // HDMI profile alongside the restored DisplayPort profile after readiness.
 const restarted = new LayoutManager(utilities);
-configure(restarted, 'HDMI-1');
+configure(restarted, 'HDMI-1', 2048);
 await restarted.waitForProfiles();
 assert(restarted.rememberedLayout.key === displayPortLayout.key &&
     restarted._profiles.size === profileCount,
 'Startup did not resolve loaded connector-independent memory');
+configure(restarted, 'HDMI-1');
 remember(restarted);
 await restarted._savePendingProfiles();
 restarted._validateSavedState(savedState);
 
+const reference = manager.rememberedLayout;
 configure(manager, 'HDMI-1', 2048);
-assert(manager.rememberedLayout === null,
-    'Different resolution reused the old profile');
-const unseenIndices = manager.sourceMonitorIndices;
-assert(unseenIndices === manager.sourceMonitorIndices &&
-    unseenIndices.get('m1') === 2,
-'Unseen destination did not cache its previous source mapping');
-const smallerLayout = remember(manager, 2048);
-assert(manager.sourceMonitorIndices !== unseenIndices &&
+assert(manager.rememberedLayout === reference &&
     manager.sourceMonitorIndices.get('m1') === 2,
-'Newly accepted target reused the old source correspondence');
-configure(manager, 'DP-2', 2048);
-assert(manager.rememberedLayout === smallerLayout,
-    'HDMI resolution was not remembered when returning via DisplayPort');
+'Resolution change lost the reference layout or monitor ownership');
+const smallerSnapshot = manager.captureLayout(desktops(2048), {});
+assert(smallerSnapshot.monitors.m1.width === 2048 &&
+    reference.monitors.m1.width === 2560,
+'Capture did not separate live geometry from the reference');
+configure(manager, 'DP-2', 2560);
+assert(manager.rememberedLayout === reference &&
+    manager.createRestorePlan(desktops()).unresolvedMonitors.length === 0,
+'Returning via DisplayPort did not restore the original geometry');
 configure(manager, 'HDMI-1', 2560, 'different-serial');
 assert(manager.rememberedLayout === null,
     'A conflicting serial selected another physical monitor');

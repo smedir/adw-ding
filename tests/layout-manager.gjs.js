@@ -14,7 +14,7 @@ function assert(condition, message) {
 
 const memoryUtilities = {
     getLayoutsStateFile: () => 'memory-layouts.json',
-    readJsonFile: async () => ({version: 1, profiles: []}),
+    readJsonFile: async () => ({version: 2, profiles: []}),
     writeJsonFile: async () => {},
 };
 
@@ -84,16 +84,16 @@ layoutManager.updateMonitorConfiguration([monitorGeometry(0, 1280)],
     {0: [displayPortMonitor, hdmiMonitor]});
 const resizedProfile = getRegisteredProfile(layoutManager);
 
-assert(resizedProfile.key !== mirroredProfile.key,
-    'Resolution change did not change key');
+assert(resizedProfile.key === mirroredProfile.key,
+    'Width change replaced the profile key');
 
 layoutManager.updateMonitorConfiguration([
     {...monitorGeometry(0), height: 1200},
 ], {0: [displayPortMonitor, hdmiMonitor]});
 const tallerProfile = getRegisteredProfile(layoutManager);
 
-assert(tallerProfile.key !== mirroredProfile.key,
-    'Height change did not change key');
+assert(tallerProfile.key === mirroredProfile.key,
+    'Height change replaced the profile key');
 
 const specificationFields = ['connector', 'vendor', 'product', 'serial'];
 
@@ -116,16 +116,18 @@ layoutManager.updateMonitorConfiguration([
 ], {0: [displayPortMonitor, hdmiMonitor]});
 const scaledProfile = getRegisteredProfile(layoutManager);
 
-assert(scaledProfile.key === mirroredProfile.key,
-    'DesktopGrid logical conversion changed');
+assert(scaledProfile.key === mirroredProfile.key &&
+    layoutManager._currentMonitorConfiguration.monitors[0].width === 1920,
+'DesktopGrid logical conversion changed');
 
 layoutManager.updateMonitorConfiguration([
     {...monitorGeometry(0), zoom: 2},
 ], {0: [displayPortMonitor, hdmiMonitor]});
 const logicalScaleProfile = getRegisteredProfile(layoutManager);
 
-assert(logicalScaleProfile.key === mirroredProfile.key,
-    'Already logical dimensions were divided by zoom');
+assert(logicalScaleProfile.key === mirroredProfile.key &&
+    layoutManager._currentMonitorConfiguration.monitors[0].width === 1920,
+'Already logical dimensions were divided by zoom');
 
 layoutManager.setNamespace('file:///desktop-B');
 assert(getRegisteredProfile(layoutManager).key !== mirroredProfile.key,
@@ -189,10 +191,8 @@ assert((getRegisteredProfile(profileRegistry)?.key ?? null) === originalProfile.
 profileRegistry.updateMonitorConfiguration([monitorGeometry(0, 1280)],
     {0: [displayPortMonitor]});
 const alternateProfile = getRegisteredProfile(profileRegistry);
-assert(profileRegistry._profiles.size === 2,
-    'Different geometry did not register an independent profile');
-assert((getRegisteredProfile(profileRegistry)?.key ?? null) === alternateProfile.key,
-    'Different geometry did not activate its key');
+assert(profileRegistry._profiles.size === 1 && alternateProfile === originalProfile,
+    'Different geometry registered an independent profile');
 
 profileRegistry.updateMonitorConfiguration([monitorGeometry(9)],
     {9: [displayPortMonitor]});
@@ -203,7 +203,7 @@ assert(profileRegistry._profiles.get(originalProfile.key) === originalProfile,
 assert(profileRegistry._currentMonitorConfiguration
     .monitors[0].monitorIndex === 9,
 'Current snapshot restored a historical monitor index');
-assert(profileRegistry._profiles.size === 2,
+assert(profileRegistry._profiles.size === 1,
     'Renumbering registered a new profile');
 
 profileRegistry.setNamespace('file:///desktop-B');

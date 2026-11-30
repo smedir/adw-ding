@@ -53,7 +53,7 @@ const desktop = {
     },
 };
 
-for (const unseen of [false, true]) {
+for (const monitorschanged of [false, true]) {
     for (const freePositionIcons of [false, true]) {
         const manager = Object.create(LayoutManager.prototype);
         manager._namespace = 'desktop';
@@ -84,24 +84,21 @@ for (const unseen of [false, true]) {
             },
         };
         const beforeSource = JSON.stringify(source);
-        const key = unseen ? 'new' : 'old';
         manager._rememberedLayouts = new Map([['old', source]]);
         manager._currentMonitorConfiguration = {
-            key,
+            key: 'old',
             monitors: [{
                 ...monitor, monitorIndex: 7,
-                width: unseen ? 1600 : 1000,
+                width: monitorschanged ? 800 : 1000,
             }],
-        };
-        manager._profileTransition = {
-            requiresTransformation: unseen,
-            source: {profileKey: 'old', layout: source},
         };
         const preferences = {
             keepStacked: true, keepArranged: false,
             freePositionIcons, startCorner: [false, false],
         };
-        const request = {operationFlags: {redisplay: true}};
+        const request = {
+            operationFlags: {redisplay: true, monitorschanged},
+        };
         const selected = manager.selectLayoutAdaptations(
             request, [desktop], preferences
         );
@@ -120,7 +117,7 @@ for (const unseen of [false, true]) {
         assert(selected.operationFlags.applyAffine &&
             selected.operationFlags.applyWebCola &&
             selected.operationFlags.applyHungarian,
-        'Changed/unseen surface skipped a required coordinate stage');
+        'Changed surface skipped a required coordinate stage');
         const context = {
             ...selected, desktops: [desktop], preferences,
             primaryMonitorIndex: 7,

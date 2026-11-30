@@ -24,10 +24,10 @@ function deferred() {
     return {promise, resolve, reject};
 }
 
-function configure(manager, width = 1920) {
+function configure(manager, width = 1920, connector = 'DP-1') {
     manager.updateMonitorConfiguration([{
         monitorIndex: 0, width, height: 1080, zoom: 1, scaleFactor: 1,
-    }], {0: [{connector: 'DP-1', vendor: '', product: '', serial: ''}]});
+    }], {0: [{connector, vendor: '', product: '', serial: ''}]});
 }
 
 // Supply the same utility interface used by the application.
@@ -80,7 +80,7 @@ const manager = new LayoutManager(desktopUtilities({
 manager.setNamespace('file:///desktop');
 const ready = manager._loadProfilesPromise;
 configure(manager);
-configure(manager, 1280);
+configure(manager, 1280, 'DP-2');
 const activeKeyDuringRead = getRegisteredProfile(manager)?.key ?? null;
 assert(writes.length === 0, 'Write started before loading completed');
 delayedRead.resolve({
@@ -98,13 +98,13 @@ assert(getRegisteredProfile(manager) === manager._profiles.get(savedProfile.key)
     'Returning configuration did not select the loaded profile');
 assert(getRegisteredProfile(manager).placements.icons.iconA.x === 20,
     'Active profile did not expose saved positions');
-configure(manager, 1280);
+configure(manager, 1280, 'DP-2');
 const flushing = manager._savePendingProfiles();
 await Promise.resolve();
 await Promise.resolve();
 assert(writes.length === 1, 'Flush did not start a write');
-configure(manager, 1600);
-configure(manager, 1440);
+configure(manager, 1600, 'DP-3');
+configure(manager, 1440, 'DP-4');
 assert(writes.length === 1, 'Concurrent write started');
 delayedWrite.resolve();
 await flushing;
@@ -274,7 +274,7 @@ const utilities = new Function('Gio', 'GLib', `return ({
 });`)(Gio, GLib);
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 const temporaryDirectory = GLib.dir_make_tmp('ding-layout-storage-XXXXXX');
-const stateFile = Gio.File.new_for_path(`${temporaryDirectory}/layouts.json`);
+const stateFile = Gio.File.new_for_path(`${temporaryDirectory}/layout-v2.json`);
 utilities.FileUtils = {recursivelyMakeDir: async () => {}};
 
 try {
@@ -542,20 +542,17 @@ assert(scheduledWrites === 2 && schedulingManager._saveTimeoutId === 0,
     'Scheduled save failed to write or release its timer');
 print('Save bursts, explicit flush and startup waits share scheduled work');
 
-// The last settled profile supplies startup adaptation, not file order.
-assert(savedLayoutState.lastActiveProfileKeysByNamespace['file:///desktop'] ===
-    layoutSnapshot.key, 'Last active profile was not persisted');
-const unseenStartup = new LayoutManager(desktopUtilities({
+// A different startup resolution uses the same saved profile in either load order.
+const resizedStartup = new LayoutManager(desktopUtilities({
     read: async () => savedLayoutState,
     write: async () => {},
 }));
-unseenStartup.setNamespace('file:///desktop');
-configure(unseenStartup, 1600);
-await unseenStartup.waitForProfiles();
-assert(unseenStartup.profileTransition.source.profileKey === layoutSnapshot.key &&
-    unseenStartup.profileTransition.destination.layout === null &&
-    unseenStartup.profileTransition.requiresTransformation,
-'Unseen startup target did not select the last settled source');
+resizedStartup.setNamespace('file:///desktop');
+configure(resizedStartup, 1600);
+await resizedStartup.waitForProfiles();
+assert(resizedStartup.rememberedLayout.key === layoutSnapshot.key &&
+    resizedStartup.rememberedLayout.monitors.m0.width === 1920,
+'Startup resize did not retain the saved geometry');
 const lateGeometryStartup = new LayoutManager(desktopUtilities({
     read: async () => savedLayoutState,
     write: async () => {},
@@ -563,13 +560,13 @@ const lateGeometryStartup = new LayoutManager(desktopUtilities({
 await lateGeometryStartup.waitForProfiles();
 lateGeometryStartup.setNamespace('file:///desktop');
 configure(lateGeometryStartup, 1600);
-assert(lateGeometryStartup.profileTransition.source.profileKey ===
-    layoutSnapshot.key, 'Geometry after loading lost startup source');
-configure(lateGeometryStartup);
-assert(lateGeometryStartup.profileTransition.destination.layout !== null &&
-    !lateGeometryStartup.profileTransition.requiresTransformation,
-'Known target incorrectly requested transformation');
-print('Last-active persistence and both startup arrival orders passed');
+assert(lateGeometryStartup.rememberedLayout.key === layoutSnapshot.key,
+    'Geometry after loading lost the saved profile');
+configure(lateGeometryStartup, 1600, 'DP-2');
+assert(lateGeometryStartup.rememberedLayout === null &&
+    lateGeometryStartup.sourceMonitorIndices.size === 0,
+'An unseen monitor configuration borrowed another profile');
+print('Both startup arrival orders selected the same profile across resolutions');
 
 // Accept settled margin geometry and positions atomically, preserving authority.
 const marginManager = Object.create(LayoutManager.prototype);
@@ -731,7 +728,6 @@ const stateWithEmptySource = {
         key: emptyProfileKey, namespace: 'file:///desktop', monitors: {},
         placements: {icons: {}, widgets: {}},
     }],
-    lastActiveProfileKeysByNamespace: {'file:///desktop': emptyProfileKey},
 };
 let initializedState;
 const initializedManager = new LayoutManager(desktopUtilities({
@@ -742,7 +738,7 @@ const initializedManager = new LayoutManager(desktopUtilities({
     },
 }));
 initializedManager.setNamespace('file:///desktop');
-configure(initializedManager, 1600);
+configure(initializedManager, 1600, 'DP-2');
 await initializedManager.waitForProfiles();
 assert(initializedManager._sourceLayout === null &&
     initializedManager.sourceMonitorIndices.size === 0,
@@ -750,8 +746,6 @@ assert(initializedManager._sourceLayout === null &&
 assert(initializedManager._rememberedLayouts.has(layoutSnapshot.key) &&
     !initializedManager._rememberedLayouts.has(emptyProfileKey),
 'Initialization discarded a valid layout or retained the empty arrangement');
-assert(!Object.hasOwn(initializedManager._lastActiveProfileKeysByNamespace,
-    'file:///desktop'), 'Empty source remained the last-active layout');
 await initializedManager._savePendingProfiles();
 initializedManager._validateSavedState(initializedState);
 assert(!initializedState.profiles.find(profile =>
