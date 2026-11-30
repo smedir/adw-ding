@@ -583,3 +583,16 @@ profile in file order. Positions and reference geometry migrate together.
 
 The upgraded profiles are written back to `layouts.json`. Configurations
 without a saved arrangement start with normal placement.
+
+### Architectural trade-offs
+
+The fundamental trade-off is between positional fidelity at individual resolutions and continuity of desktop organization across resolutions.
+
+- **Resolution-specific profiles** preserve exact arrangements at individual resolutions, but organizational changes made at one resolution are not reflected at another. Over time, these arrangements may become increasingly divergent. The files remain current, but their spatial organization becomes historical.
+- **Resolution-independent profiles** maintain a single evolving arrangement. Resolution changes alone produce no cumulative drift. However, placement changes at different resolutions may introduce spatial mutations, particularly when alternating between substantially different geometries.
+
+Users who frequently switch resolutions and reorganize their desktops at each may be better served by resolution-specific profiles. However, I believe most users perceive their desktop as a single organized space rather than a collection of resolution-specific arrangements.
+
+The chosen architecture therefore prioritizes organizational continuity over independent positional fidelity.
+
+Some spatial mutation is the accepted cost of maintaining a single, evolving desktop. The effectiveness of the spatial adaptation algorithm determines whether meaningful spatial relationships survive successive mutations.
