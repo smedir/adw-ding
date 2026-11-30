@@ -1109,14 +1109,19 @@ class DesktopManager {
         const originalIcons = this._compositeStackList ??
             (this.Prefs.keepArranged && !rendered ? this._displayList : null);
 
+        // The stack list can remain active until the queued unstack finishes
+        // after Keep Stacked is turned off.
+        const stacked = this.Prefs.keepStacked ||
+            Boolean(this._compositeStackList);
+
         return this.layoutManager.captureLayout(
             this._desktops,
             this.Prefs.showDesktopWidgets === false
                 ? this.layoutManager.createWidgetAffinePlacements(this._desktops)
                 : this.widgetManager.exportPlacements(),
-            originalIcons, this.Prefs.keepStacked ||
-                Boolean(this._compositeStackList), editedIconUris,
-            !this.Prefs.freePositionIcons
+            originalIcons, stacked, editedIconUris,
+            !this.Prefs.freePositionIcons,
+            stacked ? this.preferredDisplayDesktop : null
         );
     }
 

@@ -143,8 +143,9 @@ assert(!manager.updateMonitorConfiguration([geometry(600)], members),
     'Resolution change was reported as a profile transition');
 desktop.normalizedWidth = 600;
 const resized = manager.captureLayout([desktop], {}, originals, true);
-assert(Object.keys(resized.placements.icons).length === 0,
-    'Incompatible geometry was used for exact stacked restoration');
+assert(resized.placements.icons.known.x ===
+    manager.rememberedLayout.placements.icons.known.x * 600 / 800,
+'Stacked capture did not map the original position to the resized desktop');
 manager.reconcileLayout(resized);
 assert(manager.rememberedLayout.key === keyA,
     'Different geometry did not reuse the old profile');

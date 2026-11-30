@@ -257,7 +257,7 @@ export class LayoutManager {
     // of temporary display adaptations.
 
     /*
-     * Return an observation, not an authoritative profile or a disk save.
+     * Capture the settled layout for reconciliation.
      * Shape:
      * {
      *     key: '<profile key>', namespace: 'file:///home/user/Desktop',
@@ -285,12 +285,15 @@ export class LayoutManager {
      * Monitor references are snapshot-local, not GNOME indices or slot IDs.
      * Mirrored members share one entry. Mode-specific capture supplies the
      * original positions, including hidden stacked files, never stack markers.
-     * Stacked capture reads profile memory except for explicitly edited icons.
+     * Stacked capture maps saved individual positions into the current usable
+     * area. It uses the matched desktop, then the preferred desktop, then the
+     * first available desktop. Explicitly edited icons use live coordinates.
      * Authority is assigned only when accepting edits.
      * Returns null until a current monitor configuration is available.
      */
     captureLayout(desktops, widgetPlacements, originalIcons = null,
-        stacked = false, editedIconUris = [], snappedToGrid = false) {
+        stacked = false, editedIconUris = [], snappedToGrid = false,
+        preferredDesktop = null) {
         if (!this._currentMonitorConfiguration)
             return null;
 
@@ -298,23 +301,39 @@ export class LayoutManager {
             this._currentMonitorConfiguration.monitors;
 
         // Stack-display coordinates are never individual layout memory.
-        // Only explicit moves capture live coordinates while stacked.
-        const rememberedIcons = stacked
-            ? this.createRestorePlan(desktops)?.icons ?? {} : {};
+        // Map saved individual positions into the snapshot's usable area.
+        const rememberedLayout = stacked ? this.rememberedLayout : null;
         const editedIcons = new Set(editedIconUris);
         const individualIcons = originalIcons ?? (stacked ? [] : null);
         const originalPositions = individualIcons?.map(fileItem => {
             if (stacked && !editedIcons.has(fileItem.uri)) {
-                const position = rememberedIcons[fileItem.uri];
-                const desktop = position && desktops.find(surface =>
-                    surface.monitorIndex === position.monitorIndex);
+                const position =
+                    rememberedLayout?.placements.icons[fileItem.uri];
+                if (!position)
+                    return {uri: fileItem.uri, savedCoordinates: null};
+
+                const monitorIndex =
+                    this.sourceMonitorIndices.get(position.monitor);
+                const desktop = desktops.find(surface =>
+                    surface.monitorIndex === monitorIndex) ??
+                    preferredDesktop ?? desktops[0];
+                if (!desktop) {
+                    throw new Error(
+                        'An original icon position could not be captured'
+                    );
+                }
+
+                const savedMonitor =
+                    rememberedLayout.monitors[position.monitor];
+                const x = position.x *
+                    (desktop.normalizedWidth / savedMonitor.usableWidth);
+                const y = position.y *
+                    (desktop.normalizedHeight / savedMonitor.usableHeight);
 
                 return {
                     uri: fileItem.uri,
-                    savedCoordinates: desktop
-                        ? desktop.coordinatesLocalToGlobal(
-                            position.x, position.y) : null,
-                    monitorIndex: position?.monitorIndex,
+                    savedCoordinates: desktop.coordinatesLocalToGlobal(x, y),
+                    monitorIndex: desktop.monitorIndex,
                 };
             }
 

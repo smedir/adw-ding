@@ -147,28 +147,31 @@ for (const monitorschanged of [false, true]) {
         const widgets = manager.createWidgetAffinePlacements(
             [desktop], selected.sourceLayout, selected.sourceMonitorIndices
         );
-        const snapshot = manager.captureLayout(
-            [desktop], widgets, positions, false, [], !freePositionIcons
+        widgets.w.x = -60;
+        manager._destinationMonitorIndices = new Map();
+        const fallback = manager.captureLayout(
+            [desktop], widgets, stackedFiles, true, [], true, desktop
         );
-        manager.rememberAdaptedLayout(snapshot);
+        assert(fallback.placements.icons.a.x === 240 &&
+            fallback.placements.icons.a.y === 225,
+        'An unresolved stack member did not map to the preferred grid');
+        manager._clearDestinationMonitorIndices();
+        const snapshot = manager.captureLayout(
+            [desktop], widgets, stackedFiles, true
+        );
+        manager.reconcileLayout(snapshot, [], ['w']);
         const saved = manager.rememberedLayout;
         assert(saved.monitors.m0.usableWidth === 800 &&
-            saved.placements.widgets.w.x === -80,
-        'Stacked widget coordinates and geometry were not saved together');
-        assert(saved.placements.icons.a.x === byUri.a[0] - 100 &&
+            saved.placements.widgets.w.x === -60,
+        'The widget move did not save the current stacked geometry');
+        assert(saved.placements.icons.a.x === 240 &&
+            saved.placements.icons.a.y === 225 &&
+            saved.placements.icons.b.x === 320 &&
+            saved.placements.icons.a.authority === 'user' &&
             !Object.hasOwn(saved.placements.icons, 'new-arrival') &&
             JSON.stringify(source) === beforeSource,
-        'Stack presentation or new arrivals corrupted profile memory');
+        'Stack member positions were not saved in the current geometry');
 
-        // An explicit widget move now reconciles against matching geometry.
-        manager.reconcileLayout({
-            ...snapshot, placements: {
-                ...snapshot.placements,
-                widgets: {w: {...snapshot.placements.widgets.w, x: -60}},
-            },
-        }, [], ['w']);
-        assert(manager.rememberedLayout.placements.widgets.w.x === -60,
-            'Explicit widget move failed after stacked adaptation');
         const unstack = manager.selectLayoutAdaptations(
             {operationFlags: {unstack: true}}, [desktop],
             {...preferences, keepStacked: false}
