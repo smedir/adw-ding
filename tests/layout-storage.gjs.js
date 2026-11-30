@@ -590,75 +590,62 @@ adaptedSnapshot.placements.widgets.pinned = {
     monitor: 'm9', x: -20, y: 60,
 };
 
-// Edits and new arrivals are mapped back without replacing reference geometry
-// or accepting automatic movements of other known items.
+// Passive adaptation preserves the reference. A settled edit establishes
+// the current geometry for the next adaptation.
 const referenceManager = Object.create(LayoutManager.prototype);
 referenceManager._namespace = layoutSnapshot.namespace;
 referenceManager._currentMonitorConfiguration = {key: layoutSnapshot.key};
 referenceManager._rememberedLayouts = new Map([[layoutSnapshot.key, beforeMargin]]);
-referenceManager._lastActiveProfileKeysByNamespace = {};
-referenceManager._queueSave = () => {};
+let referenceSaves = 0;
+referenceManager._queueSave = () => referenceSaves++;
+referenceManager.reconcileLayout(adaptedSnapshot);
+assert(referenceManager.rememberedLayout === beforeMargin,
+    'Passive adaptation established a new reference');
 const editedSnapshot = JSON.parse(JSON.stringify(adaptedSnapshot));
 editedSnapshot.placements.icons.added = {monitor: 'm9', x: 90, y: 120};
-referenceManager.reconcileLayout(editedSnapshot, ['known'], ['pinned']);
-const mappedReference = referenceManager.rememberedLayout;
-const referenceMonitor = beforeMargin.monitors.m0;
-assert(mappedReference.monitors.m0.usableWidth === referenceMonitor.usableWidth &&
-    mappedReference.monitors.m0.usableHeight === referenceMonitor.usableHeight &&
-    Math.abs(mappedReference.placements.icons.known.x -
-        50 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
-    Math.abs(mappedReference.placements.icons.known.y -
-        70 * referenceMonitor.usableHeight / 1000) < 1e-9 &&
-    Math.abs(mappedReference.placements.icons.added.x -
-        90 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
-    mappedReference.placements.icons.added.authority === 'baseline' &&
-    Math.abs(mappedReference.placements.widgets.pinned.x -
-        -20 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
-    mappedReference.placements.widgets.pinned.width ===
-        beforeMargin.placements.widgets.pinned.width,
-'Edits in adapted geometry must map to the original reference area');
-assert(beforeMargin.placements.icons.known.x === 20 &&
-    !Object.hasOwn(beforeMargin.placements.icons, 'added'),
-'Reconciling an adapted edit mutated the original reference');
+referenceManager.reconcileLayout(editedSnapshot, ['known']);
+const newReference = referenceManager.rememberedLayout;
+assert(referenceManager._sourceLayout === newReference &&
+    newReference.monitors.m0.usableWidth === 1800 &&
+    newReference.monitors.m0.usableHeight === 1000 &&
+    newReference.placements.icons.known.x === 50 &&
+    newReference.placements.icons.added.x === 90 &&
+    newReference.placements.widgets.pinned.x === -20 &&
+    beforeMargin.monitors.m0.usableWidth === 1920,
+'Qualifying placement did not save the complete new reference');
 
-// Pruning rides on a regular save and retains positions for hidden items.
-const pruneSnapshot = JSON.parse(JSON.stringify(editedSnapshot));
-delete pruneSnapshot.placements.icons.added;
-delete pruneSnapshot.placements.widgets.pinned;
-referenceManager.reconcileLayout({
-    ...editedSnapshot,
-    placements: {
+const savesBeforeReorder = referenceSaves;
+referenceManager.rememberAdaptedLayout({
+    ...editedSnapshot, placements: {
         ...editedSnapshot.placements,
-        widgets: {
-            ...editedSnapshot.placements.widgets,
-            hidden: {...editedSnapshot.placements.widgets.pinned, x: 15},
+        icons: {
+            added: editedSnapshot.placements.icons.added,
+            known: editedSnapshot.placements.icons.known,
         },
     },
 });
-const beforePrune = referenceManager.rememberedLayout;
-const currentItems = {icons: new Set(['known']), widgets: new Set(['hidden'])};
-referenceManager.reconcileLayout(pruneSnapshot, [], [], 'user', currentItems);
-assert(referenceManager.rememberedLayout === beforePrune,
-    'Deletion alone changed the save policy');
-pruneSnapshot.placements.icons.known.x = 75;
-referenceManager.reconcileLayout(pruneSnapshot, ['known'], [], 'user', currentItems);
-const pruned = referenceManager.rememberedLayout;
-assert(pruned.key === beforePrune.key &&
-    JSON.stringify(pruned.monitors) === JSON.stringify(beforePrune.monitors) &&
-    pruned.placements.icons.known.x === 80 &&
-    !Object.hasOwn(pruned.placements.icons, 'added') &&
-    !Object.hasOwn(pruned.placements.widgets, 'pinned') &&
-    pruned.placements.widgets.hidden.x === beforePrune.placements.widgets.hidden.x,
-'A settled save did not prune only removed items in the current reference');
+assert(referenceManager.rememberedLayout === newReference &&
+    referenceSaves === savesBeforeReorder,
+'An order-only placement change replaced the snapshot or queued a save');
 
-referenceManager._rememberedLayouts.set(pruned.key, beforePrune);
-referenceManager.rememberAdaptedLayout(pruneSnapshot, currentItems);
-const prunedAdaptation = referenceManager.rememberedLayout;
-assert(prunedAdaptation.monitors.m0.usableWidth === 1800 &&
-    prunedAdaptation.placements.icons.known.x === 75 &&
-    !Object.hasOwn(prunedAdaptation.placements.icons, 'added') &&
-    !Object.hasOwn(prunedAdaptation.placements.widgets, 'pinned'),
-'An existing adaptation save did not prune removed items');
+// Accepted snapshots replace both placement collections when contents change.
+referenceManager.reconcileLayout({
+    ...editedSnapshot, placements: {
+        icons: {
+            known: editedSnapshot.placements.icons.known,
+            replacement: editedSnapshot.placements.icons.added,
+        },
+        widgets: {},
+    },
+});
+const pruned = referenceManager.rememberedLayout.placements;
+assert(pruned.icons.known.x === newReference.placements.icons.known.x &&
+    Object.hasOwn(pruned.icons, 'replacement') &&
+    !Object.hasOwn(pruned.icons, 'added') &&
+    Object.keys(pruned.widgets).length === 0 &&
+    Object.hasOwn(newReference.placements.icons, 'added') &&
+    Object.hasOwn(newReference.placements.widgets, 'pinned'),
+'An accepted snapshot retained stale placements or mutated the old reference');
 
 marginManager.rememberAdaptedLayout(adaptedSnapshot);
 const afterMargin = marginManager.rememberedLayout;

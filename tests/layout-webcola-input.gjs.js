@@ -534,24 +534,6 @@ for (let mask = 0; mask < 2048; mask++) {
 }
 print('Transition cases select stages for combined changes');
 
-// Reference protection follows placement policy on both redraws and geometry changes.
-selector._rememberedLayouts = new Map([['target', exactProfile]]);
-const rewriteFlag = (request, prefs = {freePositionIcons: true}) =>
-    selector.selectLayoutAdaptations(request, [desktop], prefs)
-        .operationFlags.skipAutomaticReferenceRewrite;
-assert(rewriteFlag(marginRequest) && rewriteFlag({
-    operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased',
-}), 'Automatic adaptations should identify an existing reference to preserve');
-assert(rewriteFlag({operationFlags: {initialRead: true}}) &&
-    !rewriteFlag({operationFlags: {snapToGrid: true}}, {freePositionIcons: false}) &&
-    !rewriteFlag(marginRequest, {keepArranged: true}),
-'Manual restores preserve the reference while explicit arrangement can write');
-selector._rememberedLayouts = new Map([['source', exactProfile]]);
-assert(!rewriteFlag({operationFlags: {initialRead: true}}),
-    'An unseen destination must be allowed to establish its reference');
-selector._profileTransition = {requiresTransformation: false};
-print('Reference protection follows placement policy');
-
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
 'Unstacking an exact grid layout should restore without reassignment');

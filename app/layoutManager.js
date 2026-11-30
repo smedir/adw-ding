@@ -277,7 +277,7 @@ export class LayoutManager {
      *         }},
      *     },
      * }
-     * Monitor width/height are full logical dimensions used in profile keys.
+     * Monitor width/height are the full logical dimensions at capture time.
      * Usable dimensions are the normalization basis after desktop margins.
      * X/Y are local pixels, including negatives; aligned icon/widget
      * containers have numerically corresponding positions. No global or
@@ -408,194 +408,98 @@ export class LayoutManager {
         };
     }
 
-    // A settled observation adds baselines for new items. Only explicitly
-    // named edits replace known positions. A committed update also prunes
-    // items that no longer exist on the desktop.
-    // Effective adaptations of known items are deliberately ignored.
-    // Explicit drags use 'user'; accepted pinned feedback uses 'established'
-    // without claiming whether the compositor or the user initiated the move.
+    // Manual placement replaces the entire reference after a settled edit.
     reconcileLayout(snapshot, iconUris = [], widgetIds = [],
-        placementAuthority = 'user', currentItems = null) {
+        placementAuthority = 'user') {
         if (!snapshot)
             return;
 
-        if (snapshot.key !== this._currentMonitorConfiguration?.key ||
-            snapshot.namespace !== this._namespace)
-            throw new Error('Layout belongs to another configuration');
-
-        this._rememberLayout(snapshot);
-        const rememberedLayout = this.rememberedLayout;
-        const changes = [];
-
-        for (const [kind, identities] of
-            Object.entries({icons: iconUris, widgets: widgetIds})) {
-            const intentionalItems = new Set(identities);
-
-            for (const [identity, position] of
-                Object.entries(snapshot.placements[kind])) {
-                const isNew = !Object.hasOwn(
-                    rememberedLayout.placements[kind], identity
-                );
-
-                if (isNew || intentionalItems.has(identity)) {
-                    changes.push({
-                        kind, identity, position,
-                        authority: intentionalItems.has(identity)
-                            ? placementAuthority : 'baseline',
-                    });
-                }
-            }
-        }
-
-        if (!changes.length)
-            return;
-
-        let updatedLayout = null;
-
-        for (const {kind, identity, position, authority} of changes) {
-            const sourceMonitor = snapshot.monitors[position.monitor];
-            const sourceKey = this._createProfileKey('', [sourceMonitor]);
-
-            const matches = Object.entries(rememberedLayout.monitors).filter(
-                ([, monitor]) => this._createProfileKey('', [monitor]) ===
-                    sourceKey
-            );
-
-            // Do not guess which indistinguishable monitor owns an edit.
-            if (matches.length !== 1)
-                throw new Error('Layout monitor is ambiguous');
-
-            const [monitorReference, rememberedMonitor] = matches[0];
-
-            // Convert only new or deliberately edited positions back to the
-            // reference usable area; leave all other remembered items intact.
-            const sameUsableArea = rememberedMonitor.usableWidth === sourceMonitor.usableWidth &&
-                rememberedMonitor.usableHeight === sourceMonitor.usableHeight;
-            const referencePosition = sameUsableArea ? position : {
-                ...position,
-                x: position.x / sourceMonitor.usableWidth * rememberedMonitor.usableWidth,
-                y: position.y / sourceMonitor.usableHeight * rememberedMonitor.usableHeight,
-            };
-
-            const rememberedPosition =
-                rememberedLayout.placements[kind][identity];
-
-            // Compare after resolving snapshot-local monitor references.
-            // Authority-only edits still count as changes.
-            if (rememberedPosition?.monitor === monitorReference &&
-                rememberedPosition.x === referencePosition.x &&
-                rememberedPosition.y === referencePosition.y &&
-                rememberedPosition.width === referencePosition.width &&
-                rememberedPosition.height === referencePosition.height &&
-                rememberedPosition.authority === authority)
-                continue;
-
-            if (!updatedLayout)
-                updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
-
-            if (sameUsableArea)
-                updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
-            updatedLayout.placements[kind][identity] = {
-                ...referencePosition,
-                monitor: monitorReference,
-                authority,
-            };
-        }
-
-        if (!updatedLayout)
-            return;
-
-        this._pruneLayoutPlacements(updatedLayout, snapshot, currentItems);
-        this._rememberedLayouts.set(snapshot.key,
-            this._freezeSavedValue(updatedLayout));
-        this._queueSave();
+        this._acceptLayout(snapshot, {
+            icons: new Set(iconUris), widgets: new Set(widgetIds),
+            authority: placementAuthority,
+        });
     }
 
-    // Accept a settled margin adaptation as one layout, including its new
-    // usable dimensions. Ordinary reconciliation still protects known positions.
-    rememberAdaptedLayout(snapshot, currentItems = null) {
-        this._rememberLayout(snapshot);
-        const rememberedLayout = this.rememberedLayout;
-        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
-        updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
-        const monitorReferences = new Map();
-
-        for (const [reference, monitor] of Object.entries(snapshot.monitors)) {
-            const monitorKey = this._createProfileKey('', [monitor]);
-            const matches = Object.entries(rememberedLayout.monitors).filter(
-                ([, rememberedMonitor]) =>
-                    this._createProfileKey('', [rememberedMonitor]) === monitorKey
-            );
-
-            if (matches.length !== 1)
-                throw new Error('Layout monitor is ambiguous');
-
-            const rememberedReference = matches[0][0];
-            monitorReferences.set(reference, rememberedReference);
-            updatedLayout.monitors[rememberedReference] = {...monitor};
-        }
-
-        for (const kind of ['icons', 'widgets']) {
-            for (const [identity, position] of
-                Object.entries(snapshot.placements[kind])) {
-                updatedLayout.placements[kind][identity] = {
-                    ...position,
-                    monitor: monitorReferences.get(position.monitor),
-                    authority: rememberedLayout.placements[kind][identity]
-                        ?.authority ?? 'baseline',
-                };
-            }
-        }
-
-        if (JSON.stringify(updatedLayout) === JSON.stringify(rememberedLayout))
-            return;
-
-        this._pruneLayoutPlacements(updatedLayout, snapshot, currentItems);
-        this._rememberedLayouts.set(snapshot.key,
-            this._freezeSavedValue(updatedLayout));
-        this._queueSave();
+    // Keep Arranged still uses its existing acceptance policy.
+    rememberAdaptedLayout(snapshot) {
+        this._acceptLayout(snapshot);
     }
 
-    _pruneLayoutPlacements(layout, snapshot, currentItems) {
-        if (!currentItems)
-            return;
-
-        for (const kind of ['icons', 'widgets']) {
-            const items = currentItems[kind];
-            if (!items)
-                continue;
-
-            for (const identity of Object.keys(layout.placements[kind])) {
-                if (!items.has(identity) &&
-                    !Object.hasOwn(snapshot.placements[kind], identity))
-                    delete layout.placements[kind][identity];
-            }
-        }
-    }
-
-    _rememberLayout(snapshot) {
+    _acceptLayout(snapshot, edits = null) {
         if (!snapshot ||
             snapshot.key !== this._currentMonitorConfiguration?.key ||
             snapshot.namespace !== this._namespace)
             throw new Error('Layout does not match the current configuration');
 
-        // Repeated capture must not replace an established arrangement with
-        // temporary adaptations. Intentional edits will have their own path.
-        if (this._rememberedLayouts.has(snapshot.key))
-            return;
+        const rememberedLayout = this.rememberedLayout;
+        const {icons, widgets} = snapshot.placements;
 
-        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
+        if (rememberedLayout && edits) {
+            const rememberedIcons = rememberedLayout.placements.icons;
+            const hasNewIcon = Object.keys(icons).some(uri =>
+                !Object.hasOwn(rememberedIcons, uri));
+            const hasPlacedEdit = Object.keys(icons).some(uri => edits.icons.has(uri)) ||
+                Object.keys(widgets).some(id => edits.widgets.has(id));
 
-        for (const placements of Object.values(rememberedLayout.placements)) {
-            for (const placement of Object.values(placements))
-                placement.authority = 'baseline';
+            if (!hasNewIcon && !hasPlacedEdit)
+                return;
         }
 
-        this._rememberedLayouts.set(snapshot.key,
-            this._freezeSavedValue(rememberedLayout));
-        this._sourceLayout = this.rememberedLayout;
-        this._clearDestinationMonitorIndices();
+        const captured = JSON.parse(JSON.stringify(snapshot));
+        const updatedLayout = rememberedLayout ? {
+            ...rememberedLayout, monitors: {...rememberedLayout.monitors},
+            placements: {},
+        } : captured;
+        updatedLayout.snappedToGrid = captured.snappedToGrid ?? false;
+        const monitorReferences = new Map();
 
+        for (const [reference, monitor] of Object.entries(captured.monitors)) {
+            let savedReference = reference;
+            if (rememberedLayout) {
+                const monitorKey = this._createProfileKey('', [monitor]);
+                const matches = Object.keys(rememberedLayout.monitors).filter(
+                    key => this._createProfileKey('', [
+                        rememberedLayout.monitors[key],
+                    ]) === monitorKey
+                );
+
+                if (matches.length !== 1)
+                    throw new Error('Layout monitor is ambiguous');
+
+                [savedReference] = matches;
+            }
+
+            monitorReferences.set(reference, savedReference);
+            updatedLayout.monitors[savedReference] = monitor;
+        }
+
+        let placementsChanged = !rememberedLayout;
+        for (const kind of ['icons', 'widgets']) {
+            const previous = rememberedLayout?.placements[kind] ?? {};
+            const placements = captured.placements[kind];
+            const entries = Object.entries(placements);
+            placementsChanged ||= entries.length !== Object.keys(previous).length;
+
+            for (const [identity, position] of entries) {
+                position.monitor = monitorReferences.get(position.monitor);
+                position.authority = edits?.[kind].has(identity)
+                    ? edits.authority
+                    : previous[identity]?.authority ?? 'baseline';
+                placementsChanged ||= JSON.stringify(position) !==
+                    JSON.stringify(previous[identity]);
+            }
+            updatedLayout.placements[kind] = placements;
+        }
+
+        if (!placementsChanged &&
+            updatedLayout.snappedToGrid === rememberedLayout.snappedToGrid &&
+            JSON.stringify(updatedLayout.monitors) ===
+                JSON.stringify(rememberedLayout.monitors))
+            return;
+
+        this._sourceLayout = this._freezeSavedValue(updatedLayout);
+        this._rememberedLayouts.set(snapshot.key, this._sourceLayout);
+        this._clearDestinationMonitorIndices();
         this._queueSave();
     }
 
@@ -1712,7 +1616,6 @@ export class LayoutManager {
     //         applyAffine: boolean,
     //         applyWebCola: boolean,
     //         applyHungarian: boolean,
-    //         skipAutomaticReferenceRewrite: boolean,
     //     },
     // }
     // Called before display mutation, once profile and current grids are known.
@@ -1766,8 +1669,6 @@ export class LayoutManager {
             savedGeometryAndGridMatch: savedLayoutMatchesTargetGrid,
             // Presentation mode.
             gridMode: !preferences.freePositionIcons,
-            keepArranged: Boolean(preferences.keepArranged),
-            keepStacked: Boolean(preferences.keepStacked),
         });
 
         return {
@@ -1785,8 +1686,7 @@ export class LayoutManager {
     // Select stages once, before placement, from the request, source,
     // transition, reference geometry and presentation mode. The first
     // matching transition includes effects needed by combined requests.
-    // Return restore, affine, WebCoLa and Hungarian flags for placement,
-    // plus the reference-protection flag for reconciliation.
+    // Return restore, affine, WebCoLa and Hungarian flags for placement.
     _selectLayoutPipelineStages({
         layoutRequested, layoutNeeded, snapToGrid,
         hasSource, hasReference,
@@ -1795,7 +1695,7 @@ export class LayoutManager {
         monitorProfileChanged, referenceUsableAreaMatches,
         referenceGridCountsMatch, referenceMonitorSizesMatch,
         savedGeometryAndGridMatch,
-        gridMode, keepArranged, keepStacked,
+        gridMode,
     }) {
         const marginNeedsMapping = marginsChanged &&
             hasReference && !monitorProfileChanged;
@@ -1865,10 +1765,6 @@ export class LayoutManager {
             restorePositions: layoutRequested && !applyAffine &&
                 !snapToGrid,
             applyAffine, applyWebCola, applyHungarian,
-            // Solver stages determine placement. The placement policy
-            // determines whether an existing reference can be replaced.
-            skipAutomaticReferenceRewrite: hasReference &&
-                !snapToGrid && (!keepArranged || keepStacked),
         };
     }
 
@@ -2057,7 +1953,8 @@ export class LayoutManager {
             if (sourceLayout === null || savedIcons) {
                 // File objects can still carry coordinates from another profile.
                 for (const fileItem of fileList) {
-                    if (!savedIcons || !Object.hasOwn(savedIcons, fileItem.uri))
+                    if (fileItem.pendingPlacementReason !== 'recovered' &&
+                        (!savedIcons || !Object.hasOwn(savedIcons, fileItem.uri)))
                         fileItem.savedCoordinates = null;
                 }
             }
