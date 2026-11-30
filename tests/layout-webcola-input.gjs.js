@@ -458,8 +458,11 @@ assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join(
 'Same-size origin change should request affine translation only');
 const changedArea = JSON.parse(JSON.stringify(exactProfile));
 changedArea.monitors.m0.usableWidth += 60;
-assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join() ===
-    'false,true,false,false', 'Matching grid counts should map margins without refinement');
+const marginStages = stageFlags(changedArea, {freePositionIcons: false}, marginRequest);
+assert(marginStages.join() === 'false,true,false,false' &&
+    stageFlags(changedArea, {freePositionIcons: false},
+        {operationFlags: {initialRead: true}}).join() === marginStages.join(),
+'Live margin changes and startup at the same geometry should use affine only');
 const changedAreaAndGrid = JSON.parse(JSON.stringify(changedArea));
 changedAreaAndGrid.monitors.m0.grid.columnCount++;
 assert(stageFlags(changedAreaAndGrid, {freePositionIcons: false}, marginRequest).join() ===
@@ -476,8 +479,13 @@ const combinedGeometryRequest = {
     ...marginRequest,
     operationFlags: {...marginRequest.operationFlags, monitorschanged: true},
 };
-assert(stageFlags(changedArea, {freePositionIcons: false}, combinedGeometryRequest).join() ===
-    'false,true,true,true', 'A simultaneous monitor change must retain large-change refinement');
+const changedResolution = JSON.parse(JSON.stringify(changedArea));
+changedResolution.monitors.m0.width += 60;
+assert(stageFlags(changedResolution, {freePositionIcons: false},
+    combinedGeometryRequest).join() === 'false,true,true,true' &&
+    stageFlags(changedResolution, {freePositionIcons: false},
+        {operationFlags: {initialRead: true}}).join() === 'false,true,true,true',
+'A different reference resolution should refine even with matching grid counts');
 print('Saved mode, grid counts, footprint and margin changes select stage flags');
 
 // Check stage choices across simultaneous reasons, including restoration when
@@ -504,6 +512,7 @@ for (let mask = 0; mask < 2048; mask++) {
         monitorProfileChanged: profileChanged,
         referenceUsableAreaMatches: usableAreaMatches,
         referenceGridCountsMatch: savedGridMatches,
+        referenceMonitorSizesMatch: true,
         savedGeometryAndGridMatch: savedGridMatches,
         gridMode: !freePositionIcons, keepArranged: false, keepStacked: false,
     });
@@ -586,6 +595,7 @@ for (const freePositionIcons of [false, true]) {
             monitors: {
                 m0: {
                     ...currentMonitor,
+                    width: currentMonitor.width - 60,
                     usableWidth: 540, usableHeight: 360,
                     grid: {columnCount: 2, rowCount: 1},
                 },

@@ -1762,6 +1762,8 @@ export class LayoutManager {
         const referenceGridCountsMatch = this._savedLayoutGridCountsMatch(
             sourceLayout, desktops
         );
+        const referenceMonitorSizesMatch = layoutNeeded && sourceLayout &&
+            this._savedLayoutMatchesTargetMonitorSizes(sourceLayout);
 
         const stages = this._selectLayoutPipelineStages({
             // Request and source.
@@ -1776,7 +1778,7 @@ export class LayoutManager {
             monitorGeometryChanged: Boolean(operationFlags.monitorschanged),
             monitorProfileChanged: Boolean(geometryTransition?.changes?.profileChanged),
             referenceUsableAreaMatches,
-            referenceGridCountsMatch,
+            referenceGridCountsMatch, referenceMonitorSizesMatch,
             savedGeometryAndGridMatch: savedLayoutMatchesTargetGrid,
             // Presentation mode.
             gridMode: !preferences.freePositionIcons,
@@ -1807,7 +1809,8 @@ export class LayoutManager {
         referenceSnappedToGrid,
         marginsChanged, iconSizeChanged, monitorGeometryChanged,
         monitorProfileChanged, referenceUsableAreaMatches,
-        referenceGridCountsMatch, savedGeometryAndGridMatch,
+        referenceGridCountsMatch, referenceMonitorSizesMatch,
+        savedGeometryAndGridMatch,
         gridMode, keepArranged, keepStacked,
     }) {
         const marginNeedsMapping = marginsChanged &&
@@ -1844,25 +1847,17 @@ export class LayoutManager {
                 applyHungarian = gridMode;
             }
             break;
-        case marginNeedsMapping:
-            // Margin-only changes refine only when row or column counts differ.
+        case marginNeedsMapping || savedAreaNeedsMapping: {
+            // Use the same reference comparison on live changes and startup.
+            const refine = !savedGeometryAndGridMatch && (snapToGrid ||
+                referenceGridCountsMatch !== true || !referenceMonitorSizesMatch);
+
             applyAffine = hasSource;
-            applyWebCola = hasSource && (monitorGeometryChanged ||
-                snapToGrid
-                ? !savedGeometryAndGridMatch
-                : referenceGridCountsMatch !== true);
+            applyWebCola = hasSource && refine;
             applyHungarian = gridMode && (snapToGrid ||
-                !referenceSnappedToGrid ||
-                (monitorGeometryChanged
-                    ? !savedGeometryAndGridMatch
-                    : referenceGridCountsMatch !== true));
+                !referenceSnappedToGrid || refine);
             break;
-        case savedAreaNeedsMapping:
-            // A known destination was saved with another usable area.
-            applyAffine = hasSource;
-            applyWebCola = hasSource;
-            applyHungarian = gridMode;
-            break;
+        }
         case !savedGeometryAndGridMatch:
             // A changed or unavailable grid needs refinement and assignment.
             applyWebCola = hasSource;
@@ -1962,6 +1957,20 @@ export class LayoutManager {
         }
 
         return true;
+    }
+
+    // Logical monitor sizes exclude margins. Compare them to the reference
+    // so a same-grid margin change stays affine-only after a restart.
+    _savedLayoutMatchesTargetMonitorSizes(rememberedLayout) {
+        const monitors = this._currentMonitorConfiguration.monitors;
+
+        return monitors.length > 0 && monitors.every(monitor => {
+            const savedMonitor = this._getSavedMonitorForDesktop(
+                rememberedLayout, monitor
+            );
+            return savedMonitor && savedMonitor.width === monitor.width &&
+                savedMonitor.height === monitor.height;
+        });
     }
 
     _getSavedMonitorForDesktop(rememberedLayout, desktop) {
