@@ -424,12 +424,15 @@ Resolution independence is done through a change in persistence architecture rat
   After a resolution change, refresh, restart or user action, the current
   geometry and the positions of all icons and widgets become the saved
   layout. Whenever that layout differs from the saved copy, the full layout
-  is written to disk.
+  is written to disk once every icon in the display list has a grid position.
+  Widget deletion follows the Manual placement rule in both modes. The widget
+  is removed immediately, and the next qualifying layout save drops its saved
+  position.
 
 - **Widgets adapt from their most recently saved positions.**
-  Each resolution change saves the resulting widget positions. Switching to
-  another resolution and back can leave a widget in a different spot
-  without a manual move.
+  When a resolution change results in a save, the new layout includes the
+  adapted widget positions. Switching to another resolution and back can
+  leave a widget in a different spot without a manual move.
 
 ### Manual placement
 
@@ -449,20 +452,19 @@ Resolution independence is done through a change in persistence architecture rat
   deliberately. A qualifying placement event, such as moving an icon,
   successfully placing a new icon, deliberately rearranging the desktop, or
   moving or resizing a widget, makes the complete settled arrangement and
-  current geometry canonical only if all previously placed icons are
-  accommodated.
+  current geometry canonical only if every icon in the display list has a
+  grid position.
 
 - **Deletion changes what belongs on the desktop, not how the desktop is organized.**
-  Deleting an item removes it from the canonical arrangement and persists that
-  change to disk without altering the canonical geometry or the saved positions
-  of remaining items. Deletion never promotes a temporary adaptation to
-  canonical. The same rule covers deletions through Adw-DING, a file manager,
-  a shell command or any other process.
+  A deletion leaves the saved layout intact until the next qualifying save.
+  That save replaces the saved icon and widget placements with the current
+  arrangement, dropping deleted items. The same rule covers deletions through
+  Adw-DING, a file manager, a shell command or any other process.
 
 - **Addition expands desktop organization.**
-  When all previously placed icons are accommodated, successfully placing a
-  genuinely new icon makes the current arrangement and geometry canonical,
-  regardless of how the file was created. A new icon establishes
+  Successfully placing a genuinely new icon makes the current arrangement
+  and geometry canonical once every icon in the display list has a grid
+  position, regardless of how the file was created. A new icon establishes
   spatial relationships within the current arrangement. Mapping it back into
   an older canonical geometry would reintroduce inverse placement, collision
   resolution and reconciliation complexity, potentially losing those
@@ -475,21 +477,18 @@ Resolution independence is done through a change in persistence architecture rat
   An icon is new to the active profile if it has no established placement in
   that profile. Automatic placement uses the configured start corner and
   the existing placement algorithm. If a profile activation successfully
-  places a new icon and all previously placed icons fit, the complete
-  settled layout and current geometry become canonical. The same rule
-  applies whenever a new icon is placed. Reconciliation uses the placements
-  in the active profile and is limited to that profile.
+  places a new icon and every icon in the display list has a grid position,
+  the complete settled layout and current geometry become canonical. The
+  same rule applies whenever a new icon is placed. Reconciliation uses the
+  placements in the active profile and is limited to that profile.
 
 - **An incomplete adaptation may be edited, but it cannot acquire canonical authority.**
-  A new canonical arrangement requires all previously placed icons to be
-  accommodated at the current geometry. Icons awaiting their first placement
-  in the active profile do not prevent a qualifying edit from becoming
-  canonical. If any previously placed icon cannot be accommodated,
-  intentional moves remain temporary and the existing canonical arrangement
-  and geometry are preserved. This avoids inverse placement, which complicates
-  reconciliation and can introduce
-  unintended spatial drift. Preserving the complete canonical arrangement
-  takes priority over retaining a temporary move.
+  In either placement mode, an icon in the display list that cannot fit on the
+  grid blocks a save, including an icon awaiting first placement. Collapsed
+  stack members are outside the display list and do not count toward this
+  check. While a save is blocked, intentional moves remain temporary and the
+  saved arrangement and geometry are preserved. This avoids inverse placement,
+  which complicates reconciliation and can introduce unintended spatial drift.
 
 - **Refreshes and restarts preserve the canonical arrangement on their own.**
 
@@ -548,9 +547,9 @@ Resolution independence is done through a change in persistence architecture rat
 
 ### Settled design decisions
 
-The placement and geometry rules below apply to **Manual placement**. Keep
-Arranged has its own persistence rule. Profile identity and storage rules
-apply to both modes.
+The placement and geometry rules below apply to **Manual placement** unless
+specified otherwise. Profile identity, storage and the capacity check apply
+to both modes.
 
 | Area | Policy |
 | --- | --- |
@@ -561,14 +560,15 @@ apply to both modes.
 | Margin changes | Temporarily adapt the canonical arrangement. |
 | Scaling changes | Temporarily adapt the canonical arrangement. |
 | Icon size changes | Temporarily adapt the canonical arrangement, including when the user changes the setting. |
-| Intentional icon movement | Establishes a new canonical arrangement when all previously placed icons are accommodated. |
+| Intentional icon movement | Establishes a new canonical arrangement when every icon in the display list has a grid position. |
+| Enable Snap to Grid | Counts as an explicit arrangement. Save the snapped layout once every displayed icon has a grid position. |
 | Intentional widget movement and resizing | Establishes a new canonical arrangement under the same placement condition. |
-| New icons | An icon is new if it has no established placement in the active profile. Successful first placement establishes a new canonical arrangement when all previously placed icons are accommodated. |
-| Deletion | Save the removal and preserve the canonical geometry and remaining positions. |
-| Insufficient capacity | Preserve the canonical arrangement if any previously placed icon cannot be accommodated. Icons awaiting their first placement can stay pending. |
-| Keep Arranged | The complete settled layout, including all icons and widgets, is canonical at the current geometry. Write the full layout when it differs from the saved copy. |
+| New icons | An icon is new if it has no established placement in the active profile. Successful first placement establishes a new canonical arrangement when every icon in the display list has a grid position. |
+| Deletion | Drop deleted items when the next qualifying save replaces the placement maps. |
+| Insufficient capacity | Block saves in either mode if any icon in the display list lacks a grid position, including an icon awaiting first placement. |
+| Keep Arranged | Write the complete settled layout at the current geometry when it differs from the saved copy and every icon in the display list has a grid position. |
 | Switching placement policies | Enabling Keep Arranged makes the sorted desktop canonical at the current geometry. Returning to Manual placement starts from that last settled layout. |
-| Profile activation | When activation successfully places a new icon and all previously placed icons fit, make the settled arrangement and current geometry canonical. |
+| Profile activation | When activation successfully places a new icon and every icon in the display list has a grid position, make the settled arrangement and current geometry canonical. |
 | Restart and refresh | Preserve the canonical geometry unless a qualifying placement event occurs. |
 | Resolution-specific caches | Deterministic adaptation makes persistent resolution-specific caches unnecessary. |
 | Inverse placement | Avoid entirely. |
