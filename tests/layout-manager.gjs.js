@@ -14,7 +14,7 @@ function assert(condition, message) {
 
 const memoryUtilities = {
     getLayoutsStateFile: () => 'memory-layouts.json',
-    readJsonFile: async () => ({version: 2, profiles: []}),
+    readJsonFile: async () => ({version: 3, profiles: []}),
     writeJsonFile: async () => {},
 };
 

@@ -167,11 +167,16 @@ class DesktopIconsUtil {
 
     /**
      * Layout state file under the app data dir:
-     *   $XDG_DATA_HOME/<app-id>/layout-v2.json
+     *   $XDG_DATA_HOME/<app-id>/layouts.json
      *
      * @returns {Gio.File}
      */
     getLayoutsStateFile() {
+        const appDir = this.getAppUserDataDir();
+        return appDir.get_child('layouts.json');
+    }
+
+    getLayoutsPreviewFile() {
         const appDir = this.getAppUserDataDir();
         return appDir.get_child('layout-v2.json');
     }

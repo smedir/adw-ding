@@ -179,8 +179,7 @@ let failure = null;
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
     finishStorageRead({
-        version: 2, profiles: [],
-        lastActiveProfileKeysByNamespace: {},
+        version: 3, profiles: [],
     });
     await storageReady;
     const pendingWrite = layoutManager._savePendingProfiles();

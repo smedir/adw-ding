@@ -178,7 +178,7 @@ In **Keep Arranged**, icons are sorted and sequentially placed. The settled sort
 
 Icon and widget updates are reconciled against the same geometry after both finish. The accepted snapshot contains normal individual positions, adapted stacked-individual positions, or settled arranged positions—not intermediate stack-display coordinates. Explicit moves update their items; ordinary reconciliation establishes baselines for new ones.
 
-`layouts.json` uses the version-2 position format and records monitor-local pixels, usable dimensions, snap-to-grid state, grid counts and the last settled profile per namespace. An unchanged arrangement does not queue a write. Changes use a **500 ms delayed write**, with explicit flushes when necessary; disk writes do not block display.
+`layouts.json` uses schema version 3 and records monitor-local pixels, usable dimensions, snap-to-grid state and grid counts for each desktop folder and physical monitor configuration. An unchanged arrangement does not queue a write. Changes use a **500 ms delayed write**, with explicit flushes when necessary; disk writes do not block display.
 
 I have not implemented persistent inferred groups, anchors or cached adaptation graphs. Those were possible extensions in the original proposal, not part of the current position format. If I add them later, they must be optional and must never replace the saved individual positions as the source of truth.
 
@@ -573,10 +573,15 @@ apply to both modes.
 | Resolution-specific caches | Deterministic adaptation makes persistent resolution-specific caches unnecessary. |
 | Inverse placement | Avoid entirely. |
 
-### Initialization
+### Initialization and migration
 
-The profile store starts empty if `layout-v2.json` is missing. Each desktop
-folder and physical monitor configuration establishes its first canonical
-arrangement when encountered, using the active placement policy.
-`layout-v2.json` is the sole source for reading and saving canonical
-arrangements. The legacy file stays on disk, unread and untouched.
+Version 3 uses `layouts.json`. On upgrade, each version-2 desktop folder
+and physical monitor configuration contributes one settled arrangement.
+Where several resolutions share a configuration, use its last settled
+profile if the old file identifies one. Otherwise use the first settled
+profile in file order. Positions and reference geometry migrate together.
+
+If `layout-v2.json` exists from an earlier build of this branch, its settled
+profiles take precedence for matching keys. The preview file stays on disk.
+Once `layouts.json` is at version 3, it supplies all canonical arrangements.
+Configurations without a saved arrangement start with normal placement.

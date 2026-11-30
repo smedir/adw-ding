@@ -84,7 +84,7 @@ configure(manager, 1280, 'DP-2');
 const activeKeyDuringRead = getRegisteredProfile(manager)?.key ?? null;
 assert(writes.length === 0, 'Write started before loading completed');
 delayedRead.resolve({
-    version: 2, lastActiveProfileKeysByNamespace: {},
+    version: 3,
     profiles: [savedProfile],
 });
 await ready;
@@ -111,7 +111,7 @@ await flushing;
 assert(writes.length === 2 && writes[1].profiles.length === 4,
     'Writer did not drain the newest pending state');
 assert(writes[0].profiles.length === 2, 'In-flight snapshot mutated');
-assert(writes[1].version === 2, 'Writer did not use the layout schema');
+assert(writes[1].version === 3, 'Writer did not use the layout schema');
 const restartedManager = new LayoutManager(desktopUtilities({
     read: async () => JSON.parse(JSON.stringify(writes[1])),
     write: async () => {
@@ -152,7 +152,7 @@ assert(failingWrites === 2, 'Dirty state was lost after write failure');
 for (const invalidState of [
     {version: 99, profiles: []},
     {
-        version: 2, lastActiveProfileKeysByNamespace: {},
+        version: 3,
         profiles: [{...savedProfile, key: 'incorrect'}],
     },
 ]) {
@@ -169,8 +169,8 @@ for (const invalidState of [
     configure(freshManager);
     // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
     await freshManager._savePendingProfiles();
-    assert(writesAfterBadRead === 1,
-        'Failed read prevented fresh writes');
+    assert(writesAfterBadRead === 0,
+        'Failed read allowed a rewrite of the original file');
 }
 
 // Positions survive restart, including absent items and pinned coordinates.
@@ -246,8 +246,7 @@ for (const invalidProfile of [
 
     try {
         positionManager._validateSavedState({
-            version: 2,
-            lastActiveProfileKeysByNamespace: {},
+            version: 3,
             profiles: [invalidProfile],
         });
     } catch (_error) {
@@ -274,7 +273,9 @@ const utilities = new Function('Gio', 'GLib', `return ({
 });`)(Gio, GLib);
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 const temporaryDirectory = GLib.dir_make_tmp('ding-layout-storage-XXXXXX');
-const stateFile = Gio.File.new_for_path(`${temporaryDirectory}/layout-v2.json`);
+const directory = Gio.File.new_for_path(temporaryDirectory);
+const stateFile = directory.get_child('layouts.json');
+const previewFile = directory.get_child('layout-v2.json');
 utilities.FileUtils = {recursivelyMakeDir: async () => {}};
 
 try {
@@ -288,6 +289,69 @@ try {
     }
 
     assert(missingFileReported, 'Strict reader hid missing file');
+    // Use the old on-disk key shape independently of the migration code.
+    const oldProfile = (namespace, width, x) => ({
+        ...savedProfile,
+        namespace,
+        key: JSON.stringify({
+            namespace,
+            monitors: [JSON.stringify({
+                width, height: 1080,
+                members: [JSON.stringify(['DP-1', '', '', ''])],
+            })],
+        }),
+        monitors: {
+            m0: {...savedProfile.monitors.m0, width, usableWidth: width},
+        },
+        placements: {
+            icons: {iconA: {...savedProfile.placements.icons.iconA, x}},
+            widgets: {},
+        },
+    });
+    const otherNamespace = 'file:///other-desktop';
+    const lastActive = oldProfile(otherNamespace, 1280, 60);
+    const legacyState = {
+        version: 2,
+        profiles: [
+            oldProfile(savedProfile.namespace, 1600, 40),
+            oldProfile(otherNamespace, 1920, 50),
+            lastActive,
+        ],
+        lastActiveProfileKeysByNamespace: {[otherNamespace]: lastActive.key},
+    };
+    const previewState = {version: 2, profiles: [savedProfile]};
+    await utilities.writeJsonFile(stateFile, legacyState);
+    await utilities.writeJsonFile(previewFile, previewState);
+    const migrationUtilities = {
+        ...utilities,
+        getLayoutsStateFile: () => stateFile,
+        getLayoutsPreviewFile: () => previewFile,
+    };
+    const migrationManager = new LayoutManager(migrationUtilities);
+    migrationManager.setNamespace(savedProfile.namespace);
+    configure(migrationManager, 1280);
+    await migrationManager.waitForProfiles();
+    assert(migrationManager.rememberedLayout.placements.icons.iconA.x === 20,
+        'Migration did not prefer the current branch arrangement');
+    await migrationManager._savePendingProfiles();
+    const upgraded = await utilities.readJsonFile(stateFile, null, true);
+    const other = upgraded.profiles.find(p => p.namespace === otherNamespace);
+    assert(upgraded.version === 3 && upgraded.profiles.length === 2 &&
+        other.monitors.m0.width === 1280 &&
+        other.placements.icons.iconA.x === 60,
+    'Migration did not retain one intact last-settled legacy layout');
+    assert(JSON.stringify(await utilities.readJsonFile(previewFile)) ===
+        JSON.stringify(previewState), 'Migration changed the preview file');
+    const migratedRestart = new LayoutManager({
+        ...migrationUtilities,
+        getLayoutsPreviewFile: () => {
+            throw new Error('Version 3 tried to reopen the preview file');
+        },
+    });
+    await migratedRestart.waitForProfiles();
+    assert(migratedRestart._rememberedLayouts.size === 2,
+        'Version 3 did not reopen the migrated layouts');
+
     await utilities.writeJsonFile(stateFile, writes[1]);
     const roundTrip = await utilities.readJsonFile(stateFile, null, true);
     assert(roundTrip.profiles.length === 4, 'Real Gio round trip failed');
@@ -328,7 +392,6 @@ try {
 
     assert(nullRejected, 'JSON null was treated as a missing file');
 } finally {
-    const directory = Gio.File.new_for_path(temporaryDirectory);
     const children = directory.enumerate_children('standard::name',
         Gio.FileQueryInfoFlags.NONE, null);
     let childInfo;
@@ -418,7 +481,7 @@ print('Position persistence, readiness, validation and concurrent edits passed')
 // Identical accepted edits preserve memory identity and request no disk write.
 let unchangedWrites = 0;
 const unchangedManager = new LayoutManager(desktopUtilities({
-    read: async () => null,
+    read: async () => ({version: 3, profiles: []}),
     write: async () => {
         unchangedWrites++;
     },
@@ -527,7 +590,7 @@ const startupFlush = schedulingManager._savePendingProfiles();
 schedulingManager._queueSave();
 assert(scheduledTimers.size === 0 && scheduledCount === 1,
     'Explicit flush left a timer or startup wait scheduled another');
-schedulingRead.resolve(null);
+schedulingRead.resolve({version: 3, profiles: []});
 await startupFlush;
 assert(scheduledWrites === 1, 'Startup burst did not write the latest state');
 schedulingManager._queueSave();
@@ -677,10 +740,7 @@ gridSnapshot.monitors.m9.grid = {columnCount: 15, rowCount: 8};
 marginManager.rememberAdaptedLayout(gridSnapshot);
 const savedGridProfile = marginManager.rememberedLayout;
 const validatedGrid = marginManager._validateSavedState({
-    version: 2, profiles: [savedGridProfile],
-    lastActiveProfileKeysByNamespace: {
-        [savedGridProfile.namespace]: savedGridProfile.key,
-    },
+    version: 3, profiles: [savedGridProfile],
 }).get(savedGridProfile.key);
 assert(validatedGrid.snappedToGrid === true &&
     validatedGrid.monitors[0].grid.columnCount === 15 &&

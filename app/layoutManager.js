@@ -55,6 +55,7 @@ export class LayoutManager {
         this._saveTimeoutId = 0;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
+        this._layoutWritesBlocked = false;
         this._savingProfiles = null;
         this._loadProfilesPromise = this._initializeProfiles();
     }
@@ -220,7 +221,7 @@ export class LayoutManager {
         return configuration.key;
     }
 
-    _createProfileKey(desktopNamespace, logicalMonitors) {
+    _createProfileKey(desktopNamespace, logicalMonitors, legacy = false) {
         // Canonical JSON encoding preserves field boundaries. Sort encoded
         // physical tuples within each group, then encoded logical groups.
         // Thus member order and GNOME enumeration cannot affect the key;
@@ -241,6 +242,10 @@ export class LayoutManager {
                         ])).sort();
 
                 return JSON.stringify({
+                    ...legacy && {
+                        width: logicalMonitor.width,
+                        height: logicalMonitor.height,
+                    },
                     members: canonicalPhysicalSpecifications,
                 });
             }
@@ -581,30 +586,74 @@ export class LayoutManager {
         try {
             await this._loadProfiles();
         } catch (error) {
-            console.error(error, 'Failed to load layouts; starting fresh');
-            this._queueSave();
+            this._layoutWritesBlocked = true;
+            this._pendingSave = null;
+            console.error(error, 'Failed to load layouts; disk writes disabled');
         }
     }
 
-    async _loadProfiles() {
-        let savedState;
-
+    async _readLayoutState(file) {
         try {
-            savedState = await this._desktopUtilities.readJsonFile(
-                this._layoutsStateFile, null, true
+            const state = await this._desktopUtilities.readJsonFile(
+                file, null, true
             );
 
-            if (savedState === null)
+            if (state === null)
                 throw new Error('Invalid layout state');
+
+            return state;
         } catch (error) {
             if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                 throw error;
 
-            savedState = null;
+            return null;
+        }
+    }
+
+    // Pick one intact arrangement per configuration. The legacy array has
+    // no per-profile timestamps. Prefer its last settled key where available,
+    // and otherwise retain the first settled arrangement in file order.
+    _migrateLayoutState(legacy, preview) {
+        this._validateSavedState(legacy, 2, true);
+        this._validateSavedState(preview, 2);
+        const profiles = new Map();
+
+        for (const profile of legacy?.profiles ?? []) {
+            const monitors = Object.values(profile.monitors);
+            if (!profile.placements || !monitors.length)
+                continue;
+
+            const key = this._createProfileKey(profile.namespace, monitors);
+            const lastActive =
+                legacy.lastActiveProfileKeysByNamespace?.[profile.namespace];
+            if (!profiles.has(key) || profile.key === lastActive)
+                profiles.set(key, {...profile, key});
+        }
+
+        // The branch preview already uses resolution-independent keys.
+        for (const profile of preview?.profiles ?? []) {
+            if (profile.placements && Object.keys(profile.monitors).length)
+                profiles.set(profile.key, profile);
+        }
+
+        return {version: 3, profiles: [...profiles.values()]};
+    }
+
+    async _loadProfiles() {
+        let savedState = await this._readLayoutState(this._layoutsStateFile);
+        let profilesChanged = false;
+
+        if (savedState === null || savedState.version === 2) {
+            const previewFile = this._desktopUtilities.getLayoutsPreviewFile?.();
+            const preview = previewFile
+                ? await this._readLayoutState(previewFile) : null;
+            if (savedState || preview) {
+                savedState = this._migrateLayoutState(savedState, preview);
+                profilesChanged = true;
+            }
         }
 
         const loadedProfiles = this._validateSavedState(savedState);
-        let profilesChanged = false;
 
         // Loaded authority wins on overlap, including future placements.
         // Configurations observed during the read remain in the registry.
@@ -643,13 +692,13 @@ export class LayoutManager {
             this._pendingSave = null;
     }
 
-    _validateSavedState(savedState) {
+    _validateSavedState(savedState, version = 3, legacy = false) {
         const loadedProfiles = new Map();
 
         if (savedState === null)
             return loadedProfiles;
 
-        if (savedState.version !== 2 ||
+        if (savedState.version !== version ||
             !Array.isArray(savedState.profiles))
             throw new Error('Unsupported or invalid layout state');
 
@@ -679,7 +728,7 @@ export class LayoutManager {
             }
 
             const expectedKey = this._createProfileKey(
-                savedProfile.namespace, savedProfile.monitors
+                savedProfile.namespace, savedProfile.monitors, legacy
             );
 
             if (savedProfile.key !== expectedKey ||
@@ -755,6 +804,9 @@ export class LayoutManager {
     }
 
     _queueSave() {
+        if (this._layoutWritesBlocked)
+            return;
+
         // Keep the latest request, as in the widget-state writer.
         this._pendingSave = {profiles: this._profiles};
 
@@ -777,7 +829,7 @@ export class LayoutManager {
             const pendingSave = this._pendingSave;
 
             const savedState = {
-                version: 2,
+                version: 3,
                 profiles: Array.from(
                     pendingSave.profiles.values(), profile =>
                         this._rememberedLayouts.get(profile.key) ?? {

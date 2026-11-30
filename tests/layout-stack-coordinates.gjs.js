@@ -21,9 +21,7 @@ function gridMethod(name, path = 'app/displayGrid.js') {
 let savedState;
 const manager = new LayoutManager({
     getLayoutsStateFile: () => 'memory',
-    readJsonFile: async () => ({
-        version: 2, profiles: [], lastActiveProfileKeysByNamespace: {},
-    }),
+    readJsonFile: async () => ({version: 3, profiles: []}),
     writeJsonFile: async (_file, state) => {
         savedState = state;
     },

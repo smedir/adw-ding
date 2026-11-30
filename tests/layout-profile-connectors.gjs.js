@@ -7,7 +7,7 @@ function assert(condition, message) {
 }
 
 const emptyState = {
-    version: 2, profiles: [], lastActiveProfileKeysByNamespace: {},
+    version: 3, profiles: [],
 };
 const laptop = {
     connector: 'eDP-1', vendor: 'SDC', product: 'Panel', serial: '0x00000000',
@@ -153,8 +153,7 @@ const renumberedSnapshot = manager.captureLayout(renumberedDesktops, {});
 for (const position of Object.values(renumberedSnapshot.placements.icons))
     position.authority = 'baseline';
 manager._validateSavedState({
-    version: 2, profiles: [renumberedSnapshot],
-    lastActiveProfileKeysByNamespace: {},
+    version: 3, profiles: [renumberedSnapshot],
 });
 configure(manager, 'HDMI-1');
 
