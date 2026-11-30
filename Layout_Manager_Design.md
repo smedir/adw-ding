@@ -581,7 +581,5 @@ Where several resolutions share a configuration, use its last settled
 profile if the old file identifies one. Otherwise use the first settled
 profile in file order. Positions and reference geometry migrate together.
 
-If `layout-v2.json` exists from an earlier build of this branch, its settled
-profiles take precedence for matching keys. The preview file stays on disk.
-Once `layouts.json` is at version 3, it supplies all canonical arrangements.
-Configurations without a saved arrangement start with normal placement.
+The upgraded profiles are written back to `layouts.json`. Configurations
+without a saved arrangement start with normal placement.

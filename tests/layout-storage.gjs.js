@@ -275,7 +275,6 @@ Gio._promisify(Gio.File.prototype, 'load_contents_async');
 const temporaryDirectory = GLib.dir_make_tmp('ding-layout-storage-XXXXXX');
 const directory = Gio.File.new_for_path(temporaryDirectory);
 const stateFile = directory.get_child('layouts.json');
-const previewFile = directory.get_child('layout-v2.json');
 utilities.FileUtils = {recursivelyMakeDir: async () => {}};
 
 try {
@@ -314,25 +313,25 @@ try {
         version: 2,
         profiles: [
             oldProfile(savedProfile.namespace, 1600, 40),
+            oldProfile(savedProfile.namespace, 1920, 45),
             oldProfile(otherNamespace, 1920, 50),
             lastActive,
         ],
         lastActiveProfileKeysByNamespace: {[otherNamespace]: lastActive.key},
     };
-    const previewState = {version: 2, profiles: [savedProfile]};
     await utilities.writeJsonFile(stateFile, legacyState);
-    await utilities.writeJsonFile(previewFile, previewState);
     const migrationUtilities = {
         ...utilities,
         getLayoutsStateFile: () => stateFile,
-        getLayoutsPreviewFile: () => previewFile,
     };
     const migrationManager = new LayoutManager(migrationUtilities);
     migrationManager.setNamespace(savedProfile.namespace);
     configure(migrationManager, 1280);
     await migrationManager.waitForProfiles();
-    assert(migrationManager.rememberedLayout.placements.icons.iconA.x === 20,
-        'Migration did not prefer the current branch arrangement');
+    const migrated = migrationManager.rememberedLayout;
+    assert(migrated.monitors.m0.width === 1600 &&
+        migrated.placements.icons.iconA.x === 40,
+    'Migration did not retain the first settled layout as a fallback');
     await migrationManager._savePendingProfiles();
     const upgraded = await utilities.readJsonFile(stateFile, null, true);
     const other = upgraded.profiles.find(p => p.namespace === otherNamespace);
@@ -340,14 +339,7 @@ try {
         other.monitors.m0.width === 1280 &&
         other.placements.icons.iconA.x === 60,
     'Migration did not retain one intact last-settled legacy layout');
-    assert(JSON.stringify(await utilities.readJsonFile(previewFile)) ===
-        JSON.stringify(previewState), 'Migration changed the preview file');
-    const migratedRestart = new LayoutManager({
-        ...migrationUtilities,
-        getLayoutsPreviewFile: () => {
-            throw new Error('Version 3 tried to reopen the preview file');
-        },
-    });
+    const migratedRestart = new LayoutManager(migrationUtilities);
     await migratedRestart.waitForProfiles();
     assert(migratedRestart._rememberedLayouts.size === 2,
         'Version 3 did not reopen the migrated layouts');

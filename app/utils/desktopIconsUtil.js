@@ -176,11 +176,6 @@ class DesktopIconsUtil {
         return appDir.get_child('layouts.json');
     }
 
-    getLayoutsPreviewFile() {
-        const appDir = this.getAppUserDataDir();
-        return appDir.get_child('layout-v2.json');
-    }
-
     /**
      *
      * @param {float} value number
