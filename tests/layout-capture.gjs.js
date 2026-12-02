@@ -1503,6 +1503,27 @@ assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
     pendingIncoming._positionsForNewFiles['new.txt'].join(',') === '50,60',
 'Incoming native/remote drop destinations were not retained in memory');
 
+pendingIncoming.currentSelection = pendingIncoming.currentWorkingList;
+pendingIncoming._positionsForExistingFiles.stale = [30, 40];
+pendingIncoming.rememberSelectedFilePositionsForUndo = loadMethod(
+    'app/desktopDropOperations.js', 'rememberSelectedFilePositionsForUndo'
+);
+const dragStart = loadMethod('app/dragManager.js', 'onDragBegin');
+dragStart.call({
+    _desktopManager: {dropOperations: pendingIncoming},
+    onReleaseButton() {},
+    _stopGnomeShellDrag() {},
+}, pendingIncoming.currentSelection[0]);
+assert(Object.keys(pendingIncoming._positionsForExistingFiles).join() ===
+    'existing.txt' &&
+    pendingIncoming._positionsForExistingFiles['existing.txt'].join() ===
+        '10,20,0.1,0.2,7',
+'Drag start did not replace the previous recovery positions');
+assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
+    .join() === '50,60' &&
+    pendingIncoming._positionsForNewFiles['new.txt'].join() === '50,60',
+'Drag start cleared incoming drop destinations');
+
 // Widget settings never supply frames, even if an old file contains them.
 const widgetDesktop = {
     monitorIndex: 7, normalizedWidth: 1000, normalizedHeight: 800,
