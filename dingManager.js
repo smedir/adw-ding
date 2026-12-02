@@ -19,7 +19,7 @@
  */
 /* exported init, enable, disable */
 import {traceMonitorSnapshot} from './utils/layoutTrace.js';
-import {trace, traceId} from './utils/startupTrace.js';
+import {trace, traceAsync, traceId} from './utils/startupTrace.js';
 import * as ShellDragTrace from './utils/shellDragTrace.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -602,6 +602,7 @@ const DingManager = class {
         this._desktopMarginUpdateId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, Enums.DESKTOP_MARGIN_COALESCE_MS, () => {
                 this._desktopMarginUpdateId = 0;
+                trace('shell.geometry.margin.settled', {marginSignal});
                 this._updateDesktopGeometry();
                 return GLib.SOURCE_REMOVE;
             }
@@ -610,12 +611,13 @@ const DingManager = class {
 
     _cancelDesktopMarginUpdate() {
         if (this._desktopMarginUpdateId) {
+            trace('shell.geometry.margin.cancelled');
             GLib.source_remove(this._desktopMarginUpdateId);
             this._desktopMarginUpdateId = 0;
         }
     }
 
-    async _getCurrentLayoutMode() {
+    _getCurrentLayoutMode() {
         const displayConfig = 'org.gnome.Mutter.DisplayConfig';
 
         this._layoutModeCancellable?.cancel();
@@ -624,22 +626,28 @@ const DingManager = class {
 
         const defaultTimeout = -1;
 
-        const state = await Gio.DBus.session.call(
-            displayConfig,
-            '/org/gnome/Mutter/DisplayConfig',
-            displayConfig,
-            'GetCurrentState',
-            null,
-            null,
-            Gio.DBusCallFlags.NONE,
-            defaultTimeout,
-            cancellable
-        );
+        return traceAsync('shell.geometry.layoutMode.read', async () => {
+            const state = await Gio.DBus.session.call(
+                displayConfig,
+                '/org/gnome/Mutter/DisplayConfig',
+                displayConfig,
+                'GetCurrentState',
+                null,
+                null,
+                Gio.DBusCallFlags.NONE,
+                defaultTimeout,
+                cancellable
+            );
 
-        cancellable.set_error_if_cancelled();
-
-        return state.get_child_value(3)
-            .lookup_value('layout-mode', null)?.get_uint32() ?? 1;
+            cancellable.set_error_if_cancelled();
+            const mode = state.get_child_value(3)
+                .lookup_value('layout-mode', null)?.get_uint32();
+            trace('shell.geometry.layoutMode.result', {
+                previous: this._layoutMode, current: mode ?? 1,
+                defaulted: mode === undefined,
+            });
+            return mode ?? 1;
+        });
     }
 
     /**

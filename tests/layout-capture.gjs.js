@@ -11,12 +11,12 @@ function loadMethod(fileName, methodName, recordLayoutPayload = () => {}) {
     const end = source.indexOf('\n    }', start) + 6;
     const methods = new Function('Gio', 'WIDGETS_STATE_SCHEMA_VERSION',
         'traceDisplayPlan', 'TransferTrace', 'trace', 'traceAsync', 'traceId',
-        'cloneWidgetConfig', 'traceLayoutPayload',
+        'cloneWidgetConfig', 'traceLayoutPayload', 'widgetState',
         `return ({${source.slice(start, end)}});`
     )(
         Gio, 5, () => {}, {transferTrace() {}, listPreview: value => value},
         () => {}, (_stage, fn) => fn(), () => 0,
-        value => JSON.parse(JSON.stringify(value)), recordLayoutPayload
+        value => JSON.parse(JSON.stringify(value)), recordLayoutPayload, () => ({})
     );
     const [accessor, property] = methodName.split(' ');
     return property
@@ -1368,6 +1368,7 @@ const startupWidgetsPlaced = new Promise(resolve => {
 const startupFadeDurationMs = 437;
 const startupDrawEvents = [];
 const startupDesktop = {
+    Enums: {DESKTOP_FADE_IN_DURATION_MS: startupFadeDurationMs},
     Prefs: {globalAnimations: true},
     _desktops: [{
         Enums: {DESKTOP_FADE_IN_DURATION_MS: startupFadeDurationMs},

@@ -123,7 +123,7 @@ test('actual draw completion remains distinct from an early skip', async () => {
     let placed = false;
     Object.assign(manager, {
         getCurrentSelectionAsUri: () => null,
-        Prefs: {}, layoutManager: {recordDropPositions() {}},
+        Prefs: {}, layoutManager: {prepareDropPositions() {}},
         _clearAllFilesFromGrids: () => {},
         _placeAllFilesOnGrids: () => {
             placed = true;

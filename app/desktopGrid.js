@@ -1728,6 +1728,11 @@ const ControlGrid = class extends DrawGrid {
             this._dragManager.dragItem,
         ];
 
+        TransferTrace.transferTrace('drop.files.route', {
+            ...diagnostics, onIcon: Boolean(fileItem),
+            inApp: isInAppDrag, count: fileReferences.references.length,
+            selectedAction,
+        });
         if (fileItem) {
             return fileItem.receiveDrop(
                 X,

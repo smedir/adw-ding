@@ -25,10 +25,10 @@ const Manager = new Function('GLib', 'console', 'trace', 'traceMonitorSnapshot',
     GLib, {error: (...args) => profileErrors.push(args)}, () => {}, traceMonitorSnapshot, object => object.testId
 );
 const desktopSource = read('app/desktopManager.js');
-const Desktop = new Function(
+const Desktop = new Function('trace',
     `return (${desktopSource.slice(desktopSource.indexOf('const DesktopManager = class'))
         .replace('const DesktopManager = ', '').trim().replace(/;$/, '')});`
-)();
+)(() => {});
 const shellSource = read('dingManager.js');
 const methodStart = shellSource.indexOf('    _getDesktopGeometry() {');
 const methodEnd = shellSource.indexOf('\n    /**', methodStart);

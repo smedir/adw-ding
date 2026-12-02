@@ -67,10 +67,10 @@ test('teardown reports an actual resource failure and preserves the error', () =
     assert.ok(!records.some(r => r.stage === 'shell.lifecycle.disable.return'));
 });
 
-test('deferred activation reports waiting separately from completed activation', () => {
+test('deferred activation reports waiting separately from completed activation', async () => {
     const {manager, records} = fixture();
     manager.killingProcess = true;
-    manager._activateDelayedLaunch('enable');
+    await manager._activateDelayedLaunch('enable');
     assert.ok(records.some(r => r.stage === 'shell.lifecycle.delayedLaunch.waitProcesses'));
     const returned = records.at(-1);
     assert.equal(returned.stage, 'shell.lifecycle.delayedLaunch.return');

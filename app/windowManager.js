@@ -377,6 +377,11 @@ const WindowManager = class {
 
         const layoutMode = this._desktopList[0]?.mutterLayoutMode ?? null;
         this._layoutModeChanged = layoutMode !== this._priorLayoutMode;
+        if (this._layoutModeChanged) {
+            trace('geometry.layoutMode.changed', {
+                previous: this._priorLayoutMode, current: layoutMode,
+            });
+        }
         this._priorLayoutMode = layoutMode;
 
         // The mixed-scale warning applies outside logical layout mode.
@@ -417,6 +422,7 @@ const WindowManager = class {
                 }),
                 scaling: Object.freeze({
                     zoom: geometry.zoom, scaleFactor: geometry.scaleFactor,
+                    mutterLayoutMode: geometry.mutterLayoutMode,
                 }),
                 physicalMembers: Object.freeze(physicalMembers.map(member =>
                     Object.freeze({...member}))),

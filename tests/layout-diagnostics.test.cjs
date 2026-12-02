@@ -164,13 +164,22 @@ test('margin and icon-size plan records expose the reference decisions', async (
 test('read, reconcile and write expose actual state, authority changes and serialized JSON', async () => {
     const f = fixture();
     const snapshot = await configure(f);
+    snapshot.placements.icons.removedFile = {...snapshot.placements.icons.secretFile};
     f.manager.reconcileLayout(snapshot);
     const changed = JSON.parse(JSON.stringify(snapshot));
     changed.placements.icons.secretFile.x = 80;
-    assert.equal(f.manager.reconcileLayout(changed, ['secretFile']), undefined);
+    delete changed.placements.icons.removedFile;
+    assert.equal(f.manager.reconcileLayout(changed, ['secretFile'], [], 'user', {
+        icons: new Set(['secretFile']), widgets: null,
+    }), undefined);
+    const prune = f.records.find(record => record.stage === 'layout.reconcile.pruned');
+    assert.deepEqual(prune.removed, {icons: 1, widgets: 0});
+    const reconcileInput = f.payloads('layout.reconcile.update.input').at(-1);
+    assert.deepEqual(reconcileInput.currentItemCounts, {icons: 1, widgets: null});
     const reconciliation = f.payloads('layout.reconcile.update.output').at(-1);
     assert.equal(reconciliation.changes[0].action, 'updated');
     assert.equal(reconciliation.changes[0].after.authority, 'user');
+    assert.equal(reconciliation.changes[1].action, 'removed');
     await f.manager._savePendingProfiles();
     const encoded = f.payloads('layout.format.encode.payload').at(-1);
     assert.equal(encoded.rawJson, f.disk());

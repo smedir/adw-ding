@@ -1,6 +1,6 @@
 # Startup debug branch
 
-Branch: `debug/startup-branch`. This branch carries the startup and layout diagnostics history on top of `icon-animation-with-margin-change`. Its final commit adds tracing for margin glides. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
+Branch: `debug/startup-branch`. This branch adds startup, layout, and transfer diagnostics on top of `main`. Full diagnostics are on when the runtime trace configuration file is absent. No environment variables or GSettings changes are required. Check `metadata.json` for the version under test; the branch is not tied to a particular release.
 
 ## Select tracing at runtime
 
@@ -257,9 +257,11 @@ The Shell forwards subprocess output, so the PID inside each JSON record is more
 
 - `app.*` and `manager.component` show initialization milestones.
 - `shell.*` records session readiness, D-Bus name ownership, geometry delivery, child creation/exit/respawn, and management of desktop/widget windows.
-- `files.*` records monitor registration/events, refresh overlap, enumeration, metadata queries, cancellations, errors, and result counts.
+- `files.*` records monitor registration/events, enumeration, metadata queries, cancellations, errors, and result counts. `files.refresh.queued` and `files.refresh.replay` show when an overlapping folder change is deferred and processed. `files.preferences.desktopFolder` shows whether Preferences read the default desktop folder when opened or updated by the settings monitor.
+- `shell.geometry.layoutMode.*` traces the Mutter layout-mode query and any default. `geometry.layoutMode.changed` shows when the app observes a new mode. `shell.geometry.margin.*` shows when the shared margin timer is cancelled or settles.
 - `windows.*` and `grid.*` distinguish creation, mapping, allocation, the existing two-second fallback, and the first overlay snapshot.
 - `desktop.mutation.queued`, `desktop.mutation.acquired` and `desktop.mutation.released` show queue requests and lock ownership under the separate `desktop-mutation` selector.
+- `desktop.icons.wait` reports the input count and the number of displayed icons or stack markers being awaited.
 - `icon.load`, `icon.placement.wait`, and `icon.placement.resolved` identify each anonymous item and distinguish snapshot completion from destruction or the cannot-be-shown fallback.
 - `widgets.*` and `widget.window.*` show widget state loading, layout, and pinned window mapping.
 - `startup.state` reports window/container/overlay allocations and pending icon state at 5, 15, and 30 seconds. `startup.pending` gives each outstanding span and how long it has waited. Timers cannot report while the main thread is blocked.
@@ -273,7 +275,7 @@ The patch adds no recovery timeout, promise resolution, or forced redraw. Loggin
 Transfers use the same `DING-STARTUP` journal records, subject to runtime selection:
 
 - `clipboard.*`: published copy/cut references, offered formats, paste/link eligibility, captured positions, outcomes, cancellation, and destruction.
-- `drop.*`: offered MIME/typed formats and actions, routing, classification, destination decisions, captured context, execution, cancellation, and native finish. `drop.finish.begin` records the attempt; `drop.finish` confirms the native finish call returned. Repeated hover decisions are suppressed.
+- `drop.*`: offered MIME/typed formats and actions, routing, classification, destination decisions, captured context, execution, cancellation, and native finish. `drop.finish.begin` records the attempt; `drop.finish` confirms the native finish call returned. `drop.files.route` identifies whether file references were routed to an icon or the grid, with the reference count and action. Repeated hover decisions are suppressed.
 - `content.*`: requested and returned MIME types, typed reads, transferred byte counts, read limits, timeouts, stream closure, text encoding and decoded previews, cached reuse, URI classification, image dimensions, and fallback errors. These records observe existing reads without requesting extra data.
 - `operations.*`: normalized references, placement, copy/move partitioning, chooser responses, symbolic links, and content writes.
 
@@ -357,6 +359,12 @@ pipeline selector receives only the individual inputs needed to choose stages;
 the remaining facts describe the request and do not change its behavior.
 Unknown reference comparisons and icon-size directions are recorded as `null`.
 
+`startup.animation` indicates whether startup uses a fade. With `files`
+selected, `desktop.redisplay.fadeOut` shows whether outgoing monitor fades
+finished or reached the timeout, `desktop.redisplay.fadeIn` reports the incoming
+fade request, and `desktop.redisplay.bounce` identifies whole-window animation
+requests, including icon-size changes.
+
 For margin glides, `files` records `desktop.redisplay.iconTransitions` with
 the number of moving icons. Verbose `layout-solver` with payload previews
 records `layout.solver.widgets.transitionSnapshots` with the starting and
@@ -365,7 +373,15 @@ ending bounds of matched widgets.
 For overcrowded grids, `layout.solver.assign` reports `result: "partial"`,
 `reason: "overcrowded-grid"`, and icon, cell, and unassigned counts. A
 completed assignment span can contain this partial result; excess icons use
-sequential fallback and may not be shown.
+sequential fallback and may not be shown. `layout.solver.fallbackMonitor`
+reports the search origin on both axes and the chosen monitor and squared
+distance. Successful selections require verbose mode.
+
+`layout.reconcile.skipped` records when icons have yet to attach to grids.
+`layout.reconcile.dropPositions` reports incoming destinations captured before
+placement. `layout.reconcile.pruned` counts removed icon and widget placements.
+Verbose reconciliation output identifies removed records and the corresponding
+save request.
 
 | Operation | Normal output | Additional verbose output |
 | --- | --- | --- |
@@ -379,9 +395,9 @@ sequential fallback and may not be shown.
 These are emitted `stage` names, not extra configuration selectors. A completed
 method span means it returned; a nested event can still report a fallback.
 Sequential placement remains authoritative. Missing manifest fields are encoded
-as `{"absent":true}`, distinct from explicit `false` flags. Ordinary absence in
-a captured layout retains remembered positions; it does not delete them.
-Failed writes retain their pending request for the existing retry path.
+as `{"absent":true}`, distinct from explicit `false` flags. Pruning preserves
+positions for items still present on the desktop, including collapsed icons and
+hidden widgets. Failed writes retain their pending request for the existing retry path.
 
 ### Physical monitors, windows and saved profiles
 

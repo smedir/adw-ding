@@ -293,11 +293,15 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             // Keep changes that arrive during a read or redraw pending.
             this._desktopFilesChanged = true;
 
-            if (this._desktopEnumerateCancellable && !this._forceDraw) {
+            const enumerationCancelled = Boolean(this._desktopEnumerateCancellable && !this._forceDraw);
+            if (enumerationCancelled) {
                 this._desktopEnumerateCancellable.cancel();
                 this._desktopEnumerateCancellable = null;
             }
 
+            trace('files.refresh.queued', {
+                enumerationCancelled,
+            });
             return;
         }
 
@@ -330,6 +334,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                         break;
 
                     if (this._forceDraw) {
+                        trace('files.refresh.redraw', {count: fileList.length, forced: true});
                         this._fileList = fileList;
                         // eslint-disable-next-line no-await-in-loop
                         await this.desktopManager.refreshDesktop();
@@ -350,14 +355,17 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             }
 
             this._forceDraw = false;
+            trace('files.refresh.redraw', {count: fileList.length, forced: false});
             this._fileList = fileList;
             await this.desktopManager.refreshDesktop();
         } finally {
             this._readingDesktopFiles = false;
         }
 
-        if (this._desktopFilesChanged && !this._forcedExit)
+        if (this._desktopFilesChanged && !this._forcedExit) {
+            trace('files.refresh.replay');
             await this._updateFileList();
+        }
     }
 
     _destroyDiscardedFileItems(fileList) {

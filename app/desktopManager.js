@@ -336,6 +336,9 @@ const DesktopManager = class {
     }
 
     async _displayStartupDesktop(fileList, layoutRequest) {
+        trace('startup.animation', {
+            kind: 'fade-in', enabled: this.Prefs.globalAnimations,
+        });
         if (!this.Prefs.globalAnimations) {
             await this._placeStartupDesktop(fileList, layoutRequest);
             return;
@@ -640,6 +643,9 @@ const DesktopManager = class {
     }
 
     async redisplayDesktopAfterMonitorChange(layoutRequest) {
+        trace('desktop.redisplay.monitorAnimation', {
+            kind: 'fade', enabled: this.Prefs.globalAnimations,
+        });
         if (!this.Prefs.globalAnimations) {
             await this.rebuildDesktopAfterMonitorChange(layoutRequest);
             return;
@@ -671,6 +677,10 @@ const DesktopManager = class {
     }
 
     _fadeInDesktops() {
+        trace('desktop.redisplay.fadeIn', {
+            grids: this._desktops.length,
+            duration_ms: this.Enums.DESKTOP_FADE_IN_DURATION_MS,
+        });
         this._desktops.forEach(desktop => desktop.fadeInDesktop());
     }
 
@@ -690,10 +700,13 @@ const DesktopManager = class {
         // 90 ms for frame scheduling beyond the animation duration.
         const timeoutMs = this.Enums.DESKTOP_FADE_OUT_DURATION_MS + 90;
 
-        await Promise.race([
-            Promise.all(fades),
-            this.DesktopIconsUtil.waitDelayMs(timeoutMs),
+        const result = await Promise.race([
+            Promise.all(fades).then(() => 'complete'),
+            this.DesktopIconsUtil.waitDelayMs(timeoutMs).then(() => 'timeout'),
         ]);
+        trace('desktop.redisplay.fadeOut', {
+            result, grids: fades.length, timeout_ms: timeoutMs,
+        });
     }
 
     async redisplayDesktop(layoutRequest) {
@@ -973,6 +986,9 @@ const DesktopManager = class {
     }
 
     _startDesktopRelayoutAnimation(iconSizeChanged = false) {
+        trace('desktop.redisplay.bounce', {
+            iconSizeChanged, grids: this._desktops.length,
+        });
         this._desktops.forEach(
             desktop => desktop.requestAnimatedRelayout(iconSizeChanged)
         );
@@ -1142,7 +1158,9 @@ const DesktopManager = class {
             await traceAsync('icon.placement.wait', () => fileItem.iconPlaced, {item: traceId(fileItem)});
         });
 
-        await traceAsync('desktop.icons.wait', () => Promise.all([...drawComplete]));
+        await traceAsync('desktop.icons.wait', () => Promise.all(drawComplete), {
+            displayed: drawComplete.length, input: displayList.length,
+        });
         trace('desktop.draw.complete', {count: displayList.length});
 
         //* Desktop draw/paint is now complete *//
@@ -1267,8 +1285,14 @@ const DesktopManager = class {
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
-        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
+        if (this.windowsPromiseResolve || !this.allIconsOnGrid) {
+            trace('layout.reconcile.skipped', {
+                result: 'skipped',
+                reason: this.windowsPromiseResolve
+                    ? 'waiting-for-startup' : 'icons-missing-from-grids',
+            });
             return false;
+        }
 
         try {
             const snapshot = this.captureLayout(iconUris);

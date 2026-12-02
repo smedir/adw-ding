@@ -120,10 +120,20 @@ export function instrumentLayoutManager(manager) {
                 });
                 if (verb === 'reconcile' || verb === 'accept') {
                     before = this.rememberedLayout;
-                    traceLayoutPayload(`${stage}.input`, () => ({
-                        before, snapshot: args[0], iconUris: args[1],
-                        widgetIds: args[2], placementAuthority: args[3] ?? 'user',
-                    }), context);
+                    traceLayoutPayload(`${stage}.input`, () => {
+                        const currentItems = verb === 'reconcile' ? args[4] : args[1];
+                        return {
+                            before, snapshot: args[0],
+                            iconUris: verb === 'reconcile' ? args[1] : undefined,
+                            widgetIds: verb === 'reconcile' ? args[2] : undefined,
+                            placementAuthority: verb === 'reconcile'
+                                ? args[3] ?? 'user' : undefined,
+                            currentItemCounts: {
+                                icons: currentItems?.icons?.size ?? null,
+                                widgets: currentItems?.widgets?.size ?? null,
+                            },
+                        };
+                    }, context);
                 }
                 if (verb === 'format.validate')
                     traceLayoutPayload(`${stage}.input`, () => args[0], context);

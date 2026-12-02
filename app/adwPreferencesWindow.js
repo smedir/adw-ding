@@ -19,6 +19,7 @@ import {Gtk, Gdk, Gio, GLib, GObject, Adw} from '../dependencies/gi.js';
 import {DesktopWidgetCapability} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {DesktopFolderUtils} from '../dependencies/localFiles.js';
+import {trace} from '../utils/startupTrace.js';
 
 export {AdwPreferencesWindow};
 
@@ -773,7 +774,11 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             );
 
         this.desktopFolderGroup.add(this.defaultDesktopRow);
-        this.defaultDesktopRow.set_sensitive(!this.isDefaultDesktop);
+        const isDefaultDesktop = this.isDefaultDesktop;
+        this.defaultDesktopRow.set_sensitive(!isDefaultDesktop);
+        trace('files.preferences.desktopFolder', {
+            source: 'open', isDefaultDesktop,
+        });
 
         const dropPlaceRow = this.addActionRowSwitch(this.desktopSettings,
             'show-drop-place',
@@ -953,7 +958,11 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             `${this.FolderGroupDescription} ${desktopPath}`
         );
 
-        this.defaultDesktopRow.set_sensitive(!this.isDefaultDesktop);
+        const isDefaultDesktop = this.isDefaultDesktop;
+        this.defaultDesktopRow.set_sensitive(!isDefaultDesktop);
+        trace('files.preferences.desktopFolder', {
+            source: 'monitor', isDefaultDesktop,
+        });
     }
 
     launchWebTranslation() {

@@ -625,6 +625,7 @@ export class LayoutManager {
         if (!currentItems)
             return;
 
+        const removed = {icons: 0, widgets: 0};
         for (const kind of ['icons', 'widgets']) {
             const items = currentItems[kind];
             if (!items)
@@ -632,9 +633,16 @@ export class LayoutManager {
 
             for (const identity of Object.keys(layout.placements[kind])) {
                 if (!items.has(identity) &&
-                    !Object.hasOwn(snapshot.placements[kind], identity))
+                    !Object.hasOwn(snapshot.placements[kind], identity)) {
                     delete layout.placements[kind][identity];
+                    removed[kind]++;
+                }
             }
+        }
+        if (removed.icons || removed.widgets) {
+            trace('layout.reconcile.pruned', {
+                ...this._layoutTraceContext, removed,
+            });
         }
     }
 
@@ -1106,6 +1114,10 @@ export class LayoutManager {
                     _monitorIndex: desktop.monitorIndex,
                 });
             } else {
+                trace('layout.reconcile.dropPosition', {
+                    ...this._layoutTraceContext, result: 'discarded',
+                    reason: 'no-matching-grid', x, y,
+                });
                 item.dropCoordinates = null;
                 item.pendingPlacementReason = null;
             }
@@ -1117,6 +1129,10 @@ export class LayoutManager {
                 this.rememberedLayout?.snappedToGrid ?? false
             );
             this.reconcileLayout(snapshot, positions.map(position => position.uri));
+            trace('layout.reconcile.dropPositions', {
+                ...this._layoutTraceContext, count: positions.length,
+                captured: Boolean(snapshot),
+            });
         }
     }
 
@@ -3155,6 +3171,14 @@ export class LayoutManager {
             }
         }
 
+        trace('layout.solver.fallbackMonitor', {
+            ...this._layoutTraceContext,
+            origin: [itemPositionX, itemPositionY],
+            candidates: desktops.length,
+            monitor: closestDesktop?.monitorIndex ?? null,
+            squaredDistance: closestDesktop ? closestDistance : null,
+            verboseOnly: Boolean(closestDesktop),
+        });
         return closestDesktop;
     }
 
