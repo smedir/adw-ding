@@ -49,6 +49,11 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         this._realizeId = 0;
 
         this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position');
+        const primaryMonitor = this._desktopManager.getPrimaryMonitor();
+        if ((this._savedCoordinates !== null) && (primaryMonitor !== null)) {
+            this._savedCoordinates[0] += primaryMonitor.x;
+            this._savedCoordinates[1] += primaryMonitor.y;
+        }
         this._dropCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-drop-position');
 
         this._createIconActor(Gtk.AccessibleRole.LABEL);
@@ -967,7 +972,10 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             const info = new Gio.FileInfo();
             if (pos !== null) {
                 this._savedCoordinates = [pos[0], pos[1]];
-                info.set_attribute_string('metadata::nautilus-icon-position', `${pos[0]},${pos[1]}`);
+                const primaryMonitor = this._desktopManager.getPrimaryMonitor();
+                const primaryX = primaryMonitor.x;
+                const primaryY = primaryMonitor.y;
+                info.set_attribute_string('metadata::nautilus-icon-position', `${pos[0] - primaryX},${pos[1] - primaryY}`);
             } else {
                 this._savedCoordinates = null;
                 info.set_attribute_string('metadata::nautilus-icon-position', '');

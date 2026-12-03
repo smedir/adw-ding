@@ -339,12 +339,21 @@ export var DesktopManager = class {
         });
     }
 
+    getPrimaryMonitor() {
+        return this._desktopMain;
+    }
+
     _createGridWindows() {
         this._removeAllFilesFromGrids();
         for (const desktop of this._desktops)
             desktop.destroy();
 
         this._desktops = [];
+        this._desktopMain = null;
+        if (this._desktopList.length != 0) {
+            const primaryMonitor = this._desktopList[0].primaryMonitor;
+            this._desktopMain = this._desktopList[primaryMonitor]
+        }
         for (const desktopIndex in this._desktopList) {
             console.log(`Creating desktop index ${desktopIndex}`);
             const desktop = this._desktopList[desktopIndex];
@@ -603,9 +612,10 @@ export var DesktopManager = class {
         this._clickY = Math.floor(y);
     }
 
-    onPressRightButton(controller, x, y, grid) {
-        this._pressedMouseButton(x, y);
-        this._desktopMenu.showDesktopMenu(x, y, grid);
+    onPressRightButton(controller, x, y, container, grid) {
+        const [x2, y2] = grid.coordinatesLocalToGlobal(x, y);
+        this._pressedMouseButton(x2, y2);
+        this._desktopMenu.showDesktopMenu(x, y, container);
     }
 
     showPopup() {

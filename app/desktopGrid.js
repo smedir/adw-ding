@@ -92,7 +92,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
         buttonMenuController.button = 3;
         this._container.add_controller(buttonMenuController);
         this.connectSignal(buttonMenuController, 'pressed', (controller, nPress, x, y) => {
-            this._desktopManager.onPressRightButton(controller, x, y, this._container);
+            this._desktopManager.onPressRightButton(controller, x, y, this._container, this);
         });
 
         const buttonMainController = new Gtk.GestureClick();
