@@ -350,9 +350,9 @@ export var DesktopManager = class {
 
         this._desktops = [];
         this._desktopMain = null;
-        if (this._desktopList.length != 0) {
+        if (this._desktopList.length !== 0) {
             const primaryMonitor = this._desktopList[0].primaryMonitor;
-            this._desktopMain = this._desktopList[primaryMonitor]
+            this._desktopMain = this._desktopList[primaryMonitor];
         }
         for (const desktopIndex in this._desktopList) {
             console.log(`Creating desktop index ${desktopIndex}`);
