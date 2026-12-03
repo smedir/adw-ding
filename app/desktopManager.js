@@ -230,13 +230,10 @@ export var DesktopManager = class {
 
 
         // Check if Nautilus is available
-        try {
-            DesktopIconsUtil.trySpawn(null, ['nautilus', '--version']);
-        } catch {
+        if (!GLib.find_program_in_path('nautilus'))
             this._errorWindow = new ShowErrorPopup.ShowErrorPopup(_('Nautilus File Manager not found'),
                 _('The Nautilus File Manager is mandatory to work with Desktop Icons NG.'),
                 true);
-        }
         this._pendingDropFiles = {};
         if (this._asDesktop) {
             const signalAdd = GLibUnix.signal_add ?? GLibUnix.signal_add_full;
