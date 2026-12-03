@@ -14,8 +14,9 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-09-14 15:49+0000\n"
-"Last-Translator: Deleted User <noreply+102648@weblate.org>\n"
+"PO-Revision-Date: 2026-12-03 12:28+0000\n"
+"Last-Translator: \"Music Studios (BUrhan çelik)\" "
+"<zorbela676@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/tr/>\n"
 "Language: tr\n"
@@ -23,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
 msgid "Desktop"
@@ -47,9 +48,8 @@ msgid "Desktop Settings"
 msgstr "Masaüstü Ayarları"
 
 #: app/adwPreferencesWindow.js:198
-#, fuzzy
 msgid "Settings for the Desktop Program"
-msgstr "Masaüstü Programı Ayarları"
+msgstr "Masaüstü Programı için Ayarlar"
 
 #: app/adwPreferencesWindow.js:202
 #, fuzzy
@@ -309,17 +309,15 @@ msgid "Enter a password here"
 msgstr "Buraya bir şifre girin"
 
 #: app/autoAr.js:354
-#, fuzzy
 msgid "Removing partial file '${outputFile}'"
 msgstr "'${outputFile}' kısmi dosyası kaldırılıyor"
 
 #: app/autoAr.js:373
 #, fuzzy
 msgid "Creating destination folder"
-msgstr "hedef klasör oluşturma"
+msgstr "Hedef klasör oluşturuluyor"
 
 #: app/autoAr.js:405
-#, fuzzy
 msgid "Extracting files into '${outputPath}'"
 msgstr "Dosyalar '${outputPath}' içine ayıklanıyor"
 
@@ -330,7 +328,7 @@ msgstr "Çıkarma işlemi tamamlandı."
 #: app/autoAr.js:436
 #, fuzzy
 msgid "Extracting '${fullPathFile}' has been completed."
-msgstr "'${fullPathFile}' dosyasının çıkarılması tamamlandı."
+msgstr "'${fullPathFile}' çıkarma işlemi tamamlandı."
 
 #: app/autoAr.js:442
 msgid "Extraction cancelled"
@@ -339,13 +337,12 @@ msgstr "Çıkarma işlemi iptal edildi."
 #: app/autoAr.js:443
 #, fuzzy
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
-msgstr ""
-"'${fullPathFile}' dosyasının çıkarılması kullanıcı tarafından iptal edildi."
+msgstr "'${fullPathFile}' çıkarma işlemi kullanıcı tarafından iptal edildi."
 
 #: app/autoAr.js:453
 #, fuzzy
 msgid "Passphrase required for ${filename}"
-msgstr "${filename} için parola gerekli"
+msgstr "${filename} için parola gerekiyor"
 
 #: app/autoAr.js:456
 #, fuzzy
@@ -355,7 +352,7 @@ msgstr "Çıkarma sırasında hata"
 #: app/autoAr.js:483
 #, fuzzy
 msgid "Compressing files into '${outputFile}'"
-msgstr "Dosyaları '${outputFile}' içine sıkıştırma"
+msgstr "Dosyalar '${outputFile}' içine sıkıştırılıyor"
 
 #: app/autoAr.js:496
 #, fuzzy
@@ -375,13 +372,13 @@ msgstr "İptal edilen sıkıştırma"
 #: app/autoAr.js:502
 #, fuzzy
 msgid "The output file '${outputFile}' already exists."
-msgstr "'${outputFile}' çıktı dosyası zaten var."
+msgstr "'${outputFile}' çıktı dosyası zaten mevcut."
 
 #: app/autoAr.js:509
 #, fuzzy
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
 msgstr ""
-"Dosyaların '${outputFile}' içine sıkıştırılması kullanıcı tarafından iptal "
+"Dosyaları '${outputFile}' olarak sıkıştırmak kullanıcı tarafından iptal "
 "edildi."
 
 #: app/autoAr.js:512
@@ -406,7 +403,7 @@ msgstr "Şifre"
 #: app/autoAr.js:617
 #, fuzzy
 msgid "Create"
-msgstr "Yaratmak"
+msgstr "Oluştur"
 
 #: app/autoAr.js:688
 #, fuzzy

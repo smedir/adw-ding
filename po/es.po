@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-09-14 15:48+0000\n"
-"Last-Translator: Marcos <yasif90@gmail.com>\n"
+"PO-Revision-Date: 2026-12-03 12:27+0000\n"
+"Last-Translator: Adolfo Jayme Barrientos <fito@libreoffice.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/es/>\n"
 "Language: es\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
 msgid "Desktop"
@@ -30,7 +30,7 @@ msgstr "Archivos"
 #: app/adwPreferencesWindow.js:181 app/adwPreferencesWindow.js:182
 #: app/adwPreferencesWindow.js:212
 msgid "Tweaks"
-msgstr "Ajustes"
+msgstr "Retoques"
 
 #: app/adwPreferencesWindow.js:186 app/adwPreferencesWindow.js:187
 msgid "About"
@@ -38,11 +38,11 @@ msgstr "Acerca de"
 
 #: app/adwPreferencesWindow.js:197
 msgid "Desktop Settings"
-msgstr "Configuración de escritorio"
+msgstr "Configuración del escritorio"
 
 #: app/adwPreferencesWindow.js:198
 msgid "Settings for the Desktop Program"
-msgstr "Configuración para el programa de escritorio"
+msgstr "Configuración del programa de escritorio"
 
 #: app/adwPreferencesWindow.js:202
 msgid "Volumes"
@@ -54,15 +54,15 @@ msgstr "Visualización de volúmenes de escritorio"
 
 #: app/adwPreferencesWindow.js:207
 msgid "Files Settings"
-msgstr "Ajustes de archivos"
+msgstr "Configuración de Archivos"
 
 #: app/adwPreferencesWindow.js:208
 msgid "Settings shared with Gnome Files"
-msgstr "Configuraciones compartidas con Gnome Files"
+msgstr "Configuración compartida con Archivos de GNOME"
 
 #: app/adwPreferencesWindow.js:213
 msgid "Miscellaneous Tweaks"
-msgstr "Ajustes varios"
+msgstr "Retoques varios"
 
 #: app/adwPreferencesWindow.js:224
 msgid "Size for the desktop icons"
@@ -70,7 +70,7 @@ msgstr "Tamaño de los iconos del escritorio"
 
 #: app/adwPreferencesWindow.js:226
 msgid "Tiny"
-msgstr "Diminuto"
+msgstr "Muy pequeño"
 
 #: app/adwPreferencesWindow.js:227
 msgid "Small"
@@ -86,7 +86,7 @@ msgstr "Grande"
 
 #: app/adwPreferencesWindow.js:234
 msgid "New icons alignment"
-msgstr "Alineamiento de iconos nuevos"
+msgstr "Alineación de los iconos nuevos"
 
 #: app/adwPreferencesWindow.js:236
 msgid "Top left corner"
@@ -98,17 +98,16 @@ msgstr "Esquina superior derecha"
 
 #: app/adwPreferencesWindow.js:238
 msgid "Bottom left corner"
-msgstr "Esquina izquierda inferior"
+msgstr "Esquina inferior izquierda"
 
 #: app/adwPreferencesWindow.js:239
 msgid "Bottom right corner"
-msgstr "Esquina derecha inferior"
+msgstr "Esquina inferior derecha"
 
 #: app/adwPreferencesWindow.js:242
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
-"Agregue nuevos íconos a los monitores secundarios primero, si están "
-"disponibles"
+"Añadir primero los iconos nuevos a los monitores secundarios, si hay alguno"
 
 #: app/adwPreferencesWindow.js:244
 msgid "Show the personal folder on the desktop"
@@ -120,15 +119,15 @@ msgstr "Mostrar el icono de la papelera en el escritorio"
 
 #: app/adwPreferencesWindow.js:246
 msgid "Show external drives on the desktop"
-msgstr "Mostrar unidades externas en el escritorio"
+msgstr "Mostrar las unidades externas en el escritorio"
 
 #: app/adwPreferencesWindow.js:247
 msgid "Show network drives on the desktop"
-msgstr "Mostrar unidades de red en el escritorio"
+msgstr "Mostrar las unidades de red en el escritorio"
 
 #: app/adwPreferencesWindow.js:248
 msgid "Add new drives to the opposite side of the desktop"
-msgstr "Añadir nuevas unidades en el lado opuesto del escritorio"
+msgstr "Añadir las unidades nuevas en el lado opuesto del escritorio"
 
 #: app/adwPreferencesWindow.js:250
 msgid "Highlight the drop grid during Drag and Drop"
@@ -145,7 +144,7 @@ msgstr "Añadir un emblema a los enlaces simbólicos"
 
 #: app/adwPreferencesWindow.js:253
 msgid "Use dark text in icon labels"
-msgstr "Utilizar texto oscuro en las etiquetas de los iconos"
+msgstr "Usar texto oscuro en las etiquetas de los iconos"
 
 #: app/adwPreferencesWindow.js:257
 msgid "Action to Open Items"
@@ -177,7 +176,7 @@ msgstr "Nunca"
 
 #: app/adwPreferencesWindow.js:270
 msgid "Show a context menu item to delete permanently"
-msgstr "Permitir borrar permanentemente desde el menú contextual"
+msgstr "Mostrar en el menú contextual una opción para eliminar permanentemente"
 
 #: app/adwPreferencesWindow.js:271
 msgid "Show hidden files"
@@ -185,7 +184,7 @@ msgstr "Mostrar archivos ocultos"
 
 #: app/adwPreferencesWindow.js:272
 msgid "Open folders on drag hover"
-msgstr "Abrir carpetas al arrastrar flotador"
+msgstr "Abrir carpetas al arrastrar sobre ellas"
 
 #: app/adwPreferencesWindow.js:274
 msgid "Website"
@@ -217,7 +216,7 @@ msgstr "Traducción"
 
 #: app/adwPreferencesWindow.js:277
 msgid "Help translate in your web browser"
-msgstr "Ayuda a traducir en tu navegador web"
+msgstr "Ayude a traducir en su navegador web"
 
 #: app/adwPreferencesWindow.js:277
 msgid "Translate"
@@ -229,7 +228,7 @@ msgstr "Elija una aplicación para abrir <b>{foo}</b>"
 
 #: app/appChooser.js:62
 msgid "Open Items"
-msgstr "Elementos abiertos"
+msgstr "Abrir elementos"
 
 #: app/appChooser.js:64
 msgid "Open Folder"
@@ -254,7 +253,7 @@ msgstr "Nombre de la carpeta"
 
 #: app/askRenamePopup.js:49
 msgid "File name"
-msgstr "Nombre de archivo"
+msgstr "Nombre del archivo"
 
 #: app/askRenamePopup.js:57 app/autoAr.js:299 app/desktopManager.js:1241
 msgid "OK"
@@ -262,7 +261,7 @@ msgstr "Aceptar"
 
 #: app/askRenamePopup.js:57
 msgid "Rename"
-msgstr "Renombrar"
+msgstr "Cambiar nombre"
 
 #: app/autoAr.js:71
 msgid "AutoAr is not installed"
@@ -273,8 +272,8 @@ msgid ""
 "To be able to work with compressed files, install file-roller and/or gir-1.2-"
 "gnomeAutoAr"
 msgstr ""
-"Para poder trabajar con archivos comprimidos, instale file-roller y/o gir-"
-"1.2-gnomeAutoAr"
+"Para poder trabajar con archivos comprimidos, instale file-roller o gir-1.2-"
+"gnomeAutoAr"
 
 #: app/autoAr.js:203
 msgid "Extracting files"
@@ -282,7 +281,7 @@ msgstr "Extrayendo archivos"
 
 #: app/autoAr.js:220
 msgid "Compressing files"
-msgstr "Comprimir archivos"
+msgstr "Comprimiendo archivos"
 
 #: app/autoAr.js:291 app/autoAr.js:620 app/desktopManager.js:802
 #: app/desktopManager.js:1243 app/fileItemMenu.js:633
@@ -291,19 +290,19 @@ msgstr "Cancelar"
 
 #: app/autoAr.js:311 app/autoAr.js:608
 msgid "Enter a password here"
-msgstr "Introduzca una contraseña aquí"
+msgstr "Introduzca aquí una contraseña"
 
 #: app/autoAr.js:354
 msgid "Removing partial file '${outputFile}'"
-msgstr "Eliminando el archivo parcial '${outputFile}'"
+msgstr "Eliminando el archivo parcial «${outputFile}»"
 
 #: app/autoAr.js:373
 msgid "Creating destination folder"
-msgstr "Creando carpeta de destino"
+msgstr "Creando la carpeta de destino"
 
 #: app/autoAr.js:405
 msgid "Extracting files into '${outputPath}'"
-msgstr "Extrayendo archivos en '${outputPath}'"
+msgstr "Extrayendo archivos en «${outputPath}»"
 
 #: app/autoAr.js:435
 msgid "Extraction completed"
@@ -311,7 +310,7 @@ msgstr "Extracción completada"
 
 #: app/autoAr.js:436
 msgid "Extracting '${fullPathFile}' has been completed."
-msgstr "Se completó la extracción de '${fullPathFile}'."
+msgstr "Se ha completado la extracción de «${fullPathFile}»."
 
 #: app/autoAr.js:442
 msgid "Extraction cancelled"
@@ -319,7 +318,7 @@ msgstr "Extracción cancelada"
 
 #: app/autoAr.js:443
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
-msgstr "El usuario canceló la extracción de '${fullPathFile}'."
+msgstr "El usuario ha cancelado la extracción de «${fullPathFile}»."
 
 #: app/autoAr.js:453
 msgid "Passphrase required for ${filename}"
@@ -327,11 +326,11 @@ msgstr "Se necesita una contraseña para ${filename}"
 
 #: app/autoAr.js:456
 msgid "Error during extraction"
-msgstr "Error durante extracción"
+msgstr "Error durante la extracción"
 
 #: app/autoAr.js:483
 msgid "Compressing files into '${outputFile}'"
-msgstr "Comprimir archivos en «${outputFile}»"
+msgstr "Comprimiendo archivos en «${outputFile}»"
 
 #: app/autoAr.js:496
 msgid "Compression completed"
@@ -339,7 +338,7 @@ msgstr "Compresión completada"
 
 #: app/autoAr.js:497
 msgid "Compressing files into '${outputFile}' has been completed."
-msgstr "Se ha completado la compresión de archivos en '${outputFile}'."
+msgstr "Se ha completado la compresión de archivos en «${outputFile}»."
 
 #: app/autoAr.js:501 app/autoAr.js:508
 msgid "Cancelled compression"
@@ -347,25 +346,23 @@ msgstr "Compresión cancelada"
 
 #: app/autoAr.js:502
 msgid "The output file '${outputFile}' already exists."
-msgstr "El archivo de salida '${outputFile}' ya existe."
+msgstr "El archivo de salida «${outputFile}» ya existe."
 
 #: app/autoAr.js:509
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
-msgstr ""
-"La compresión de archivos en «${outputFile}» ha sido cancelada por el "
-"usuario."
+msgstr "El usuario ha cancelado la compresión de archivos en «${outputFile}»."
 
 #: app/autoAr.js:512
 msgid "Error during compression"
-msgstr "Error durante compresión"
+msgstr "Error durante la compresión"
 
 #: app/autoAr.js:547
 msgid "Create archive"
-msgstr "Crear archivo"
+msgstr "Crear archivador"
 
 #: app/autoAr.js:571
 msgid "Archive name"
-msgstr "Nombre del archivo"
+msgstr "Nombre del archivador"
 
 #: app/autoAr.js:604
 msgid "Password"
@@ -381,19 +378,23 @@ msgstr "Compatible con todos los sistemas operativos."
 
 #: app/autoAr.js:694
 msgid "Password protected .zip, must be installed on Windows and Mac."
-msgstr ".zip protegido con contraseña, debe instalarse en Windows y Mac."
+msgstr ""
+"Archivador .zip protegido con contraseña; requiere software instalado en "
+"Windows y Mac."
 
 #: app/autoAr.js:700
 msgid "Smaller archives but Linux and Mac only."
-msgstr "Archivos más pequeños pero compatible sólo con Linux y Mac."
+msgstr "Archivadores más pequeños, pero compatibles solo con Linux y Mac."
 
 #: app/autoAr.js:706
 msgid "Smaller archives but must be installed on Windows and Mac."
-msgstr "Archivos más pequeños pero deben descomprimirse en Windows y Mac."
+msgstr ""
+"Archivadores más pequeños, pero requieren software instalado en Windows y "
+"Mac."
 
 #: app/desktopManager.js:134
 msgid "GNOME Files not found"
-msgstr "No se encontró GNOME Files"
+msgstr "No se encontró la aplicación Archivos de GNOME"
 
 #: app/desktopManager.js:135
 msgid "The GNOME Files application is required by Desktop Icons NG."
@@ -409,15 +410,15 @@ msgstr "Copiar"
 
 #: app/desktopManager.js:801
 msgid "Link"
-msgstr "Enlace"
+msgstr "Enlazar"
 
 #: app/desktopManager.js:804
 msgid "Choose Action for Files"
-msgstr "Elegir acción para archivos"
+msgstr "Elegir acción para los archivos"
 
 #: app/desktopManager.js:874 app/desktopManager.js:906
 msgid "Making SymLink Failed"
-msgstr "Creación Incorrecta de Enlace Simbólico"
+msgstr "Error al crear el enlace simbólico"
 
 #: app/desktopManager.js:875 app/desktopManager.js:907
 msgid "Could not create symbolic link"
@@ -425,11 +426,11 @@ msgstr "No se pudo crear el enlace simbólico"
 
 #: app/desktopManager.js:1199
 msgid "Clear current selection before new search"
-msgstr "Borre la selección actual antes de comenzar una nueva búsqueda"
+msgstr "Borrar la selección actual antes de una nueva búsqueda"
 
 #: app/desktopManager.js:1245
 msgid "Find Files on Desktop"
-msgstr "Buscar archivos en Escritorio"
+msgstr "Buscar archivos en el escritorio"
 
 #: app/desktopManager.js:1500
 msgid "Name"
@@ -437,7 +438,7 @@ msgstr "Nombre"
 
 #: app/desktopManager.js:1501
 msgid "Name Z-A"
-msgstr "Nombre Z-A"
+msgstr "Nombre (Z-A)"
 
 #: app/desktopManager.js:1502
 msgid "Modified Time"
@@ -453,7 +454,7 @@ msgstr "Tamaño"
 
 #: app/desktopManager.js:1507
 msgid "Keep Arranged…"
-msgstr "Mantener ordenado…"
+msgstr "Mantener ordenados…"
 
 #: app/desktopManager.js:1511
 msgid "Keep Stacked by Type…"
@@ -461,11 +462,11 @@ msgstr "Mantener apilados por tipo…"
 
 #: app/desktopManager.js:1512
 msgid "Sort Home/Drives/Trash…"
-msgstr "Ordenar Inicio/Unidades/Papelera…"
+msgstr "Ordenar carpeta personal/unidades/papelera…"
 
 #: app/desktopManager.js:1517 app/desktopManager.js:2536
 msgid "New Folder"
-msgstr "Nueva carpeta"
+msgstr "Carpeta nueva"
 
 #: app/desktopManager.js:1521
 msgid "New Document"
@@ -485,15 +486,15 @@ msgstr "Rehacer"
 
 #: app/desktopManager.js:1532
 msgid "Select All"
-msgstr "Seleccionar Todo"
+msgstr "Seleccionar todo"
 
 #: app/desktopManager.js:1537
 msgid "Arrange Icons"
-msgstr "Ordenar Iconos"
+msgstr "Ordenar iconos"
 
 #: app/desktopManager.js:1541
 msgid "Arrange By…"
-msgstr "Organizar por…"
+msgstr "Ordenar por…"
 
 #: app/desktopManager.js:1546
 msgid "Show Desktop In GNOME Files"
@@ -509,7 +510,7 @@ msgstr "Cambiar el fondo…"
 
 #: app/desktopManager.js:1557
 msgid "Desktop Icon Settings"
-msgstr "Configuración de iconos de escritorio"
+msgstr "Configuración de los iconos del escritorio"
 
 #: app/desktopManager.js:1558
 msgid "Display Settings"
@@ -525,7 +526,7 @@ msgstr "Esta ventana está abierta. Cambie a la ventana activa."
 
 #: app/desktopManager.js:1615
 msgid "Settings"
-msgstr "Ajustes"
+msgstr "Configuración"
 
 #: app/desktopManager.js:2559
 msgid "Folder Creation Failed"
@@ -554,11 +555,11 @@ msgstr "Enlace roto"
 
 #: app/fileItem.js:268
 msgid "Can not open this File because it is a Broken Symlink"
-msgstr "No se puede abrir este Archivo porque es un Enlace Roto"
+msgstr "No se puede abrir este archivo porque es un enlace simbólico roto"
 
 #: app/fileItem.js:307
 msgid "Opening File Failed"
-msgstr "Apertura de Archivo Incorrecta"
+msgstr "Error al abrir el archivo"
 
 #: app/fileItem.js:309
 msgid "There is no application installed to open \"{foo}\" type of files"
@@ -574,7 +575,7 @@ msgstr "¡${appName} no puede abrir archivos de este tipo!"
 
 #: app/fileItem.js:350
 msgid "Broken Desktop File"
-msgstr "Archivo de Escritorio Dañado"
+msgstr "Archivo .desktop dañado"
 
 #: app/fileItem.js:351
 msgid ""
@@ -590,7 +591,7 @@ msgstr ""
 
 #: app/fileItem.js:357
 msgid "Invalid Permissions on Desktop File"
-msgstr "Permisos no válidos en el Archivo de Escritorio"
+msgstr "Permisos no válidos en el archivo .desktop"
 
 #: app/fileItem.js:358
 msgid ""
@@ -633,12 +634,12 @@ msgstr ""
 #: app/fileItemMenu.js:296
 msgid "New Folder with {0} item"
 msgid_plural "New Folder with {0} items"
-msgstr[0] "Nueva carpeta con {0} elemento"
-msgstr[1] "Nueva carpeta con {0} elementos"
+msgstr[0] "Carpeta nueva con {0} elemento"
+msgstr[1] "Carpeta nueva con {0} elementos"
 
 #: app/fileItemMenu.js:303
 msgid "Open All..."
-msgstr "Abrir todo..."
+msgstr "Abrir todo…"
 
 #: app/fileItemMenu.js:308
 msgid "Run"
@@ -658,15 +659,15 @@ msgstr "Extraer aquí"
 
 #: app/fileItemMenu.js:327
 msgid "Extract To..."
-msgstr "Extraer a..."
+msgstr "Extraer en…"
 
 #: app/fileItemMenu.js:332
 msgid "Open All With Other Application..."
-msgstr "Abrir todo con otra aplicación..."
+msgstr "Abrir todo con otra aplicación…"
 
 #: app/fileItemMenu.js:332
 msgid "Open With..."
-msgstr "Abrir con..."
+msgstr "Abrir con…"
 
 #: app/fileItemMenu.js:335
 msgid "Launch using Dedicated Graphics Card"
@@ -674,19 +675,19 @@ msgstr "Lanzar con la Tarjeta Gráfica Dedicada"
 
 #: app/fileItemMenu.js:342
 msgid "Stack This Type"
-msgstr "Agrupar este tipo"
+msgstr "Apilar este tipo"
 
 #: app/fileItemMenu.js:342
 msgid "Unstack This Type"
-msgstr "Desagrupar este tipo"
+msgstr "Desapilar este tipo"
 
 #: app/fileItemMenu.js:353
 msgid "Run as a Program"
-msgstr "Ejecutar como un programa"
+msgstr "Ejecutar como programa"
 
 #: app/fileItemMenu.js:356
 msgid "Scripts"
-msgstr "Scripts"
+msgstr "Secuencias de órdenes"
 
 #: app/fileItemMenu.js:359
 msgid "Cut"
@@ -694,19 +695,19 @@ msgstr "Cortar"
 
 #: app/fileItemMenu.js:365
 msgid "Move to..."
-msgstr "Mover a..."
+msgstr "Mover a…"
 
 #: app/fileItemMenu.js:366
 msgid "Copy to..."
-msgstr "Copiar a..."
+msgstr "Copiar en…"
 
 #: app/fileItemMenu.js:370
 msgid "Rename…"
-msgstr "Renombrar…"
+msgstr "Cambiar nombre…"
 
 #: app/fileItemMenu.js:373
 msgid "Create Link..."
-msgstr "Crear enlace..."
+msgstr "Crear enlace…"
 
 #: app/fileItemMenu.js:378
 msgid "Compress {0} folder"
@@ -722,11 +723,11 @@ msgstr[1] "Comprimir {0} archivos"
 
 #: app/fileItemMenu.js:392
 msgid "Email to..."
-msgstr "Enviar correo-e a..."
+msgstr "Enviar por correo electrónico a…"
 
 #: app/fileItemMenu.js:397
 msgid "Send to Mobile Device"
-msgstr "Enviar a dispositivo móvil"
+msgstr "Enviar a un dispositivo móvil"
 
 #: app/fileItemMenu.js:401
 msgid "Move to Trash"
@@ -734,19 +735,19 @@ msgstr "Mover a la papelera"
 
 #: app/fileItemMenu.js:404
 msgid "Delete permanently"
-msgstr "Borrar permanentemente"
+msgstr "Eliminar permanentemente"
 
 #: app/fileItemMenu.js:409
 msgid "Don't Allow Launching"
-msgstr "No conceder lanzado"
+msgstr "No permitir iniciar"
 
 #: app/fileItemMenu.js:409
 msgid "Allow Launching"
-msgstr "Permitir lanzar"
+msgstr "Permitir iniciar"
 
 #: app/fileItemMenu.js:415
 msgid "Empty Trash"
-msgstr "Vaciar la papelera"
+msgstr "Vaciar papelera"
 
 #: app/fileItemMenu.js:421
 msgid "Eject"
@@ -758,7 +759,7 @@ msgstr "Desmontar"
 
 #: app/fileItemMenu.js:428
 msgid "Common Properties"
-msgstr "Características comunes"
+msgstr "Propiedades comunes"
 
 #: app/fileItemMenu.js:428
 msgid "Properties"
@@ -782,19 +783,19 @@ msgstr "Extracción cancelada"
 
 #: app/fileItemMenu.js:552
 msgid "Unable to extract File, no destination folder"
-msgstr "No se puede extraer el archivo, no hay carpeta de destino"
+msgstr "No se puede extraer el archivo: no hay carpeta de destino"
 
 #: app/fileItemMenu.js:584
 msgid "Move Cancelled"
-msgstr "\"Mover\" cancelado"
+msgstr "Movimiento cancelado"
 
 #: app/fileItemMenu.js:585
 msgid "Unable to move Files, no destination folder"
-msgstr "No se pueden mover archivos, no hay carpeta de destino"
+msgstr "No se pueden mover los archivos: no hay carpeta de destino"
 
 #: app/fileItemMenu.js:597 app/fileItemMenu.js:625
 msgid "Select Destination"
-msgstr "Seleccione el destino"
+msgstr "Seleccionar destino"
 
 #: app/fileItemMenu.js:599 app/fileItemMenu.js:627
 msgid "Select"
@@ -806,11 +807,11 @@ msgstr "Copia cancelada"
 
 #: app/fileItemMenu.js:672
 msgid "Unable to copy Files, no destination folder"
-msgstr "No se pueden copiar archivos, no hay carpeta de destino"
+msgstr "No se pueden copiar los archivos: no hay carpeta de destino"
 
 #: app/fileItemMenu.js:699
 msgid "Can not email a Directory"
-msgstr "No se puede enviar un directorio"
+msgstr "No se puede enviar una carpeta por correo electrónico"
 
 #: app/fileItemMenu.js:700
 msgid "Selection includes a Directory, compress the directory to a file first."
@@ -835,7 +836,7 @@ msgstr ""
 
 #: app/utils/desktopIconsUtil.js:150
 msgid "Command not found"
-msgstr "Comando no encontrado"
+msgstr "Orden no encontrada"
 
 #: app/resources/ui/ding-app-chooser.ui:47
 msgid "Choose an app to open the selected files."
@@ -867,7 +868,7 @@ msgstr "Mostrar la carpeta personal"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:31
 msgid "Show the personal folder in the desktop."
-msgstr "Mostrar la carpeta personal en el escritorio."
+msgstr "Muestra la carpeta personal en el escritorio."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:35
 msgid "Show trash icon"
@@ -875,20 +876,19 @@ msgstr "Mostrar la papelera"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:36
 msgid "Show the trash icon in the desktop."
-msgstr "Mostrar la papelera en el escritorio."
+msgstr "Muestra la papelera en el escritorio."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:40
 msgid "New icons start corner"
-msgstr "Esquina inicial para iconos nuevos"
+msgstr "Esquina inicial de los iconos nuevos"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
-msgstr ""
-"Establece la esquina a partir de la cual los nuevos iconos se irán añadiendo."
+msgstr "Establece la esquina desde la que se empezarán a colocar los iconos."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
 msgid "Show external drives in the desktop"
-msgstr "Muestra unidades externas en el escritorio"
+msgstr "Mostrar las unidades externas en el escritorio"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:46
 msgid "Show the disk drives connected to the computer."
@@ -896,47 +896,47 @@ msgstr "Muestra las unidades de disco conectadas al equipo."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:50
 msgid "Show network drives in the desktop"
-msgstr "Muestra unidades de red en el escritorio"
+msgstr "Mostrar las unidades de red en el escritorio"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:51
 msgid "Show mounted network volumes in the desktop."
-msgstr "Muestra en el escritorio las unidades de red montadas."
+msgstr "Muestra en el escritorio los volúmenes de red montados."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:55
 msgid "Add new drives to the opposite side of the screen"
-msgstr "Añadir nuevas unidades en el lado opuesto de la pantalla"
+msgstr "Añadir las unidades nuevas en el lado opuesto de la pantalla"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:56
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
 msgstr ""
-"Al añadir unidades y volúmenes al escritorio, añadirlos en el lado opuesto "
+"Al añadir unidades y volúmenes al escritorio, los coloca en el lado opuesto "
 "de la pantalla."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
-msgstr "Muestra un rectángulo en el punto de destino durante DnD"
+msgstr "Mostrar un rectángulo en el lugar de destino al arrastrar y soltar"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
 msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
 msgstr ""
-"Durante una operación de Arrastrar'y'Soltar, muestra en qué lugar se "
-"depositará el icono."
+"Al arrastrar y soltar, marca con un rectángulo semitransparente el lugar de "
+"la cuadrícula donde se colocará el icono."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
 msgid "Sort Special Folders - Home/Trash Drives."
-msgstr "Ordenar carpetas especiales - Home/Papelera/Unidades."
+msgstr "Ordenar carpetas especiales: carpeta personal, papelera y unidades."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:66
 msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
 msgstr ""
-"Al ordenar los iconos en el escritorio, cambiar la posición de Home, "
-"papelera y unidades externas y de red"
+"Al ordenar los iconos del escritorio, ordena y cambia la posición de la "
+"carpeta personal, la papelera y las unidades externas o de red montadas"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
 msgid "Keep Icons Arranged"
@@ -944,15 +944,15 @@ msgstr "Mantener los iconos ordenados"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:71
 msgid "Always keep Icons Arranged by the last arranged order"
-msgstr "Mantener los iconos ordenados según la última opción utilizada"
+msgstr "Mantener siempre los iconos ordenados según el último criterio usado"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:75
 msgid "Arrange Order"
-msgstr "Ordenar pedido"
+msgstr "Criterio de ordenación"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:76
 msgid "Icons Arranged by this property"
-msgstr "Iconos ordenados por esta propiedad"
+msgstr "Propiedad por la que se ordenan los iconos"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:80
 msgid "Keep Icons Stacked"
@@ -960,15 +960,15 @@ msgstr "Mantener los iconos apilados"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:81
 msgid "Always keep Icons Stacked, Similar types are grouped"
-msgstr "Mantener los iconos apilados, tipos similares se agruparán"
+msgstr "Mantener siempre los iconos apilados; los tipos similares se agrupan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:85
 msgid "Type of Files to not Stack"
-msgstr "Tipos de ficheros que no se deben apilar"
+msgstr "Tipos de archivo que no se apilan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:86
 msgid "An Array of strings types, Don't Stack these types of files"
-msgstr "Una matriz de los tipos de cadenas, No apile estos tipos de archivos"
+msgstr "Matriz de cadenas de tipos; los archivos de estos tipos no se apilan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
 msgid "Use Nemo instead of Nautilus to open folders."
@@ -980,32 +980,31 @@ msgstr "Añadir un emblema a los enlaces"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:96
 msgid "Add an emblem to allow to identify soft links."
-msgstr "Añadir un emblema para identificar los enlaces simbólicos."
+msgstr "Añade un emblema para identificar los enlaces simbólicos."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:100
 msgid "Use black for label text"
-msgstr "Utilizar negro para el texto de las etiquetas"
+msgstr "Usar negro en el texto de las etiquetas"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:101
 msgid ""
 "Paint the label text in black instead of white. Useful when using light "
 "backgrounds."
 msgstr ""
-"Pintar el texto de las etiquetas en negro en lugar de blanco. Útil cuando se "
-"utilizan fondos de color claro."
+"Pinta el texto de las etiquetas en negro en lugar de blanco. Resulta útil "
+"con fondos claros."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
 msgid "Show new icons on non primary monitor if connected"
-msgstr ""
-"Mostrar primero nuevos íconos en el monitor secundario si está conectado"
+msgstr "Mostrar los iconos nuevos en el monitor secundario, si está conectado"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
 msgstr ""
-"Si hay un monitor secundario conectado, se añadirán los iconos nuevos en el "
-"monitor no primario"
+"Si hay un segundo monitor conectado, los iconos nuevos se colocan en el "
+"monitor secundario"
 
 #~ msgid "No Extraction Folder"
 #~ msgstr "No hay carpeta de extracción"
