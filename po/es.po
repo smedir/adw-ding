@@ -25,7 +25,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-23 07:57-0500\n"
-"PO-Revision-Date: 2026-11-02 14:51+0000\n"
+"PO-Revision-Date: 2026-12-03 12:25+0000\n"
 "Last-Translator: Adolfo Jayme Barrientos <fito@libreoffice.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/es/>\n"
@@ -34,7 +34,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -1689,8 +1689,8 @@ msgid ""
 msgstr ""
 "La miniaplicación se ejecuta con un acceso web adecuado para el desarrollo.\n"
 "\n"
-"• Se permiten las conexiones a servidores de desarrollo locales "
-"(localhost).\n"
+"• Se permiten las conexiones a servidores de desarrollo locales (localhost)"
+".\n"
 "• Se puede permitir el acceso HTTP y WebSocket para hacer pruebas.\n"
 "\n"
 "Este modo está pensado únicamente para desarrollo y depuración."
@@ -1848,7 +1848,8 @@ msgstr "Mostrar iconos en el escritorio de GNOME"
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr "escritorio;iconos;archivos;carpetas;gestor;ordenar;ocultar;mostrar;lanzador;atajos;"
+msgstr ""
+"escritorio;iconos;archivos;carpetas;gestor;ordenar;ocultar;mostrar;lanzador;atajos;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
