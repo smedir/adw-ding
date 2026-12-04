@@ -288,14 +288,17 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
     _readCoordinatesFromAttribute(fileInfo, attribute) {
         let savedCoordinates = fileInfo.get_attribute_as_string(attribute);
-        if ((savedCoordinates !== null) && (savedCoordinates !== '')) {
-            savedCoordinates = savedCoordinates.split(',');
-            if (savedCoordinates.length >= 2) {
-                if (!isNaN(savedCoordinates[0]) && !isNaN(savedCoordinates[1]))
-                    return [Number(savedCoordinates[0]), Number(savedCoordinates[1])];
-            }
+        if ((savedCoordinates === null) || (savedCoordinates === '')) {
+            return null;
         }
-        return null;
+        savedCoordinates = savedCoordinates.split(',');
+        if (savedCoordinates.length < 2) {
+            return null;
+        }
+        if (isNaN(savedCoordinates[0]) || isNaN(savedCoordinates[1])) {
+            return null;
+        }
+        return [Number(savedCoordinates[0]), Number(savedCoordinates[1])];
     }
 
     _doLabelSizeAllocated() {
