@@ -292,16 +292,16 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
     _readCoordinatesFromAttribute(fileInfo, attribute) {
         let savedCoordinates = fileInfo.get_attribute_as_string(attribute);
-        if ((savedCoordinates === null) || (savedCoordinates === '')) {
+        if ((savedCoordinates === null) || (savedCoordinates === ''))
             return null;
-        }
+
         savedCoordinates = savedCoordinates.split(',');
-        if (savedCoordinates.length < 2) {
+        if (savedCoordinates.length < 2)
             return null;
-        }
-        if (isNaN(savedCoordinates[0]) || isNaN(savedCoordinates[1])) {
+
+        if (isNaN(savedCoordinates[0]) || isNaN(savedCoordinates[1]))
             return null;
-        }
+
         return [Number(savedCoordinates[0]), Number(savedCoordinates[1])];
     }
 
