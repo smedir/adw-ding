@@ -12,9 +12,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-23 07:57-0500\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-12-03 12:26+0000\n"
+"Last-Translator: pacu23 <pacu23@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Bulgarian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/bg/>\n"
 "Language: bg\n"
@@ -22,7 +21,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -1912,8 +1911,7 @@ msgstr "Команда:"
 
 #: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
-msgstr ""
-"Разрешавайте това само за приспособления, на които имате пълно доверие."
+msgstr "Разрешавайте това само за приспособления, на които имате пълно доверие."
 
 #: app/widgetManager.js:3647
 msgid "Allow widget backend?"
