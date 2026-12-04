@@ -1394,8 +1394,8 @@ export var DesktopManager = class {
             let x, y;
             if (fileItem.dropCoordinates === null) {
                 if (this._primaryScreen !== null) {
-                    x = this._primaryScreen.x;
-                    y = this._primaryScreen.y;
+                    x = this._primaryScreen.x + (this._primaryScreen.marginLeft ?? 0);
+                    y = this._primaryScreen.y + (this._primaryScreen.marginTop ?? 0);
                 } else {
                     x = 0;
                     y = 0;
