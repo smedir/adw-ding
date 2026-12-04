@@ -548,23 +548,10 @@ class MediaBackend extends BackendApp {
                 filePath = decodeURIComponent(filePath);
                 let file = Gio.File.new_for_path(filePath);
                 let [, contents] = file.load_contents(null);
-                let mime = 'image/jpeg';
-                let extMatch = filePath.match(/\.([a-zA-Z0-9]+)$/);
-                if (extMatch) {
-                    let ext = extMatch[1].toLowerCase();
-                    if (ext === 'png')
-                        mime = 'image/png';
-                    else if (ext === 'gif')
-                        mime = 'image/gif';
-                    else if (ext === 'svg')
-                        mime = 'image/svg+xml';
-                    else if (ext === 'webp')
-                        mime = 'image/webp';
-                    else if (ext === 'bmp')
-                        mime = 'image/bmp';
-                    else if (ext === 'ico')
-                        mime = 'image/x-icon';
-                }
+                // Browser artwork often has no extension; inspect its contents.
+                const [contentType] = Gio.content_type_guess(filePath, contents);
+                const mime = Gio.content_type_get_mime_type(contentType) ||
+                    'application/octet-stream';
                 let base64 = GLib.base64_encode(contents);
                 return `data:${mime};base64,${base64}`;
             } catch (e) {
