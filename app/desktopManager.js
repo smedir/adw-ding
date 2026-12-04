@@ -397,6 +397,11 @@ export var DesktopManager = class {
         );
     }
 
+    _clearCoordinatesAttribute() {
+        info.set_attribute_string('metadata::nautilus-icon-position', '');
+        info.set_attribute_string('metadata::nautilus-icon-position2', '');
+    }
+
     clearFileCoordinates(fileList, dropCoordinates) {
         for (const element of fileList) {
             const file = Gio.File.new_for_uri(element);
@@ -407,7 +412,7 @@ export var DesktopManager = class {
                 continue;
             }
             const info = new Gio.FileInfo();
-            info.set_attribute_string('metadata::nautilus-icon-position', '');
+            this._clearCoordinatesAttribute();
             if (dropCoordinates !== null)
                 info.set_attribute_string('metadata::nautilus-drop-position', `${dropCoordinates[0]},${dropCoordinates[1]}`);
 
@@ -1459,7 +1464,7 @@ export var DesktopManager = class {
                      */
             try {
                 const info = new Gio.FileInfo();
-                info.set_attribute_string('metadata::nautilus-icon-position', '');
+                this._clearCoordinatesAttribute();
                 file.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
             } catch { } // can happen if a file is created and deleted very fast
             break;
@@ -1622,7 +1627,7 @@ export var DesktopManager = class {
                 dir.make_directory(null);
                 const info = new Gio.FileInfo();
                 info.set_attribute_string('metadata::nautilus-drop-position', `${position.join(',')}`);
-                info.set_attribute_string('metadata::nautilus-icon-position', '');
+                this._clearCoordinatesAttribute();
                 dir.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
             } catch (e) {
                 console.error(e, 'Failed to create folder');

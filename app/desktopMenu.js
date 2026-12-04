@@ -73,6 +73,7 @@ export var DesktopMenu = class extends MenuHelper.MenuHelper {
             const info = new Gio.FileInfo();
             info.set_attribute_string('metadata::nautilus-drop-position', `${this._clickX},${this._clickY}`);
             info.set_attribute_string('metadata::nautilus-icon-position', '');
+            info.set_attribute_string('metadata::nautilus-icon-position2', '');
             destination.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
         } catch (e) {
             console.error(e, `Failed to create template ${e.message}`);

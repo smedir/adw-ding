@@ -48,11 +48,15 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         this.stackUnique = false;
         this._realizeId = 0;
 
-        this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position');
-        const primaryMonitor = this._desktopManager.getPrimaryMonitor();
-        if ((this._savedCoordinates !== null) && (primaryMonitor !== null)) {
-            this._savedCoordinates[0] += primaryMonitor.x;
-            this._savedCoordinates[1] += primaryMonitor.y;
+        this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position2');
+        if (this._savedCoordinates === null) {
+            this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position');
+        } else {
+            const primaryMonitor = this._desktopManager.getPrimaryMonitor();
+            if (primaryMonitor !== null) {
+                this._savedCoordinates[0] += primaryMonitor.x;
+                this._savedCoordinates[1] += primaryMonitor.y;
+            }
         }
         this._dropCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-drop-position');
 
@@ -978,10 +982,12 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
                 const primaryMonitor = this._desktopManager.getPrimaryMonitor();
                 const primaryX = primaryMonitor.x;
                 const primaryY = primaryMonitor.y;
-                info.set_attribute_string('metadata::nautilus-icon-position', `${pos[0] - primaryX},${pos[1] - primaryY}`);
+                info.set_attribute_string('metadata::nautilus-icon-position', '');
+                info.set_attribute_string('metadata::nautilus-icon-position2', `${pos[0] - primaryX},${pos[1] - primaryY}`);
             } else {
                 this._savedCoordinates = null;
                 info.set_attribute_string('metadata::nautilus-icon-position', '');
+                info.set_attribute_string('metadata::nautilus-icon-position2', '');
             }
             this.file.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
         } catch (e) {
