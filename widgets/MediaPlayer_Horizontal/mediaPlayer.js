@@ -599,7 +599,6 @@ class MediaPlayerWidget {
         this._lastSnapshot = {
             ...this._lastSnapshot,
             volume: nextVolume,
-            ts: Date.now(),
         };
         this._paintVolumeSlider(
             this._ui?.volumeSlider,
