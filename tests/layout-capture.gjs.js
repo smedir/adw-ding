@@ -1139,6 +1139,26 @@ const sortCommandManager = {
 applySortOrder.call(sortCommandManager);
 assert(commandEvents.join(',') === 'sort,remember',
     'Requested sort did not accept its settled result');
+const sortOrderChanged = loadMethod(
+    'app/desktopManager.js', 'onSortOrderChanged'
+);
+const sortOrderManager = {
+    ...cleanUpManager,
+    ...sortCommandManager,
+    _applySortOrderChange: applySortOrder,
+    _doStacks() {
+        commandEvents.push('stack');
+    },
+};
+commandEvents.length = 0;
+await sortOrderChanged.call(sortOrderManager);
+assert(commandEvents.join(',') === 'capture,sort,remember,glide',
+    'Changing Arrange By did not animate the final arrangement');
+commandEvents.length = 0;
+sortOrderManager.Prefs.keepStacked = true;
+await sortOrderChanged.call(sortOrderManager);
+assert(commandEvents.join(',') === 'stack,remember',
+    'Changing Arrange By altered stacked-mode animation behavior');
 print('Arrangement commands establish positions; stacked/automatic modes do not');
 
 // Toggling the preference changes no live positions and invokes no cleanup.

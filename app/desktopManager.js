@@ -1748,9 +1748,21 @@ const DesktopManager = class {
     }
 
     async onSortOrderChanged() {
-        await this.runSerializedDesktopMutation(
-            this._applySortOrderChange.bind(this)
-        );
+        await this.runSerializedDesktopMutation(async () => {
+            if (this.Prefs.keepStacked) {
+                this._applySortOrderChange();
+                return;
+            }
+
+            try {
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._applySortOrderChange();
+                await this._completeRelayoutGlide(startingSnapshots);
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
+        });
     }
 
     async onIconSizeChanged(direction) {
