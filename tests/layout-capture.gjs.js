@@ -1081,7 +1081,17 @@ const commandEvents = [];
 const cleanUpManager = {
     Prefs: {keepArranged: false},
     async runSerializedDesktopMutation(callback) {
-        callback();
+        await callback();
+    },
+    _beginRelayoutGlide() {
+        commandEvents.push('capture');
+        return 'starting-snapshots';
+    },
+    async _completeRelayoutGlide(startingSnapshots) {
+        assert(startingSnapshots === 'starting-snapshots',
+            'Manual cleanup lost its starting snapshots');
+        await Promise.resolve();
+        commandEvents.push('glide');
     },
     _sortAllFilesFromGridsByPosition() {
         commandEvents.push('place');
@@ -1091,7 +1101,7 @@ const cleanUpManager = {
     },
 };
 await cleanUp.call(cleanUpManager);
-assert(commandEvents.join(',') === 'place,remember',
+assert(commandEvents.join(',') === 'capture,place,remember,glide',
     'Manual cleanup did not accept the final arrangement');
 const applySortOrder = loadMethod(
     'app/desktopManager.js', '_applySortOrderChange'

@@ -1391,10 +1391,16 @@ const DesktopManager = class {
         if (this.Prefs.keepArranged)
             return;
 
-        await this.runSerializedDesktopMutation(() => {
-            this._sortAllFilesFromGridsByPosition();
-
-            this._rememberArrangedLayout();
+        await this.runSerializedDesktopMutation(async () => {
+            try {
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._sortAllFilesFromGridsByPosition();
+                this._rememberArrangedLayout();
+                await this._completeRelayoutGlide(startingSnapshots);
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
         });
     }
 
