@@ -117,6 +117,60 @@ This kind of design treats widgets not as fragile extensions, but as contained, 
 
 Overall, this approach strikes a pragmatic balance: it enables powerful, flexible widgets built with existing web technologies, while still respecting the stability, robustness, and reliability expectations of a desktop platform.
 
+## WebWidgets vs. Qt/QML Widgets
+
+I have been exploring Qt/QML widgets in Quickshell on Omarchy, Hyprland and other Wayland compositors, and find their declarative architecture both interesting and elegant. This prompted me to reconsider the architectural choices behind WebWidgets, why WebKitGTK remains a better fit for this project's objectives, and how the existing widget ecosystem could extend beyond GNOME to other Linux desktops.
+
+Both WebWidgets and Qt/QML widgets, such as those in Quickshell, use editable plain-text definitions and lend themselves to rapid development, customization, and AI-assisted authoring.
+
+| Architecture | Qt/QML | WebWidgets |
+| --- | --- | --- |
+| Authoring | QML, JavaScript | HTML, CSS, JavaScript |
+| Runtime | Qt 6 / Qt Quick | WebKitGTK 6.0 |
+| JavaScript engine | Qt QV4 | JavaScriptCore |
+| Rendering | Hardware-accelerated Qt Quick where supported | Hardware-accelerated WebKit where supported |
+| Process model | Widgets typically share an application runtime | Separate WebViews share a WebKit context in a multiprocess runtime |
+| Fault isolation | Application process boundary | WebKit web-content process boundary |
+| Parallelism | Shared UI thread, asynchronous services, and workers | Separate web-content processes and web workers |
+| Memory | Shared runtime resources | Additional browser execution contexts |
+| System access | Native modules and subprocesses | Host bridge and optional backends |
+| Security | Application-level privileges for trusted widget code | Web sandbox and host-controlled bridge access |
+| Communication | Shared objects and signals | Explicit messaging |
+| Graphics | Qt Quick, animations, and shaders | CSS, SVG, Canvas, WebGL, and animations |
+| Live editing | QML reloading | Web content reloading |
+| Ecosystem | Qt/QML | Standard web technologies |
+| Portability | Environments with the required Qt/QML modules | Browsers and embedded WebViews with the required web features |
+
+**Advantages and trade-offs.** Qt/QML is a natural fit for integrated system shells with panels, volume popups, lock screens, and high-frequency telemetry. Native services can feed QML bindings directly, and a shared runtime can reduce startup and memory costs. Widgets on a shared UI thread can affect each other’s responsiveness. 
+
+For me, WebKitGTK fits this project’s goals for user-installed desktop widgets such as weather cards, feeds, and dashboards. Authors can use standard web tooling, and sandboxed web-content processes help contain failures. Browser execution contexts and host messaging add overhead that varies with the workload.
+
+**Compositor independence.** I prefer simple alpha transparency over the desktop backdrop. Widgets can draw their own graphics and effects with hardware acceleration where available. This avoids dependencies on compositor-specific backdrop effects such as blur.
+
+**Adapting widgets.** Both architectures use JavaScript, so logic that is independent of the UI and host can often be reused. Porting mainly involves translating the presentation and adapting system access. Keeping presentation, logic, and backend functionality separate makes that work easier, and AI can help translate in either direction. The same designs, ideas, and functionality can be shared across both ecosystems.
+
+WebWidgets give authors more ways to reuse a widget across desktops. A Quickshell widget that depends on layer-shell cannot use that integration on GNOME. A WebWidget’s HTML, CSS, and JavaScript can carry over to a compatible web host on Hyprland, with adaptation focused on host services such as `window.ding`.
+
+Authors could also port the design to QML and reuse JavaScript logic that is independent of the UI and host.
+
+**1. Where I see advantages in Qt/QML and Quickshell (System Shell & Telemetry)**
+
+- **Resource Efficiency:** A shared Qt runtime is generally more economical than a browser runtime for simple, frequently updated components such as panels, clocks and volume controls.
+- **Direct System Integration:** Native bindings to services such as PipeWire, MPRIS and compositor events reduce the need for serialization and inter-process communication.
+- **Desktop Protocol Integration:** Quickshell provides direct integration with supported compositor protocols for functionality such as panels, lock screens and compositor-specific visual effects.
+
+**2. Where I see advantages in WebKitGTK and `adw.ding` (Desktop Widgets)**
+
+- **Fault and Security Isolation:** WebKit's multiprocess architecture separates web content from the host application, improving fault containment and providing sandboxed execution with host-controlled system access.
+- **Expressive 2D/3D Graphics and Layout:** While Qt/QML has powerful graphical capabilities, I prefer standard web technologies for complex typography, responsive dashboards, interactive SVG charts, Canvas visualizations and WebGL graphics. The extensive web ecosystem makes these easier to develop, reuse and maintain.
+- **Compositor Independence and Portability:** Quickshell widgets relying on Wayland layer-shell or Hyprland-specific protocols require compositor support for those protocols. WebWidgets have no such dependency at the rendering level. By using GTK4 and WebKitGTK with compositor-specific integration (`Mutter` extension on GNOME, `gtk4-layer-shell` on Hyprland), the same widget ecosystem can extend across different Linux desktops. The widget content itself can run anywhere there is a compatible web runtime. I prefer this separation of compositor-independent visual design from compositor-dependent integration and effects.
+
+For building **system shell components** such as panels, notification centers, lock screens and audio controls, I consider Qt/QML and Quickshell a natural and resource-efficient choice.
+
+For building an **extensible desktop widget platform** with weather cards, feeds, rich dashboards and third-party community widgets, I believe WebKitGTK makes the right architectural trade-offs.
+
+Maybe I will be proven wrong! Who knows.
+
 ---
 
 ## What this is

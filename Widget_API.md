@@ -25,6 +25,8 @@ The shared `WebContext`/`UserContentManager` means:
 - one network session and cookie/storage space is shared across all widget views;
 - per-view isolation still applies to filesystem access via the jailed scheme.
 
+For the design trade-offs and portability considerations, see [WebWidgets vs. Qt/QML Widgets](Desktop_Widgets.md#webwidgets-vs-qtqml-widgets).
+
 ### Rendering and acceleration
 
 The host creates widget `WebView`s with WebGL enabled and explicitly requests hardware acceleration when the WebKitGTK build exposes that setting. In practice that means:
