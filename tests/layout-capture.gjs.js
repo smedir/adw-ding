@@ -1157,8 +1157,8 @@ assert(commandEvents.join(',') === 'capture,sort,remember,glide',
 commandEvents.length = 0;
 sortOrderManager.Prefs.keepStacked = true;
 await sortOrderChanged.call(sortOrderManager);
-assert(commandEvents.join(',') === 'stack,remember',
-    'Changing Arrange By altered stacked-mode animation behavior');
+assert(commandEvents.join(',') === 'capture,stack,remember,glide',
+    'Changing Arrange By did not animate the stacked arrangement');
 print('Arrangement commands establish positions; stacked/automatic modes do not');
 
 // Toggling the preference changes no live positions and invokes no cleanup.

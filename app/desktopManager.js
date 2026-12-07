@@ -1749,11 +1749,6 @@ const DesktopManager = class {
 
     async onSortOrderChanged() {
         await this.runSerializedDesktopMutation(async () => {
-            if (this.Prefs.keepStacked) {
-                this._applySortOrderChange();
-                return;
-            }
-
             try {
                 const startingSnapshots = this._beginRelayoutGlide();
                 this._applySortOrderChange();
