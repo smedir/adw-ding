@@ -626,33 +626,10 @@ const DesktopManager = class {
     }
 
     async _redisplayDesktopForMarginChange(layoutRequest) {
-        this._finishWindowRelayoutAnimations();
-
-        const animationsEnabled = this.Prefs.globalAnimations &&
-            !this.dragManager.dragItem && !this.dragManager.rubberBand;
-
-        const startingSnapshots = animationsEnabled
-            ? this._captureStartingSnapshots()
-            : {icons: new Map(), widgets: new Map()};
-
         try {
-            this._finishRelayoutGlides();
-            this._showStartingSnapshots(startingSnapshots);
+            const startingSnapshots = this._beginRelayoutGlide();
             await this._clearResizeAndPlaceDesktop(layoutRequest);
-
-            const endingPositions = await this._captureEndingPositions(
-                startingSnapshots
-            );
-
-            const iconTransitions = this._matchTransitions(
-                startingSnapshots.icons, endingPositions.icons
-            );
-
-            const widgetTransitions = this._matchTransitions(
-                startingSnapshots.widgets, endingPositions.widgets
-            );
-
-            this._startRelayoutGlides(iconTransitions, widgetTransitions);
+            await this._completeRelayoutGlide(startingSnapshots);
         } catch (error) {
             this._finishRelayoutGlides();
             throw error;

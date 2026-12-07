@@ -1814,6 +1814,8 @@ const redisplayManager = {
 
 for (const method of [
     '_redisplayDesktopForMarginChange',
+    '_beginRelayoutGlide',
+    '_completeRelayoutGlide',
     '_clearResizeAndPlaceDesktop',
     '_showStartingSnapshots',
     '_startRelayoutGlides',
