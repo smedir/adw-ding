@@ -669,6 +669,38 @@ const DesktopManager = class {
         return this.applyDesktopLayoutChange(layoutRequest);
     }
 
+    _beginRelayoutGlide() {
+        this._finishWindowRelayoutAnimations();
+
+        const animationsEnabled = this.Prefs.globalAnimations &&
+            !this.dragManager.dragItem && !this.dragManager.rubberBand;
+
+        const startingSnapshots = animationsEnabled
+            ? this._captureStartingSnapshots()
+            : {icons: new Map(), widgets: new Map()};
+
+        this._finishRelayoutGlides();
+        this._showStartingSnapshots(startingSnapshots);
+
+        return startingSnapshots;
+    }
+
+    async _completeRelayoutGlide(startingSnapshots) {
+        const endingPositions = await this._captureEndingPositions(
+            startingSnapshots
+        );
+
+        const iconTransitions = this._matchTransitions(
+            startingSnapshots.icons, endingPositions.icons
+        );
+
+        const widgetTransitions = this._matchTransitions(
+            startingSnapshots.widgets, endingPositions.widgets
+        );
+
+        this._startRelayoutGlides(iconTransitions, widgetTransitions);
+    }
+
     _showStartingSnapshots(startingSnapshots) {
         if (!startingSnapshots.icons.size && !startingSnapshots.widgets.size)
             return;
