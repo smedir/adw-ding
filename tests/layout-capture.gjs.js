@@ -1103,6 +1103,26 @@ const cleanUpManager = {
 await cleanUp.call(cleanUpManager);
 assert(commandEvents.join(',') === 'capture,place,remember,glide',
     'Manual cleanup did not accept the final arrangement');
+const keepArrangedChanged = loadMethod(
+    'app/desktopManager.js', 'onKeepArrangedChanged'
+);
+const keepArrangedManager = {
+    ...cleanUpManager,
+    Prefs: {keepArranged: true},
+    _doSorts({redisplay}) {
+        assert(redisplay, 'Keep Arranged did not redisplay icons');
+        commandEvents.push('sort');
+    },
+};
+commandEvents.length = 0;
+await keepArrangedChanged.call(keepArrangedManager);
+assert(commandEvents.join(',') === 'capture,sort,remember,glide',
+    'Enabling Keep Arranged did not animate the final arrangement');
+commandEvents.length = 0;
+keepArrangedManager.Prefs.keepArranged = false;
+await keepArrangedChanged.call(keepArrangedManager);
+assert(commandEvents.length === 0,
+    'Disabling Keep Arranged rearranged or animated icons');
 const applySortOrder = loadMethod(
     'app/desktopManager.js', '_applySortOrderChange'
 );
