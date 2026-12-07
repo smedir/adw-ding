@@ -27,6 +27,8 @@ export {FileItemIcon};
 const FileItemIcon = class extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         super(desktopManager, fileTypeEnum);
+        // Collapsed stack members may first become visible after initial draw.
+        this._pendingIconUpdate = true;
         this.DBusUtils = desktopManager.DBusUtils;
         this._fileInfo = fileInfo;
         this._gioMount = gioMount;
