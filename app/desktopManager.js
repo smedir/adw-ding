@@ -662,13 +662,13 @@ const DesktopManager = class {
         return startingSnapshots;
     }
 
-    async _completeRelayoutGlide(startingSnapshots) {
+    async _completeRelayoutGlide(startingSnapshots, stackMarkers = new Map()) {
         const endingPositions = await this._captureEndingPositions(
             startingSnapshots
         );
 
         const iconTransitions = this._matchTransitions(
-            startingSnapshots.icons, endingPositions.icons
+            startingSnapshots.icons, endingPositions.icons, stackMarkers
         );
 
         const widgetTransitions = this._matchTransitions(
@@ -760,15 +760,31 @@ const DesktopManager = class {
         return {icons, widgets};
     }
 
-    _matchTransitions(preSnapshots, postSnapshots) {
+    _matchTransitions(preSnapshots, postSnapshots, stackMarkers = new Map()) {
         const transitions = [];
 
         for (const [id, {actor, desktop, bounds: to}] of postSnapshots) {
             const source = preSnapshots.get(id);
-            const from = source?.bounds ?? to;
+            const stack = preSnapshots.get(stackMarkers.get(id));
+            const from = source?.bounds ?? stack?.bounds ?? to;
             const node = source?.node ?? null;
             const moves = from.x !== to.x || from.y !== to.y;
 
+            transitions.push({id, actor, desktop, node, from, to, moves});
+        }
+
+        // Collapsed members retain their own image and move to the marker.
+        for (const [id, {bounds: from, node}] of preSnapshots) {
+            if (postSnapshots.has(id))
+                continue;
+
+            const stack = postSnapshots.get(stackMarkers.get(id));
+
+            if (!stack)
+                continue;
+
+            const {actor, desktop, bounds: to} = stack;
+            const moves = from.x !== to.x || from.y !== to.y;
             transitions.push({id, actor, desktop, node, from, to, moves});
         }
 
@@ -1735,9 +1751,24 @@ const DesktopManager = class {
 
     async onUnstackedTypesChanged() {
         if (this.Prefs.keepStacked) {
-            await this.runSerializedDesktopMutation(
-                this._doStacks.bind(this, {redisplay: true})
-            );
+            await this.runSerializedDesktopMutation(async () => {
+                try {
+                    const markersByType = new Map(this._displayList
+                        .filter(item => item.isStackMarker)
+                        .map(item => [item.attributeContentType, item.uri]));
+                    const stackMarkers = new Map(this._compositeStackList
+                        .map(item => [item.uri,
+                            markersByType.get(item.attributeContentType)]));
+                    const startingSnapshots = this._beginRelayoutGlide();
+                    this._doStacks({redisplay: true});
+                    await this._completeRelayoutGlide(
+                        startingSnapshots, stackMarkers
+                    );
+                } catch (error) {
+                    this._finishRelayoutGlides();
+                    throw error;
+                }
+            });
         }
     }
 

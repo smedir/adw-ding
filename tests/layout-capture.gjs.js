@@ -1159,6 +1159,51 @@ sortOrderManager.Prefs.keepStacked = true;
 await sortOrderChanged.call(sortOrderManager);
 assert(commandEvents.join(',') === 'capture,stack,remember,glide',
     'Changing Arrange By did not animate the stacked arrangement');
+const matchStackTransitions = loadMethod(
+    'app/desktopManager.js', '_matchTransitions'
+);
+const markerStart = {bounds: {x: 10, y: 20}, node: 'marker-image'};
+const memberStart = {bounds: {x: 100, y: 200}, node: 'member-image'};
+const markerEnd = {
+    bounds: {x: 30, y: 40}, actor: 'marker-actor', desktop: 'desktop',
+};
+const memberEnd = {
+    bounds: {x: 150, y: 250}, actor: 'member-actor', desktop: 'desktop',
+};
+const stackMembership = new Map([['member', 'marker']]);
+const expandedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart]]),
+    new Map([['marker', markerEnd], ['member', memberEnd]]),
+    stackMembership
+);
+const expandedMember = expandedTransitions.find(item => item.id === 'member');
+assert(expandedMember.from === markerStart.bounds &&
+    expandedMember.to === memberEnd.bounds && expandedMember.node === null &&
+    expandedMember.actor === memberEnd.actor && expandedMember.moves,
+'Expanded member did not move its own image from the stack marker');
+const collapsedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd]]), stackMembership
+);
+const collapsedMember = collapsedTransitions.find(item => item.id === 'member');
+assert(collapsedMember.from === memberStart.bounds &&
+    collapsedMember.to === markerEnd.bounds &&
+    collapsedMember.node === memberStart.node &&
+    collapsedMember.actor === markerEnd.actor && collapsedMember.moves,
+'Collapsed member did not retain its image while moving to the stack');
+const ordinaryTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd]])
+);
+assert(ordinaryTransitions.length === 1,
+    'Ordinary relayout retained a disappearing icon without a stack mapping');
+const interruptedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd], ['member', memberEnd]]), stackMembership
+);
+assert(interruptedTransitions.find(item => item.id === 'member').from ===
+    memberStart.bounds,
+'Interrupted stack animation discarded the member position');
 print('Arrangement commands establish positions; stacked/automatic modes do not');
 
 // Toggling the preference changes no live positions and invokes no cleanup.
