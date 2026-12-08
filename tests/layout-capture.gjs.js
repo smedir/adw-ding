@@ -2020,6 +2020,33 @@ assert(newIconItems[0]?.node === newIconNode,
 assert(collectGlideItems.call({_captureRenderNode: () => null}, [newIcon]) ===
     null, 'A missing actor render node did not stop overlay preparation');
 
+const prepareRelayoutGlide = loadMethod(
+    'app/desktopGrid.js', 'prepareRelayoutGlide'
+);
+let glideImageCaptures = 0;
+const preparedGlide = prepareRelayoutGlide.call({
+    _collectGlideItems: collectGlideItems,
+    _captureRenderNode() {
+        glideImageCaptures++;
+        return newIconNode;
+    },
+}, {icons: [{...moving, actor: newIconActor}, newIcon], widgets: []});
+assert(glideImageCaptures === 1 &&
+    preparedGlide.icons[0].node === moving.node &&
+    preparedGlide.icons[1].node === newIconNode,
+'Glide preparation did not reuse captured images and capture only new ones');
+assert(preparedGlide.icons[0].desktop === moving.desktop &&
+    preparedGlide.icons[0].moves === moving.moves &&
+    preparedGlide.icons[0].from === moving.from &&
+    preparedGlide.icons[0].to === moving.to &&
+    !('actor' in preparedGlide.icons[0]),
+'Prepared glide lost transition metadata or retained a live actor');
+assert(prepareRelayoutGlide.call({
+    _collectGlideItems: collectGlideItems,
+    _captureRenderNode: () => null,
+}, {icons: [newIcon], widgets: []}) === null,
+'Missing image did not reject the prepared glide');
+
 print('Margin redisplay and widget affine placement order passed');
 
 destinationBounds = startBounds;

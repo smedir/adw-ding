@@ -2684,15 +2684,14 @@ const DesktopGrid = class extends WidgetGrid {
             return;
         }
 
-        const icons = this._collectGlideItems(transitions.icons);
-        const widgets = this._collectGlideItems(transitions.widgets);
+        const items = this.prepareRelayoutGlide(transitions);
 
-        if (!icons || !widgets) {
+        if (!items) {
             this.finishRelayoutGlide();
             return;
         }
 
-        overlay.setItemsToDraw({icons, widgets});
+        overlay.setItemsToDraw(items);
 
         const target = Adw.CallbackAnimationTarget.new(
             progress => overlay.setGlideProgress(progress)
@@ -2715,10 +2714,17 @@ const DesktopGrid = class extends WidgetGrid {
         animation.play();
     }
 
+    prepareRelayoutGlide(transitions) {
+        const icons = this._collectGlideItems(transitions.icons);
+        const widgets = this._collectGlideItems(transitions.widgets);
+
+        return icons && widgets ? {icons, widgets} : null;
+    }
+
     _collectGlideItems(transitions) {
         const items = [];
 
-        for (const {id, actor, from, to, node} of transitions) {
+        for (const {id, actor, desktop, from, to, node, moves} of transitions) {
             if (!actor.get_mapped())
                 return null;
 
@@ -2728,7 +2734,7 @@ const DesktopGrid = class extends WidgetGrid {
             if (!renderNode)
                 return null;
 
-            items.push({id, node: renderNode, from, to});
+            items.push({id, desktop, node: renderNode, from, to, moves});
         }
 
         return items;
