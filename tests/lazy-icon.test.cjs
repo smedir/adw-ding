@@ -37,6 +37,8 @@ const Icon = vm.runInNewContext(`(class {
     async _updateIcon() { this.imageLoads = (this.imageLoads ?? 0) + 1; }
 })`, {
     Gtk,
+    trace() {},
+    traceId: () => 'test-icon',
     DesktopIconPicture: Actor,
     Gdk: {Rectangle: Actor},
     Pango: {EllipsizeMode: {}, WrapMode: {}},
