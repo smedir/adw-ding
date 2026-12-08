@@ -1753,12 +1753,7 @@ const DesktopManager = class {
         if (this.Prefs.keepStacked) {
             await this.runSerializedDesktopMutation(async () => {
                 try {
-                    const markersByType = new Map(this._displayList
-                        .filter(item => item.isStackMarker)
-                        .map(item => [item.attributeContentType, item.uri]));
-                    const stackMarkers = new Map(this._compositeStackList
-                        .map(item => [item.uri,
-                            markersByType.get(item.attributeContentType)]));
+                    const stackMarkers = this._getStackMarkerMap();
                     const startingSnapshots = this._beginRelayoutGlide();
                     this._doStacks({redisplay: true});
                     await this._completeRelayoutGlide(
@@ -1773,9 +1768,32 @@ const DesktopManager = class {
     }
 
     async onkeepStackedChanged() {
-        await this.runSerializedDesktopMutation(
-            this._applyKeepStackedChange.bind(this)
-        );
+        await this.runSerializedDesktopMutation(async () => {
+            if (!this.Prefs.keepStacked) {
+                this._applyKeepStackedChange();
+                return;
+            }
+
+            try {
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._applyKeepStackedChange();
+                await this._completeRelayoutGlide(
+                    startingSnapshots, this._getStackMarkerMap()
+                );
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
+        });
+    }
+
+    _getStackMarkerMap() {
+        const markersByType = new Map(this._displayList
+            .filter(item => item.isStackMarker)
+            .map(item => [item.attributeContentType, item.uri]));
+        return new Map(this._compositeStackList
+            .map(item => [item.uri,
+                markersByType.get(item.attributeContentType)]));
     }
 
     async onSortOrderChanged() {

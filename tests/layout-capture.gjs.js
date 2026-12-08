@@ -1162,6 +1162,45 @@ assert(commandEvents.join(',') === 'capture,stack,remember,glide',
 const matchStackTransitions = loadMethod(
     'app/desktopManager.js', '_matchTransitions'
 );
+const keepStackedChanged = loadMethod(
+    'app/desktopManager.js', 'onkeepStackedChanged'
+);
+const enteringStackManager = {
+    ...cleanUpManager,
+    Prefs: {keepStacked: true},
+    _displayList: [{uri: 'member', attributeContentType: 'image/png'}],
+    _applyKeepStackedChange: loadMethod(
+        'app/desktopManager.js', '_applyKeepStackedChange'
+    ),
+    _getStackMarkerMap: loadMethod(
+        'app/desktopManager.js', '_getStackMarkerMap'
+    ),
+    _doStacks({redisplay}) {
+        assert(redisplay, 'Entering stacks did not redisplay icons');
+        this._compositeStackList = this._displayList;
+        this._displayList = [{
+            uri: 'marker', attributeContentType: 'image/png', isStackMarker: true,
+        }];
+        commandEvents.push('stack');
+    },
+    async _completeRelayoutGlide(snapshots, markers) {
+        assert(markers.get('member') === 'marker',
+            'Entering stacks did not map members to newly created markers');
+        await cleanUpManager._completeRelayoutGlide(snapshots);
+    },
+    _unstack() {
+        commandEvents.push('unstack');
+    },
+};
+commandEvents.length = 0;
+await keepStackedChanged.call(enteringStackManager);
+assert(commandEvents.join(',') === 'capture,stack,glide',
+    'Entering Keep Stacked did not capture before stacking and animate after');
+commandEvents.length = 0;
+enteringStackManager.Prefs.keepStacked = false;
+await keepStackedChanged.call(enteringStackManager);
+assert(commandEvents.join(',') === 'unstack',
+    'Exiting Keep Stacked changed before its animation implementation');
 const markerStart = {bounds: {x: 10, y: 20}, node: 'marker-image'};
 const memberStart = {bounds: {x: 100, y: 200}, node: 'member-image'};
 const markerEnd = {
