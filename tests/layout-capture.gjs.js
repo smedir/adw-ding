@@ -1185,10 +1185,12 @@ const enteringStackManager = {
     },
     async _completeRelayoutGlide(snapshots, markers) {
         assert(markers.get('member') === 'marker',
-            'Entering stacks did not map members to newly created markers');
+            'Stack transition lost the member-to-marker mapping');
         await cleanUpManager._completeRelayoutGlide(snapshots);
     },
     _unstack() {
+        this._displayList = this._compositeStackList;
+        this._compositeStackList = null;
         commandEvents.push('unstack');
     },
 };
@@ -1199,8 +1201,8 @@ assert(commandEvents.join(',') === 'capture,stack,glide',
 commandEvents.length = 0;
 enteringStackManager.Prefs.keepStacked = false;
 await keepStackedChanged.call(enteringStackManager);
-assert(commandEvents.join(',') === 'unstack',
-    'Exiting Keep Stacked changed before its animation implementation');
+assert(commandEvents.join(',') === 'capture,unstack,glide',
+    'Exiting Keep Stacked did not preserve its mapping and animate');
 const markerStart = {bounds: {x: 10, y: 20}, node: 'marker-image'};
 const memberStart = {bounds: {x: 100, y: 200}, node: 'member-image'};
 const markerEnd = {

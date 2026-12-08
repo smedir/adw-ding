@@ -1769,16 +1769,15 @@ const DesktopManager = class {
 
     async onkeepStackedChanged() {
         await this.runSerializedDesktopMutation(async () => {
-            if (!this.Prefs.keepStacked) {
-                this._applyKeepStackedChange();
-                return;
-            }
-
             try {
+                // Unstacking removes markers and clears their membership list.
+                const stackMarkers = this.Prefs.keepStacked
+                    ? null
+                    : this._getStackMarkerMap();
                 const startingSnapshots = this._beginRelayoutGlide();
                 this._applyKeepStackedChange();
                 await this._completeRelayoutGlide(
-                    startingSnapshots, this._getStackMarkerMap()
+                    startingSnapshots, stackMarkers ?? this._getStackMarkerMap()
                 );
             } catch (error) {
                 this._finishRelayoutGlides();
@@ -1791,7 +1790,7 @@ const DesktopManager = class {
         const markersByType = new Map(this._displayList
             .filter(item => item.isStackMarker)
             .map(item => [item.attributeContentType, item.uri]));
-        return new Map(this._compositeStackList
+        return new Map((this._compositeStackList ?? [])
             .map(item => [item.uri,
                 markersByType.get(item.attributeContentType)]));
     }
