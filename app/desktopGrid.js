@@ -2575,7 +2575,10 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
                 from, to, this._lastDrawnGlideProgress
             );
 
-            snapshots.set(id, {node, bounds: {...from, ...position}});
+            snapshots.set(id, {
+                node, bounds: {...from, ...position},
+                glideProgress: this._lastDrawnGlideProgress,
+            });
         }
 
         return snapshots;
@@ -2654,7 +2657,10 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         const overlay = new DesktopRelayoutOverlay(
-            snapshots, this._x, this._y
+            {
+                icons: this._selectGlideItems(snapshots.icons),
+                widgets: this._selectGlideItems(snapshots.widgets),
+            }, this._x, this._y
         );
 
         this._relayoutOverlay = overlay;
@@ -2697,14 +2703,16 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     _selectGlideItems(items) {
-        return items.filter(({from, to}) => {
+        return items.filter(({from, to = from}) => {
             // Include items whose movement area overlaps this monitor.
             // Bounds include the icon's size, not just its top-left position.
             // Coordinates are global logical units
             // GTK will apply the window's rendering scale when drawing
             // its part of the animation.
+
             // Left edge of the rectangle enclosing the item's movement.
             const pathLeft = Math.min(from.x, to.x);
+
             // Top edge of the rectangle enclosing the item's movement.
             const pathTop = Math.min(from.y, to.y);
 
@@ -2720,6 +2728,7 @@ const DesktopGrid = class extends WidgetGrid {
             const overlapsHorizontally =
                 pathLeft < this._x + this._windowWidth &&
                 pathRight > this._x;
+
             // The movement rectangle overlaps the monitor on the y-axis.
             const overlapsVertically =
                 pathTop < this._y + this._windowHeight &&
@@ -2927,9 +2936,6 @@ const DesktopGrid = class extends WidgetGrid {
 
     _captureLayerSnapshots(layer, actorsById, includeRenderNodes) {
         const snapshots = new Map();
-
-        if (!actorsById.size)
-            return snapshots;
 
         // The starting capture reuses the overlay's last drawn positions.
         // Ending positions come from the live GTK allocation.

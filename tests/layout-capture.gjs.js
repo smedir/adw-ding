@@ -2335,10 +2335,13 @@ assert(
 );
 
 stackingGrid._fileItems.clear();
-stackingGrid._relayoutOverlay.captureDrawnSnapshots = () => {
-    throw new Error('An iconless grid tried to capture its overlay');
-};
+const overlayOnlySnapshots = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+assert(overlayOnlySnapshots.get(lowerIcon.uri) === drawnLowerIcon,
+    'An intermediate monitor lost an icon without a local live actor');
 
+stackingGrid._relayoutOverlay = null;
 const emptyIconSnapshots = captureIconsInOrder.call(
     stackingGrid, {includeRenderNodes: true}
 );
@@ -2346,6 +2349,74 @@ const emptyIconSnapshots = captureIconsInOrder.call(
 assert(!emptyIconSnapshots.size, 'An iconless grid returned icon snapshots');
 
 print('Icon captures retain live and outgoing overlay stacking order');
+
+const captureDrawnSnapshots = loadMethod(
+    'app/desktopGrid.js', 'captureDrawnSnapshots'
+);
+const drawnSnapshot = captureDrawnSnapshots.call({
+    _lastDrawnItems: {
+        icons: [{
+            id: 'crossing', node: sharedNode,
+            from: crossingIcon.from, to: crossingIcon.to,
+        }],
+    },
+    _lastDrawnGlideProgress: 0.5,
+    _glideProgress: 0.75,
+    _getItemPosition: loadMethod('app/desktopGrid.js', '_getItemPosition'),
+}, 'icons').get('crossing');
+assert(drawnSnapshot.bounds.x === 20 && drawnSnapshot.glideProgress === 0.5,
+    'Interrupted capture used scheduled progress instead of the drawn frame');
+
+const mergeRelayoutSnapshots = loadMethod(
+    'app/desktopManager.js', '_mergeRelayoutSnapshots'
+);
+const liveDestination = {bounds: crossingIcon.to, node: {}};
+const staleDrawnSnapshot = {
+    bounds: crossingIcon.from, node: {}, glideProgress: 0.25,
+};
+const snapshotGrids = [liveDestination, staleDrawnSnapshot, drawnSnapshot]
+.map((itemSnapshot, index) => ({
+    desktop: crossMonitorDesktops[index],
+    icons: new Map([['crossing', itemSnapshot]]),
+    widgets: new Map([['moving-widget', itemSnapshot]]),
+}));
+for (const grids of [snapshotGrids, [...snapshotGrids].reverse()]) {
+    const mergedSnapshots = mergeRelayoutSnapshots(grids);
+    for (const [layer, id] of [
+        ['icons', 'crossing'], ['widgets', 'moving-widget'],
+    ]) {
+        assert(mergedSnapshots[layer].size === 1 &&
+            mergedSnapshots[layer].get(id).bounds === drawnSnapshot.bounds &&
+            mergedSnapshots[layer].get(id).node === sharedNode,
+        'Monitor ordering changed the selected interrupted snapshot');
+    }
+}
+
+// An interrupted icon straddling a boundary must appear on both overlays.
+const boundarySnapshot = {
+    id: 'crossing', node: sharedNode,
+    from: {x: -10, y: 20, width: 20, height: 20},
+};
+const startingSnapshotGrids = crossMonitorDesktops.slice(0, 2).map(grid => ({
+    ...grid,
+    showStartingSnapshots(items) {
+        this.startingIcons = selectGlideItems.call(this, items.icons);
+    },
+}));
+loadMethod('app/desktopManager.js', '_showStartingSnapshots').call({
+    _desktops: startingSnapshotGrids,
+}, {
+    icons: new Map([['crossing', {
+        desktop: startingSnapshotGrids[0], node: sharedNode,
+        bounds: boundarySnapshot.from,
+    }]]),
+    widgets: new Map(),
+});
+assert(startingSnapshotGrids.every(grid =>
+    grid.startingIcons.length === 1 &&
+    grid.startingIcons[0].node === sharedNode),
+'Restarting a glide clipped the starting image to one monitor');
+print('Interrupted cross-monitor glides keep one drawn position per item');
 
 const frontWidget = {
     widgetInstanceId: 'front',

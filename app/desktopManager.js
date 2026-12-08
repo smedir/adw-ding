@@ -694,14 +694,8 @@ const DesktopManager = class {
             })
         );
 
-        for (const desktop of this._desktops) {
-            const belongsToDesktop = snapshot => snapshot.desktop === desktop;
-
-            desktop.showStartingSnapshots({
-                icons: icons.filter(belongsToDesktop),
-                widgets: widgets.filter(belongsToDesktop),
-            });
-        }
+        for (const desktop of this._desktops)
+            desktop.showStartingSnapshots({icons, widgets});
     }
 
     _prepareSharedGlideItems(iconTransitions, widgetTransitions) {
@@ -727,7 +721,8 @@ const DesktopManager = class {
     }
 
     _startRelayoutGlides(iconTransitions, widgetTransitions) {
-        const items = this._prepareSharedGlideItems(iconTransitions, widgetTransitions);
+        const items =
+            this._prepareSharedGlideItems(iconTransitions, widgetTransitions);
 
         if (!items) {
             this._finishRelayoutGlides();
@@ -794,20 +789,27 @@ const DesktopManager = class {
     // Starting records hold {bounds, node, desktop}.
     // Ending records hold {bounds, actor, desktop} in GTK stacking order.
     _mergeRelayoutSnapshots(snapshotsByGrid) {
-        const icons = new Map();
-        const widgets = new Map();
+        const merged = {icons: new Map(), widgets: new Map()};
 
         for (const snapshots of snapshotsByGrid) {
             const {desktop} = snapshots;
 
-            for (const [uri, snapshot] of snapshots.icons)
-                icons.set(uri, {...snapshot, desktop});
+            for (const layer of ['icons', 'widgets']) {
+                for (const [id, snapshot] of snapshots[layer]) {
+                    const previous = merged[layer].get(id);
+                    // Prefer the most advanced drawn overlay over a stale
+                    // monitor frame or the hidden live actor's destination.
+                    if (previous?.glideProgress !== undefined &&
+                        previous.glideProgress >=
+                            (snapshot.glideProgress ?? -1))
+                        continue;
 
-            for (const [instanceId, snapshot] of snapshots.widgets)
-                widgets.set(instanceId, {...snapshot, desktop});
+                    merged[layer].set(id, {...snapshot, desktop});
+                }
+            }
         }
 
-        return {icons, widgets};
+        return merged;
     }
 
     _matchTransitions(preSnapshots, postSnapshots, stackMarkers = new Map()) {
