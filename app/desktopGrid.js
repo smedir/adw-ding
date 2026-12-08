@@ -2670,48 +2670,78 @@ const DesktopGrid = class extends WidgetGrid {
         this._overlay.set_clip_overlay(overlay, true);
     }
 
-    startRelayoutGlide(transitions) {
+    prepareRelayoutOverlay(preparedItems) {
         const overlay = this._relayoutOverlay;
 
         if (!overlay)
             return;
 
-        const anyItemMoves = transitions.icons.some(({moves}) => moves) ||
-            transitions.widgets.some(({moves}) => moves);
+        const items = {
+            icons: this._selectGlideItems(preparedItems.icons),
+            widgets: this._selectGlideItems(preparedItems.widgets),
+        };
+
+        const anyItemMoves = items.icons.some(({moves}) => moves) ||
+            items.widgets.some(({moves}) => moves);
 
         if (!anyItemMoves || !overlay.get_mapped()) {
             this.finishRelayoutGlide();
             return;
         }
 
-        const items = this.prepareRelayoutGlide(transitions);
-
-        if (!items) {
-            this.finishRelayoutGlide();
-            return;
-        }
-
         overlay.setItemsToDraw(items);
+    }
 
-        const target = Adw.CallbackAnimationTarget.new(
-            progress => overlay.setGlideProgress(progress)
-        );
+    get hasRelayoutOverlay() {
+        return Boolean(this._relayoutOverlay);
+    }
 
-        const animation = new Adw.TimedAnimation({
-            widget: overlay,
+    _selectGlideItems(items) {
+        return items.filter(({from, to}) => {
+            // Include items whose movement area overlaps this monitor.
+            // Bounds include the icon's size, not just its top-left position.
+            // Coordinates are global logical units
+            // GTK will apply the window's rendering scale when drawing
+            // its part of the animation.
+            // Left edge of the rectangle enclosing the item's movement.
+            const pathLeft = Math.min(from.x, to.x);
+            // Top edge of the rectangle enclosing the item's movement.
+            const pathTop = Math.min(from.y, to.y);
+
+            // Right edge, including the item's width.
+            const pathRight = Math.max(from.x, to.x) +
+                Math.max(from.width, to.width);
+
+            // Bottom edge, including the item's height.
+            const pathBottom = Math.max(from.y, to.y) +
+                Math.max(from.height, to.height);
+
+            // The movement rectangle overlaps the monitor on the x-axis.
+            const overlapsHorizontally =
+                pathLeft < this._x + this._windowWidth &&
+                pathRight > this._x;
+            // The movement rectangle overlaps the monitor on the y-axis.
+            const overlapsVertically =
+                pathTop < this._y + this._windowHeight &&
+                pathBottom > this._y;
+
+            return overlapsHorizontally && overlapsVertically;
+        });
+    }
+
+    setRelayoutGlideProgress(progress) {
+        this._relayoutOverlay?.setGlideProgress(progress);
+    }
+
+    createRelayoutGlideAnimation(onProgress) {
+        return new Adw.TimedAnimation({
+            widget: this._relayoutOverlay,
             value_from: 0,
             value_to: 1,
             duration: 350,
             easing: Adw.Easing.EASE_OUT_CUBIC,
-            target,
+            target: Adw.CallbackAnimationTarget.new(onProgress),
         });
-
-        this._relayoutGlide = animation;
-        animation.connect('done', () => {
-            if (this._relayoutGlide === animation)
-                this.finishRelayoutGlide();
-        });
-        animation.play();
     }
 
     prepareRelayoutGlide(transitions) {
@@ -2747,8 +2777,6 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         this._relayoutOverlay = null;
-        this._relayoutGlide?.pause();
-        this._relayoutGlide = null;
         this._rootFixed.setDrawingSuppressed(false);
         this._container.set_can_target(!this.isWidgetContainerOnTop());
         this._clearOverlay(overlay);

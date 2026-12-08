@@ -704,18 +704,68 @@ const DesktopManager = class {
         }
     }
 
-    _startRelayoutGlides(iconTransitions, widgetTransitions) {
+    _prepareSharedGlideItems(iconTransitions, widgetTransitions) {
+        const items = {icons: [], widgets: []};
+
+        // Capture live images on their destination grid before sharing them.
         for (const desktop of this._desktops) {
             const belongsToDesktop = item => item.desktop === desktop;
 
-            desktop.startRelayoutGlide({
+            const prepared = desktop.prepareRelayoutGlide({
                 icons: iconTransitions.filter(belongsToDesktop),
                 widgets: widgetTransitions.filter(belongsToDesktop),
             });
+
+            if (!prepared)
+                return null;
+
+            items.icons.push(...prepared.icons);
+            items.widgets.push(...prepared.widgets);
         }
+
+        return items;
+    }
+
+    _startRelayoutGlides(iconTransitions, widgetTransitions) {
+        const items = this._prepareSharedGlideItems(iconTransitions, widgetTransitions);
+
+        if (!items) {
+            this._finishRelayoutGlides();
+            return;
+        }
+
+        for (const desktop of this._desktops)
+            desktop.prepareRelayoutOverlay(items);
+
+        const desktopsShowingAnimations = this._desktops.filter(desktop =>
+            desktop.hasRelayoutOverlay);
+
+        if (!desktopsShowingAnimations.length)
+            return;
+
+        const animationDriverDesktop = desktopsShowingAnimations[0];
+
+        const updateProgress = progress => {
+            desktopsShowingAnimations.forEach(desktop =>
+                desktop.setRelayoutGlideProgress(progress));
+        };
+
+        const relayoutAnimationObject =
+            animationDriverDesktop.createRelayoutGlideAnimation(updateProgress);
+
+        this._relayoutGlide = relayoutAnimationObject;
+
+        relayoutAnimationObject.connect('done', () => {
+            if (this._relayoutGlide === relayoutAnimationObject)
+                this._finishRelayoutGlides();
+        });
+
+        relayoutAnimationObject.play();
     }
 
     _finishRelayoutGlides() {
+        this._relayoutGlide?.pause();
+        this._relayoutGlide = null;
         this._desktops.forEach(desktop => desktop.finishRelayoutGlide());
     }
 
