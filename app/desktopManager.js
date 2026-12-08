@@ -626,33 +626,10 @@ const DesktopManager = class {
     }
 
     async _redisplayDesktopForMarginChange(layoutRequest) {
-        this._finishWindowRelayoutAnimations();
-
-        const animationsEnabled = this.Prefs.globalAnimations &&
-            !this.dragManager.dragItem && !this.dragManager.rubberBand;
-
-        const startingSnapshots = animationsEnabled
-            ? this._captureStartingSnapshots()
-            : {icons: new Map(), widgets: new Map()};
-
         try {
-            this._finishRelayoutGlides();
-            this._showStartingSnapshots(startingSnapshots);
+            const startingSnapshots = this._beginRelayoutGlide();
             await this._clearResizeAndPlaceDesktop(layoutRequest);
-
-            const endingPositions = await this._captureEndingPositions(
-                startingSnapshots
-            );
-
-            const iconTransitions = this._matchTransitions(
-                startingSnapshots.icons, endingPositions.icons
-            );
-
-            const widgetTransitions = this._matchTransitions(
-                startingSnapshots.widgets, endingPositions.widgets
-            );
-
-            this._startRelayoutGlides(iconTransitions, widgetTransitions);
+            await this._completeRelayoutGlide(startingSnapshots);
         } catch (error) {
             this._finishRelayoutGlides();
             throw error;
@@ -667,6 +644,38 @@ const DesktopManager = class {
         );
 
         return this.applyDesktopLayoutChange(layoutRequest);
+    }
+
+    _beginRelayoutGlide() {
+        this._finishWindowRelayoutAnimations();
+
+        const animationsEnabled = this.Prefs.globalAnimations &&
+            !this.dragManager.dragItem && !this.dragManager.rubberBand;
+
+        const startingSnapshots = animationsEnabled
+            ? this._captureStartingSnapshots()
+            : {icons: new Map(), widgets: new Map()};
+
+        this._finishRelayoutGlides();
+        this._showStartingSnapshots(startingSnapshots);
+
+        return startingSnapshots;
+    }
+
+    async _completeRelayoutGlide(startingSnapshots, stackMarkers = new Map()) {
+        const endingPositions = await this._captureEndingPositions(
+            startingSnapshots
+        );
+
+        const iconTransitions = this._matchTransitions(
+            startingSnapshots.icons, endingPositions.icons, stackMarkers
+        );
+
+        const widgetTransitions = this._matchTransitions(
+            startingSnapshots.widgets, endingPositions.widgets
+        );
+
+        this._startRelayoutGlides(iconTransitions, widgetTransitions);
     }
 
     _showStartingSnapshots(startingSnapshots) {
@@ -751,15 +760,31 @@ const DesktopManager = class {
         return {icons, widgets};
     }
 
-    _matchTransitions(preSnapshots, postSnapshots) {
+    _matchTransitions(preSnapshots, postSnapshots, stackMarkers = new Map()) {
         const transitions = [];
 
         for (const [id, {actor, desktop, bounds: to}] of postSnapshots) {
             const source = preSnapshots.get(id);
-            const from = source?.bounds ?? to;
+            const stack = preSnapshots.get(stackMarkers.get(id));
+            const from = source?.bounds ?? stack?.bounds ?? to;
             const node = source?.node ?? null;
             const moves = from.x !== to.x || from.y !== to.y;
 
+            transitions.push({id, actor, desktop, node, from, to, moves});
+        }
+
+        // Collapsed members retain their own image and move to the marker.
+        for (const [id, {bounds: from, node}] of preSnapshots) {
+            if (postSnapshots.has(id))
+                continue;
+
+            const stack = postSnapshots.get(stackMarkers.get(id));
+
+            if (!stack)
+                continue;
+
+            const {actor, desktop, bounds: to} = stack;
+            const moves = from.x !== to.x || from.y !== to.y;
             transitions.push({id, actor, desktop, node, from, to, moves});
         }
 
@@ -1382,10 +1407,16 @@ const DesktopManager = class {
         if (this.Prefs.keepArranged)
             return;
 
-        await this.runSerializedDesktopMutation(() => {
-            this._sortAllFilesFromGridsByPosition();
-
-            this._rememberArrangedLayout();
+        await this.runSerializedDesktopMutation(async () => {
+            try {
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._sortAllFilesFromGridsByPosition();
+                this._rememberArrangedLayout();
+                await this._completeRelayoutGlide(startingSnapshots);
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
         });
     }
 
@@ -1704,31 +1735,77 @@ const DesktopManager = class {
 
     async onKeepArrangedChanged() {
         if (this.Prefs.keepArranged) {
-            await this.runSerializedDesktopMutation(() => {
-                this._doSorts({redisplay: true});
-                this._rememberArrangedLayout();
+            await this.runSerializedDesktopMutation(async () => {
+                try {
+                    const startingSnapshots = this._beginRelayoutGlide();
+                    this._doSorts({redisplay: true});
+                    this._rememberArrangedLayout();
+                    await this._completeRelayoutGlide(startingSnapshots);
+                } catch (error) {
+                    this._finishRelayoutGlides();
+                    throw error;
+                }
             });
         }
     }
 
     async onUnstackedTypesChanged() {
         if (this.Prefs.keepStacked) {
-            await this.runSerializedDesktopMutation(
-                this._doStacks.bind(this, {redisplay: true})
-            );
+            await this.runSerializedDesktopMutation(async () => {
+                try {
+                    const stackMarkers = this._getStackMarkerMap();
+                    const startingSnapshots = this._beginRelayoutGlide();
+                    this._doStacks({redisplay: true});
+                    await this._completeRelayoutGlide(
+                        startingSnapshots, stackMarkers
+                    );
+                } catch (error) {
+                    this._finishRelayoutGlides();
+                    throw error;
+                }
+            });
         }
     }
 
     async onkeepStackedChanged() {
-        await this.runSerializedDesktopMutation(
-            this._applyKeepStackedChange.bind(this)
-        );
+        await this.runSerializedDesktopMutation(async () => {
+            try {
+                // Unstacking removes markers and clears their membership list.
+                const stackMarkers = this.Prefs.keepStacked
+                    ? null
+                    : this._getStackMarkerMap();
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._applyKeepStackedChange();
+                await this._completeRelayoutGlide(
+                    startingSnapshots, stackMarkers ?? this._getStackMarkerMap()
+                );
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
+        });
+    }
+
+    _getStackMarkerMap() {
+        const markersByType = new Map(this._displayList
+            .filter(item => item.isStackMarker)
+            .map(item => [item.attributeContentType, item.uri]));
+        return new Map((this._compositeStackList ?? [])
+            .map(item => [item.uri,
+                markersByType.get(item.attributeContentType)]));
     }
 
     async onSortOrderChanged() {
-        await this.runSerializedDesktopMutation(
-            this._applySortOrderChange.bind(this)
-        );
+        await this.runSerializedDesktopMutation(async () => {
+            try {
+                const startingSnapshots = this._beginRelayoutGlide();
+                this._applySortOrderChange();
+                await this._completeRelayoutGlide(startingSnapshots);
+            } catch (error) {
+                this._finishRelayoutGlides();
+                throw error;
+            }
+        });
     }
 
     async onIconSizeChanged(direction) {

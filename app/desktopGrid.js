@@ -2722,7 +2722,7 @@ const DesktopGrid = class extends WidgetGrid {
             if (!actor.get_mapped())
                 return null;
 
-            // A newly visible item stays at its destination for the glide.
+            // Newly visible items use their live image for the glide.
             const renderNode = node ?? this._captureRenderNode(actor, to);
 
             if (!renderNode)

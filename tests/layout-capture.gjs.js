@@ -1081,7 +1081,17 @@ const commandEvents = [];
 const cleanUpManager = {
     Prefs: {keepArranged: false},
     async runSerializedDesktopMutation(callback) {
-        callback();
+        await callback();
+    },
+    _beginRelayoutGlide() {
+        commandEvents.push('capture');
+        return 'starting-snapshots';
+    },
+    async _completeRelayoutGlide(startingSnapshots) {
+        assert(startingSnapshots === 'starting-snapshots',
+            'Manual cleanup lost its starting snapshots');
+        await Promise.resolve();
+        commandEvents.push('glide');
     },
     _sortAllFilesFromGridsByPosition() {
         commandEvents.push('place');
@@ -1091,8 +1101,28 @@ const cleanUpManager = {
     },
 };
 await cleanUp.call(cleanUpManager);
-assert(commandEvents.join(',') === 'place,remember',
+assert(commandEvents.join(',') === 'capture,place,remember,glide',
     'Manual cleanup did not accept the final arrangement');
+const keepArrangedChanged = loadMethod(
+    'app/desktopManager.js', 'onKeepArrangedChanged'
+);
+const keepArrangedManager = {
+    ...cleanUpManager,
+    Prefs: {keepArranged: true},
+    _doSorts({redisplay}) {
+        assert(redisplay, 'Keep Arranged did not redisplay icons');
+        commandEvents.push('sort');
+    },
+};
+commandEvents.length = 0;
+await keepArrangedChanged.call(keepArrangedManager);
+assert(commandEvents.join(',') === 'capture,sort,remember,glide',
+    'Enabling Keep Arranged did not animate the final arrangement');
+commandEvents.length = 0;
+keepArrangedManager.Prefs.keepArranged = false;
+await keepArrangedChanged.call(keepArrangedManager);
+assert(commandEvents.length === 0,
+    'Disabling Keep Arranged rearranged or animated icons');
 const applySortOrder = loadMethod(
     'app/desktopManager.js', '_applySortOrderChange'
 );
@@ -1109,6 +1139,112 @@ const sortCommandManager = {
 applySortOrder.call(sortCommandManager);
 assert(commandEvents.join(',') === 'sort,remember',
     'Requested sort did not accept its settled result');
+const sortOrderChanged = loadMethod(
+    'app/desktopManager.js', 'onSortOrderChanged'
+);
+const sortOrderManager = {
+    ...cleanUpManager,
+    ...sortCommandManager,
+    _applySortOrderChange: applySortOrder,
+    _doStacks() {
+        commandEvents.push('stack');
+    },
+};
+commandEvents.length = 0;
+await sortOrderChanged.call(sortOrderManager);
+assert(commandEvents.join(',') === 'capture,sort,remember,glide',
+    'Changing Arrange By did not animate the final arrangement');
+commandEvents.length = 0;
+sortOrderManager.Prefs.keepStacked = true;
+await sortOrderChanged.call(sortOrderManager);
+assert(commandEvents.join(',') === 'capture,stack,remember,glide',
+    'Changing Arrange By did not animate the stacked arrangement');
+const matchStackTransitions = loadMethod(
+    'app/desktopManager.js', '_matchTransitions'
+);
+const keepStackedChanged = loadMethod(
+    'app/desktopManager.js', 'onkeepStackedChanged'
+);
+const enteringStackManager = {
+    ...cleanUpManager,
+    Prefs: {keepStacked: true},
+    _displayList: [{uri: 'member', attributeContentType: 'image/png'}],
+    _applyKeepStackedChange: loadMethod(
+        'app/desktopManager.js', '_applyKeepStackedChange'
+    ),
+    _getStackMarkerMap: loadMethod(
+        'app/desktopManager.js', '_getStackMarkerMap'
+    ),
+    _doStacks({redisplay}) {
+        assert(redisplay, 'Entering stacks did not redisplay icons');
+        this._compositeStackList = this._displayList;
+        this._displayList = [{
+            uri: 'marker', attributeContentType: 'image/png', isStackMarker: true,
+        }];
+        commandEvents.push('stack');
+    },
+    async _completeRelayoutGlide(snapshots, markers) {
+        assert(markers.get('member') === 'marker',
+            'Stack transition lost the member-to-marker mapping');
+        await cleanUpManager._completeRelayoutGlide(snapshots);
+    },
+    _unstack() {
+        this._displayList = this._compositeStackList;
+        this._compositeStackList = null;
+        commandEvents.push('unstack');
+    },
+};
+commandEvents.length = 0;
+await keepStackedChanged.call(enteringStackManager);
+assert(commandEvents.join(',') === 'capture,stack,glide',
+    'Entering Keep Stacked did not capture before stacking and animate after');
+commandEvents.length = 0;
+enteringStackManager.Prefs.keepStacked = false;
+await keepStackedChanged.call(enteringStackManager);
+assert(commandEvents.join(',') === 'capture,unstack,glide',
+    'Exiting Keep Stacked did not preserve its mapping and animate');
+const markerStart = {bounds: {x: 10, y: 20}, node: 'marker-image'};
+const memberStart = {bounds: {x: 100, y: 200}, node: 'member-image'};
+const markerEnd = {
+    bounds: {x: 30, y: 40}, actor: 'marker-actor', desktop: 'desktop',
+};
+const memberEnd = {
+    bounds: {x: 150, y: 250}, actor: 'member-actor', desktop: 'desktop',
+};
+const stackMembership = new Map([['member', 'marker']]);
+const expandedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart]]),
+    new Map([['marker', markerEnd], ['member', memberEnd]]),
+    stackMembership
+);
+const expandedMember = expandedTransitions.find(item => item.id === 'member');
+assert(expandedMember.from === markerStart.bounds &&
+    expandedMember.to === memberEnd.bounds && expandedMember.node === null &&
+    expandedMember.actor === memberEnd.actor && expandedMember.moves,
+'Expanded member did not move its own image from the stack marker');
+const collapsedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd]]), stackMembership
+);
+const collapsedMember = collapsedTransitions.find(item => item.id === 'member');
+assert(collapsedMember.from === memberStart.bounds &&
+    collapsedMember.to === markerEnd.bounds &&
+    collapsedMember.node === memberStart.node &&
+    collapsedMember.actor === markerEnd.actor && collapsedMember.moves,
+'Collapsed member did not retain its image while moving to the stack');
+const ordinaryTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd]])
+);
+assert(ordinaryTransitions.length === 1,
+    'Ordinary relayout retained a disappearing icon without a stack mapping');
+const interruptedTransitions = matchStackTransitions(
+    new Map([['marker', markerStart], ['member', memberStart]]),
+    new Map([['marker', markerEnd], ['member', memberEnd]]), stackMembership
+);
+assert(interruptedTransitions.find(item => item.id === 'member').from ===
+    memberStart.bounds,
+'Interrupted stack animation discarded the member position');
 print('Arrangement commands establish positions; stacked/automatic modes do not');
 
 // Toggling the preference changes no live positions and invokes no cleanup.
@@ -1814,6 +1950,8 @@ const redisplayManager = {
 
 for (const method of [
     '_redisplayDesktopForMarginChange',
+    '_beginRelayoutGlide',
+    '_completeRelayoutGlide',
     '_clearResizeAndPlaceDesktop',
     '_showStartingSnapshots',
     '_startRelayoutGlides',
