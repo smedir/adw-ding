@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:25+0000\n"
 "Last-Translator: Anonymous <anonymous@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Occitan <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -75,7 +75,7 @@ msgid "Files"
 msgstr "Fichièrs"
 
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "Ajustaments"
 
@@ -99,197 +99,197 @@ msgstr "Dossièr del burèu"
 msgid "Current Desktop: "
 msgstr "Burèu actual : "
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "Paramètres dels fichièrs"
 
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "Paramètres partejats amb Fichièrs de Gnome"
 
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Ajustaments divèrses"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "Talha de las icònas burèu"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "Minuscula"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "Pichona"
 
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "Estandarda"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "Granda"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "Alinhament de las icònas novèlas"
 
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "Caire superior esquèr"
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "Caire superior drech"
 
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "Caire inferior esquèr"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "Caire inferior drech"
 
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "Activar las icònas sus la grasilha"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "Mostrar los widgets del burèu"
 
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "Dossièr de burèu novèl"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "Definir un dossièr novèl pel burèu"
 
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Causir"
 
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "Restaurar lo dossièr pel burèu per defaut"
 
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "Restaurar"
 
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "Enlusir la zòna de depaus"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "Apondre una emblèma als ligams, chiframent"
 
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "Utilizar un tèxte escur pels labèls d’icòna"
 
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "Mostrar lo dossièr personal pel burèu"
 
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "Mostrar l'icòna de l'escobilhièr sul burèu"
 
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "Mostrar los lector extèrns montats sul burèu"
 
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "Mostrar los lectors ret montats pel burèu"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Apondre los lectors novèls al costat opausat de l’ecran"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "Accion per dobrir d'elements"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "Clic simple"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "Clic doble"
 
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "Mostrar las miniaturas d'imatge"
 
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "Totjorn"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "Sus aqueste ordenador unicament"
 
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "Jamai"
 
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "Mostrar un element de menú contextual per suprimir definitivament"
 
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "Visualizar los fichièrs amagats"
 
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "A prepaus..."
 
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "Traduccion"
 
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "Modificar las traduccions"
 
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "Traduire"
 
@@ -391,9 +391,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Anullar"
@@ -415,7 +415,7 @@ msgstr "Nom del dossièr"
 msgid "File name"
 msgstr "Nom de fichièr"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "D’acordi"
@@ -649,52 +649,39 @@ msgstr "Modificacion del dossièr de burèu non reüssit"
 msgid "Switching to new Desktop..."
 msgstr ""
 
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Icònas de burèu"
 
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 msgid "Back to Desktop"
 msgstr "Tornar al burèu"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "Apondre widget..."
 
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
 
-#: app/desktopManager.js:254
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
 
-#: app/desktopManager.js:265
-msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
-msgstr ""
-
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "Activar"
-
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -702,57 +689,57 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
 "Check your xdg-utils installation and set the correct Desktop Folder"
 msgstr ""
 
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "Gestionari de fichièrs de GNOME pas trobat"
 
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr ""
 
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr ""
 
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr ""
 
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr ""
 
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
 "Check Gnome Files .desktop File installation"
 msgstr ""
 
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "Escafar la seleccion actuala abans una recèrca novèla"
 
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "Recercar de fichièrs al burèu"
 
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Dossièr novèl"
 
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "Fracàs de la creacion del dossièr"
 
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "Fracàs de la creacion del dossièr"
 
@@ -885,19 +872,19 @@ msgstr ""
 msgid "Shell Menu…"
 msgstr "Menú Shell…"
 
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "Dossièr"
 
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "Fichièr"
 
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "Impossible de dobrir lo fichièr"
 
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "I a pas cap d’aplicacion installada per dobrir los fichèrs « {fo} »."
 
@@ -1142,7 +1129,7 @@ msgstr "Desplaçament de fichièrs impossible, cap de dossièr de destinacion"
 msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ pòt pas dobrir los fichièrs d’aqueste tipe !"
 
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Consòla"
 
@@ -1611,6 +1598,10 @@ msgstr ""
 msgid "Show<>Hide"
 msgstr "Afichar<>Amagar"
 
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "Activar"
+
 #: data/com.desktop.ding.desktop.in:33
 msgid "Preferences"
 msgstr "Preferéncias"
@@ -1743,7 +1734,8 @@ msgstr "Apondre una emblèma als ligams"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
 msgid "Add an emblem to allow to identify soft links."
-msgstr "Apondre una emblèma per vos permetre d’identificar los ligams leugièrs."
+msgstr ""
+"Apondre una emblèma per vos permetre d’identificar los ligams leugièrs."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:95
 msgid "Use black for label text"

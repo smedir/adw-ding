@@ -23,7 +23,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-11-19 14:59+0000\n"
 "Last-Translator: Weblate <noreply-mt-weblate@weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -95,7 +95,7 @@ msgstr "Dosyalar"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "İnce Ayarlar"
 
@@ -125,212 +125,212 @@ msgid "Current Desktop: "
 msgstr "Şimdiki Masaüstü: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "Dosya Ayarları"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "Gnome Dosyaları ile paylaşılan ayarlar"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Çeşitli İnce Ayarlar"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "Masaüstü simgeleri boyutu"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "Minik"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "Küçük"
 
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "Standart"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "Büyük"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "Yeni simge hizalaması"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "Sol üst köşe"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "Sağ üst köşe"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "Sol alt köşe"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "Sağ alt köşe"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Varsa, önce ikincil monitörlere yeni simgeler ekleyin"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "Simgeleri ızgaraya yerleştir"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "Masaüstü parçacıkları"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "Yeni Masaüstü Klasörü"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "Masaüstü için yeni bir klasör ayarlayın"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Seçin"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "Masaüstünü ~/ olarak geri ayarla"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "Varsayılan Masaüstü Klasörünü Geri Yükle"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "Geri yükleme"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "Düşme ızgarasını vurgulayın"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "Bağlantılar için bilgi amblemleri ekleyin, şifreleme"
 
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "Simge etiketlerinde koyu metin kullan"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "Masaüstünde kişisel klasörü göster"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "Masaüstünde çöp simgesini göster"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "Masaüstünde harici sürücüleri göster"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "Masaüstünde ağ sürücülerini göster"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Masaüstünün karşı tarafına yeni sürücüler ekleyin"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "Açık Öğeleri Açma Eylemi"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "Tek tıklama"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "Çift tıklama"
 
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "Resim önizlemelerini göster"
 
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "Her zaman"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "Sadece bu bilgisayarda"
 
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "Asla"
 
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "Tamamen silmek için sağ tıkta seçenek göster"
 
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "Gizli dosyaları göster"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "Sürüklenme üzerine açık klasörler"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "Hakkında..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "Çeviri çevirisi"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -338,17 +338,17 @@ msgstr ""
 "doğrulandı ve düzenledi."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "Çevirileri Düzenle"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Doğrulama, web tarayıcınızda eklemek veya doğru çeviri eklemek"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "Çevir"
 
@@ -470,9 +470,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "İptal"
@@ -495,7 +495,7 @@ msgstr "Klasör adı"
 msgid "File name"
 msgstr "Dosya adı"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Tamam"
@@ -785,67 +785,43 @@ msgid "Switching to new Desktop..."
 msgstr "Yeni Masaüstü'ye geçiş yapın..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Masaüstü Icons"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "Update Desktop"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "Araç ekle"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "Monitor Buffer Scaling etkinleştirilmedi"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"Farklı zoom ayarları ile çoklu monitörler, çerçevebuffer ölçeklendirmeyi "
-"tavsiye eder.\n"
-"\n"
-"Lütfen Mutter Dconf Ayarlarında etkinleştirin"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"Farklı zoom ayarları ile çoklu monitörler.\n"
-"\n"
-"Mutter Dconf Ayarları'nda değiştirilebilir mi?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "Enable"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "Masaüstü göstermeyebilir"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -857,7 +833,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -868,32 +844,32 @@ msgstr ""
 "xdg-utils kurulumunuzu kontrol edin ve doğru Masaüstü Klasörünü ayarlayın."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "GNOME Dosyalar bulunamadı"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "GNOME Dosyalar uygulama Gtk4 Desktop Icons NG tarafından gereklidir."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "Varsayılan File Manager yok"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Mimetype \"inode/yön\" ile uğraşan bir uygulama yoktur"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome Files bir File Manager olarak kaydedilmiyor"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -904,25 +880,25 @@ msgstr ""
 "Gnome Files .desktop Dosya yükleme"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "Yeni aramadan önce mevcut seçim"
 
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "Masaüstündeki Dosyaları Bul"
 
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Yeni Klasör"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "Kater Yaratılış Başarısız"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "Klasörü oluşturamaz"
 
@@ -1078,22 +1054,22 @@ msgid "Shell Menu…"
 msgstr "Shell Menu.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "Folder"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "Dosya"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "Açılış Dosyası Başarısız"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "out \"{fo}\""
 
@@ -1372,7 +1348,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$ $ bu Type dosyaları açamaz!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Konsol"
 
@@ -1905,6 +1881,11 @@ msgid "Show<>Hide"
 msgstr "Show<>Hide"
 
 # MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "Enable"
+
+# MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
 msgid "Preferences"
 msgstr "Tercihler"
@@ -2119,6 +2100,32 @@ msgstr "User Application Shortcuts"
 msgid "Override for default application shortcuts set by the User"
 msgstr ""
 "Kullanıcı tarafından belirlenen varsayılan uygulama kısayolları için Override"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "Monitor Buffer Scaling etkinleştirilmedi"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "Farklı zoom ayarları ile çoklu monitörler, çerçevebuffer ölçeklendirmeyi "
+#~ "tavsiye eder.\n"
+#~ "\n"
+#~ "Lütfen Mutter Dconf Ayarlarında etkinleştirin"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "Farklı zoom ayarları ile çoklu monitörler.\n"
+#~ "\n"
+#~ "Mutter Dconf Ayarları'nda değiştirilebilir mi?"
 
 #~ msgid "User"
 #~ msgstr "Kullanıcı"

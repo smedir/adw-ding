@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:27+0000\n"
 "Last-Translator: Amadɣas <massiin@proton.me>\n"
 "Language-Team: Kabyle <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -75,7 +75,7 @@ msgid "Files"
 msgstr "Ifuyla"
 
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "Isgaddiyen"
 
@@ -99,199 +99,199 @@ msgstr "Akaram n tnarit"
 msgid "Current Desktop: "
 msgstr "Taranit tamirant: "
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "Iɣewwaṛen n ifuyla"
 
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "Iɣewwaṛen yettwabḍan akked yifuyla n Gnome"
 
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Isgaddiyen yemgaraden"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "Tiddi n tignitin n tnarit"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "Meẓẓi aṭas"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "Meẓẓi"
 
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "Tizeɣt"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "Meqqer"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "Tarigla tamaynutt n tignitin"
 
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "Tiɣmert tazelmaḍt n tama ufella"
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "Tiɣmert tayeffust n tama ufella"
 
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "Tiɣmert tazelmaḍt n tama wadda"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "Tiɣmert tayeffust n tama wadda"
 
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Rnu tignitin timaynutin ɣer ugdil wis sin deg tazwara, ma yella yewjed"
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "Rmed tignitin ɣef uẓiki"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "Sken iwiǧiten n tnarit"
 
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "Akaram n tnarit amaynut"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "Sbadu akaram amaynut i tnarit"
 
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Fren"
 
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "Err tanarit ɣer ~/"
 
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "Err-d akaram n tnarit amezwer"
 
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "Err-d"
 
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "Sebrureq iẓiki n uɣelluy"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "Rnu tikbabin n talɣut i iseɣwan, akked awgelhen"
 
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "Seqdec aḍris aberkan di tebzimin n tignit"
 
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "Sken akaram udmawan deg tnarit"
 
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "Sken tignit n tqecwalt deg tnarit"
 
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "ken iḍebsiyen izɣarayen ɣef tnarit"
 
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "Sken iḍebsiyen n uẓeṭṭa ɣef tnarit"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Rnu iḍebsiyen imaynuten ɣer tama tanemgalt n tnarit"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "Tigawt ara yeldin iferdisen"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "Asiti asuf"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "Asiti usleg"
 
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "Sken tinfulin n tugniwin"
 
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "Yal tikelt"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "Deg uselkim-agi kan"
 
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "Werǧin"
 
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "Sken aferdis deg wumuɣ asatal akken ad tekkseḍ i lebda"
 
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "Sken ifuyla uffiren"
 
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "Ldi ikaramen mi ara tɛeddi tɣerdayt"
 
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "Ɣef…"
 
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "Tasuqilt"
 
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
 "Tamacint tettwasuqqel s useqdec n LibreTranslate. tettwasenqed yerna "
 "tettwaẓreg sɣur aseqdac di Weblate."
 
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "Ẓreg tisuqqilin"
 
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Selken, rnu neɣ seɣti tasuqilt deg iming-ik·im web"
 
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "Suqel"
 
@@ -393,9 +393,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Sefsex"
@@ -417,7 +417,7 @@ msgstr "Isem n ukaram"
 msgid "File name"
 msgstr "Isem n ufaylu"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Seɣbel"
@@ -649,52 +649,39 @@ msgstr "Akaram n tnarit yettwabeddel"
 msgid "Switching to new Desktop..."
 msgstr "Asenfel ɣer tnarit tamaynut..."
 
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Tignitin n tnarit"
 
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 msgid "Back to Desktop"
 msgstr "Uɣal ɣer tnarit"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr "Qluqel aẓiki n uwiǧit"
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "Rnu awiǧit…"
 
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
 
-#: app/desktopManager.js:254
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
 
-#: app/desktopManager.js:265
-msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
-msgstr ""
-
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "Sermed"
-
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "Ur yezmir ara ad d-yesken Tanarit"
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -705,7 +692,7 @@ msgstr ""
 "Ttxil-k·m sbadu akaram n tnarit ɣer ukaram n tidet"
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -715,50 +702,50 @@ msgstr ""
 "\n"
 "Selken asbeddi-inek·inem xdg-utils sakin sbadu akaram ameɣtu n tnarit"
 
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "Ifuyla GNOME ur ttwafen ara"
 
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "Asnas n yifuyla GNOME yettwasra s tignitin n tnarit NG."
 
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "Ulac amsefrak n ifuyla amezwer"
 
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Ulac asnas ara isefreken anaw mimetype \"inode/directory\""
 
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Ifuyla Gnome ur ttwakelsen ara d amsefrak n ifuyla"
 
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
 "Check Gnome Files .desktop File installation"
 msgstr ""
 
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "Sfeḍ tafrayt tamirant send anadi amaynut"
 
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "Af-d ifuyla ɣef tnarit"
 
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Akaram amaynut"
 
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "Timerna n ukaram ur teddi ara"
 
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "Ulamek asnulfu n ukaram"
 
@@ -891,19 +878,19 @@ msgstr "Ẓreg iwiǧiten…"
 msgid "Shell Menu…"
 msgstr "Umuɣ n Shell…"
 
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "Akaram"
 
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "Afaylu"
 
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "Alday n ufaylu ur yeddi ara"
 
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "Ulac asnas yettwasbedden akken ad teldiḍ ifuyla \"{fo}\"."
 
@@ -1147,7 +1134,7 @@ msgstr "Ur izmer ara asmutti n ufaylu, ulac akaram aɣerwaḍ"
 msgid "$appName$ can not open files of this Type!"
 msgstr "{appName} ur yezmir ara ad d-yeldi ifuyla n wanaw-agi!"
 
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Tadiwent"
 
@@ -1621,12 +1608,15 @@ msgstr "Sken tignitin deg tnarit GNOME"
 
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr ""
-"tanarit;tignitin;ikaramen;amsefrak;asmizzwer;ffer;sken;amsekker;inegzumen;"
+msgstr "tanarit;tignitin;ikaramen;amsefrak;asmizzwer;ffer;sken;amsekker;inegzumen;"
 
 #: data/com.desktop.ding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "Senk-d/Ffer"
+
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "Sermed"
 
 #: data/com.desktop.ding.desktop.in:33
 msgid "Preferences"

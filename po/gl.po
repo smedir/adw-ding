@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-04 13:52+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -86,7 +86,7 @@ msgstr "Ficheiros"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "Axustes"
 
@@ -116,244 +116,244 @@ msgid "Current Desktop: "
 msgstr "Escritorio actual: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "Configuración dos ficheiros"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "Configuración compartida co Files de Gnome"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Axustes diversos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "Tamaño das iconas de escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "Diminutas"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "Pequenas"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "Estándar"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "Grandes"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "Aliñamento das iconas novas"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "Recanto superior esquerdo"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "Recanto superior dereito"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "Recanto inferior esquerdo"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "Recanto inferior dereito"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 "Engadir iconas aos monitores secundarios primeiro, de estaren dispoñíbeis"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "Axustar iconas á grade"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 #, fuzzy
 msgid "Show desktop widgets"
 msgstr "Mostrar escritorio en arquivos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "Novo cartafol de escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "Configurar un novo cartafol para o escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Escoller"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "Restaurar o escritorio como ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "Restaurar o cartafol de escritorio por omisión"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "Restaurar"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "Realzar a grade suspensa"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "Engadir emblemas de información para ligazóns, cifrado"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "Usar texto escuro nas etiquetas das iconas"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "Mostrar o cartafol persoal no escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "Mostrar a icona do lixo no escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "Mostrar unidades externas no escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "Mostrar unidades de rede no escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Engadir novas unidades no lado oposto do escritorio"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "Acción para abrir elementos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "Un único clic"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "Clic duplo"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "Mostrar miniaturas das imaxes"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "Sempre"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "Só neste ordenador"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "Nunca"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "Mostrar un elemento de menú de contexto para eliminar permanentemente"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "Mostrar ficheiros ocultos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "Abrir cartafoles ao pasar o rato por riba"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "Sobre..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "Tradución"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr "Traducida por LibreTranslate. Usuario verificado e editado en Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "Editar traducións"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Comprobar, engadir ou corrixir a tradución no seu navegador web"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "Traducir"
 
@@ -477,9 +477,9 @@ msgstr ""
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Cancelar"
@@ -505,7 +505,7 @@ msgid "File name"
 msgstr "Nome do ficheiro"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "OK"
@@ -799,66 +799,42 @@ msgid "Switching to new Desktop..."
 msgstr "Mudar ao novo escritorio."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Desktop Icons"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 msgid "Back to Desktop"
 msgstr "Voltar ó principio"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "Engadir trebello"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "Comentarios en Frame Buffer Non está permitido escalar"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"Múltiples monitores con diferentes opcións de zoom, recomenda por monitor "
-"framebuffer escalando.\n"
-"\n"
-"Por favor, activa a configuración Mutter Dconf"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"Múltiples monitores con diferentes opcións de zoom.\n"
-"\n"
-"Activar por monitor framebuffer escalando en Mutter Dconf Configuración?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "Habilitar"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "Non se pode mostrar o escritorio"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -870,7 +846,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -882,33 +858,33 @@ msgstr ""
 "correcto"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "GNOME Ficheiros non atopados"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr ""
 "O GNOME A aplicación de ficheiros é necesaria por Gtk4 Desktop Icons NG."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "Non hai administrador de ficheiros por defecto"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Non hai ningunha aplicación que trate de \"inode/directorio\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Os ficheiros Gnome non están rexistrados como xestor de ficheiros"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -919,27 +895,27 @@ msgstr ""
 "Ver arquivos .desktop Instalación de ficheiros"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "Borrar a selección actual antes da nova busca"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "Atopar ficheiros no escritorio"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Novo Folder"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "Fracaso da creación"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "Non se pode crear cartafol"
 
@@ -1102,22 +1078,22 @@ msgid "Shell Menu…"
 msgstr "Shell Menu"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "Folder"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "Arquivo"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "O ficheiro de apertura fallou"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "out \"{fo}\""
 
@@ -1421,7 +1397,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName non pode abrir ficheiros deste tipo!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Consola"
 
@@ -1958,6 +1934,11 @@ msgid "Show<>Hide"
 msgstr "Mostrar <Hide"
 
 # MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "Habilitar"
+
+# MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
 msgid "Preferences"
 msgstr "Preferencias"
@@ -2195,7 +2176,34 @@ msgstr "Aplicación de usuario Shortcuts"
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
-msgstr "Eliminar os atallos de aplicación por defecto establecidos polo usuario"
+msgstr ""
+"Eliminar os atallos de aplicación por defecto establecidos polo usuario"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "Comentarios en Frame Buffer Non está permitido escalar"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "Múltiples monitores con diferentes opcións de zoom, recomenda por monitor "
+#~ "framebuffer escalando.\n"
+#~ "\n"
+#~ "Por favor, activa a configuración Mutter Dconf"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "Múltiples monitores con diferentes opcións de zoom.\n"
+#~ "\n"
+#~ "Activar por monitor framebuffer escalando en Mutter Dconf Configuración?"
 
 #~ msgid "User"
 #~ msgstr "Usuario"

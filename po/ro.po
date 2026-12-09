@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:25+0000\n"
 "Last-Translator: Anonymous <anonymous@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Romanian <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -83,7 +83,7 @@ msgstr "Fișiere"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "Tweaks"
 
@@ -113,214 +113,214 @@ msgid "Current Desktop: "
 msgstr "Biroul curent:"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "Configurări fișiere"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "Configurări comune fișierelor Gnome"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Diverse Tweaks"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "Dimensiune pictograme desktop"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "Minuscule"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "Mici"
 
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "Normale"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "Mari"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "Aliniere pictograme noi"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "Colțul din stânga sus"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "Colțul din dreapta sus"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "Colțul din stânga jos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "Colțul din dreapta jos"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 "Adăugați mai întâi icoane noi la Monitoarele secundare, dacă sunt disponibile"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "Snap iconițe în grilă"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "Widgeturi de pe desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "Dosar de birou nou"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "Setează un dosar nou pentru desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Alege"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "Setează biroul înapoi la ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "Restaurează dosarul de birou implicit"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "Restaurează"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "Evidențiază grila de picătură"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "Adaugă embleme de informații pentru link-uri, criptare"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "Utilizați textul închis în etichetele de pictogramă"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "Arată dosarul personal de pe birou"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "Arată pictograma gunoiului pe desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "Arată unități externe pe desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "Arată unități de rețea pe desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Adaugă unități noi în partea opusă a biroului"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "Acţiune pentru deschiderea elementelor"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "Click unic"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "Dublu click"
 
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "Arată miniaturi imagini"
 
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "Întotdeauna"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "Doar pe acest computer"
 
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "Niciodată"
 
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "Arată un meniu de context pentru ștergere definitivă"
 
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "Arată fișierele ascunse"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "Deschide folderele pe hover drag"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "Despre..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "Traducere"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -328,17 +328,17 @@ msgstr ""
 "Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "Editează traduceri"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Verificați, adăugați sau corectați traducerea în browserul dvs. web"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "Tradu"
 
@@ -370,7 +370,8 @@ msgstr "Eroare la modificarea aplicației implicite"
 # MT: LibreTranslate
 #: app/appChooser.js:178
 msgid "Error while setting {foo} as default application for {mimetype}"
-msgstr "Eroare în timpul setării {foo} ca aplicație implicită pentru {mimetype}"
+msgstr ""
+"Eroare în timpul setării {foo} ca aplicație implicită pentru {mimetype}"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:63
@@ -461,9 +462,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Anulează"
@@ -487,7 +488,7 @@ msgstr "Nume dosar"
 msgid "File name"
 msgstr "Nume fișier"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Ok"
@@ -507,8 +508,8 @@ msgid ""
 "To be able to work with compressed files, install file-roller and/or gir-1.2-"
 "gnomeAutoAr"
 msgstr ""
-"Pentru a putea lucra cu fișiere comprimate, instalați file-roller și/sau gir-"
-"1.2-gnome AutoAr"
+"Pentru a putea lucra cu fișiere comprimate, instalați file-roller și/sau "
+"gir-1.2-gnome AutoAr"
 
 # MT: LibreTranslate
 #: app/autoAr.js:207
@@ -778,67 +779,43 @@ msgid "Switching to new Desktop..."
 msgstr "Comutare pe noul birou..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Pictograme de birou"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "Actualizează biroul"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "Adaugă widget"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "Comment Scalarea nu este activată"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"Monitoare multiple cu diferite setări zoom, recomanda per monitor "
-"cadrubuffer scalare.\n"
-"\n"
-"Vă rugăm să activați în Mutter Dconf Setări"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"Monitor multiple cu diferite setări zoom.\n"
-"\n"
-"Activează scalarea pe monitor a ramelor în Mutter Dconf Setări?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "Activează"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "Nu pot arăta biroul"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -850,7 +827,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -861,34 +838,34 @@ msgstr ""
 "Verificați instalarea xdg-utils și setați dosarul de birou corect"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "GNOME Fișiere negăsit"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr ""
 "GNOME Aplicația fișierelor este necesară de către Gtk4 Desktop Icons NG."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "Nu există niciun administrator de fișiere implicit"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr ""
 "Nu există nicio aplicație care să se ocupe de tipul mime \"inode/dosar\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Fișierele Gnome nu sunt înregistrate ca manager de fișiere"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -899,25 +876,25 @@ msgstr ""
 "Verificați fișierele Gnome .desktop Instalare fișiere"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "Șterge selecția curentă înainte de o căutare nouă"
 
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "Caută fișiere pe Desktop"
 
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Director nou"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "Crearea dosarului a eșuat"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "Nu s- a putut crea dosarul"
 
@@ -1073,24 +1050,25 @@ msgid "Shell Menu…"
 msgstr "Shell Menu.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "Dosar"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "Fișier"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "Deschiderea fișierului a eșuat"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
-msgstr "Nu există nicio aplicație instalată pentru a deschide fișiere \"{fo}\"."
+msgstr ""
+"Nu există nicio aplicație instalată pentru a deschide fișiere \"{fo}\"."
 
 #: app/fileItemMenu.js:106
 msgid "New Folder with {0} item"
@@ -1370,7 +1348,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ nu poate deschide fișiere de acest tip!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Consolă"
 
@@ -1899,13 +1877,17 @@ msgstr "Afișează pictograme pe biroul GNOME"
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr ""
-"desktop;icoane;file;dosare;manager;aranjat;ascunde;arată;lansare;scurtături;"
+msgstr "desktop;icoane;file;dosare;manager;aranjat;ascunde;arată;lansare;scurtături;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "Arată < > Ascunde"
+
+# MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "Activează"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
@@ -2126,6 +2108,32 @@ msgstr "Scurtături aplicație utilizator"
 msgid "Override for default application shortcuts set by the User"
 msgstr ""
 "Override pentru comenzi rapide de aplicație implicită stabilite de utilizator"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "Comment Scalarea nu este activată"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "Monitoare multiple cu diferite setări zoom, recomanda per monitor "
+#~ "cadrubuffer scalare.\n"
+#~ "\n"
+#~ "Vă rugăm să activați în Mutter Dconf Setări"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "Monitor multiple cu diferite setări zoom.\n"
+#~ "\n"
+#~ "Activează scalarea pe monitor a ramelor în Mutter Dconf Setări?"
 
 #~ msgid "User"
 #~ msgstr "Utilizator"

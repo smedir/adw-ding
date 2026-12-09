@@ -13,7 +13,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:26+0000\n"
 "Last-Translator: anas agha <anasagha2001@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Arabic <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -84,7 +84,7 @@ msgid "Files"
 msgstr "الملفات"
 
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "تعديلات"
 
@@ -111,231 +111,231 @@ msgstr "مجلد سطح المكتب"
 msgid "Current Desktop: "
 msgstr "سطح المكتب الحالي: "
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "إعدادات الملفات"
 
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "الإعدادات المشتركة مع ملفات Gnome"
 
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "تطويعات متنوعة"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "حجم أيقونات سطح المكتب"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "صغير جداً"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "صغير"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "طبيعي"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "كبير"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "محاذاة الأيقونات الجديدة"
 
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "الزاوية العلوية اليسرى"
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "الزاوية العلوية اليمنى"
 
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "الزاوية السفلية اليسرى"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "الزاوية السفلية اليمنى"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "إضافة الأيقونات الجديدة للشاشات الثانويين أولاً، إذا كانت متاحة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "ضبط الأيقونات على الشبكة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "أظهر عناصر سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "مجلد سطح مكتب جديد"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "تهيئة ملف جديد لسطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "اختر"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "أعد تهيئة سطح مكتبك إلى ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "إستعد مجلد سطح المكتب الإفتراضي"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "إستعادة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "قم بتمييز شبكة الإسقاط"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr "إبقاء الودجات المثبتة أسفل نوافذ التطبيقات"
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr "ودجات مثبتة تفاعلية دون أن تغطي التطبيقات."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "إضافة شعارات معلومات للصلات والتشفير"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "استخدم نص أسود لأسماء الأيقونات"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "اعرض الملف الشخصي على سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "اعرض ايقونة سلة المحذوفات على سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "اعرض الأقراص الخارجية على سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "اعرض محركات شبكة على سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "أضِف المحركات جديدة إلى الجانب المقابل من سطح المكتب"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "الإجراء المتخذ لفتح الملف"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "نقرة واحدة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "النقر المزدوج"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "اعرض صورة مصغرة للصور"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "دائما"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "على هذا الحاسب فقط"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "أبداً"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "عرض بند في قائمةلسياق الملف لحذفه بصورة دائمة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "اظهر الملفات المخفية"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "افتح المجلد عند السحب ومرور المؤشر"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "حول..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "الترجمة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr "ترجمت الآلة باستخدام ليبر ترانسلت تحقق المستعمل وحرر على موقع ويبلت."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "تعديل الترجمة"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "تحقق أو أضف أو صحِّح الترجمة في متصفحك"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "ترجم"
 
@@ -462,9 +462,9 @@ msgstr ""
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "إلغاء"
@@ -489,7 +489,7 @@ msgid "File name"
 msgstr "اسم الملف"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "حسنا"
@@ -720,7 +720,8 @@ msgid ""
 "\n"
 "Edit the file to set the correct executable Program."
 msgstr ""
-"ملف سطح المكتب هذا فيه أخطاء أو يشير إلى برنامج بدون صلاحيات. لا يمكن تشغيله.\n"
+"ملف سطح المكتب هذا فيه أخطاء أو يشير إلى برنامج بدون صلاحيات. لا يمكن "
+"تشغيله.\n"
 "\n"
 "عدل الملف لوضع برنامج التنفيذ الصحيح."
 
@@ -779,66 +780,42 @@ msgid "Switching to new Desktop..."
 msgstr "جار التبديل إلى سطح مكتب جديد..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "أيقونات سطح المكتب"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 msgid "Back to Desktop"
 msgstr "الرجوع لسطح المكتب"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr "تبديل طبقة العنصر"
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "إضافة ودجة..."
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "تغيير حجم مخزن إطارات الشاشة غير مفعل"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"شاشات متعددة بإعدادات تكبير/تصغير مختلفة، يوصى بتغيير حجم إطار المخزن المؤقت "
-"لكل شاشة.\n"
-"\n"
-"يرجى تفعيل في إعدادات Mutter Dconf"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"شاشات متعددة مع اعدادات تكبير مختلفة\n"
-"\n"
-"تفعيل تغيير حجم إطار العرض لكل شاشة في إعدادات Mutter Dconf؟"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "تفعيل"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "لا يمكن عرض سطح المكتب"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -850,7 +827,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -861,32 +838,32 @@ msgstr ""
 "تحقق من تثبيت xdg-utils وقم بتهيئته لمجلد سطح المكتب الصحيح"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "لم يتم العثور على ملفات GNOME"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "ملفات تطبيقات GNOME لازمة لتشغيل Gtk4 Desktop Icons NG."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "لا يوجد مدير ملفات إفتراضي"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "لا يوجد تطبيق يتعامل مع mimetype \"inode/directory\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "ملفات Gnome غير مسجلة كمدير ملفات"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -897,27 +874,27 @@ msgstr ""
 "تحقق من ملفات Gnome . ملف تنصيب سطح المكتب"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "امسح خياراتك الحالية قبل بدء بحث جديد"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "إعثر على ملفات في سطح المكتب"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "مجلد جديد"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "فشل إنشاء المجلد"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "تعذر إنشاء المجلد"
 
@@ -1080,22 +1057,22 @@ msgid "Shell Menu…"
 msgstr "قائمة Shell…"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "مجلد"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "ملف"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "فشل فتح الملف"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "لا يوجد تطبيق مثبت لفتح ملفات \"{fo}\"."
 
@@ -1410,7 +1387,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ لا يمكن فتح ملفات من هذا النوع!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "Console"
 
@@ -1865,8 +1842,8 @@ msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
-"تقوم هذه الأداة، {widgetId}، بتشغيل عملية في الخلفية على جهاز الكمبيوتر الخاص "
-"بك.\n"
+"تقوم هذه الأداة، {widgetId}، بتشغيل عملية في الخلفية على جهاز الكمبيوتر "
+"الخاص بك.\n"
 "\n"
 
 #: app/widgetManager.js:3631
@@ -1926,7 +1903,8 @@ msgstr "\"${programName}\" غير متاح"
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
 msgstr ""
-"قم بتثبيت \"${programName}\" لتمكين أيقونات سطح المكتب من تنفيذ هذه الإجراءات."
+"قم بتثبيت \"${programName}\" لتمكين أيقونات سطح المكتب من تنفيذ هذه "
+"الإجراءات."
 
 # MT: LibreTranslate
 #: app/utils/desktopFolderUtils.js:84
@@ -1980,6 +1958,11 @@ msgstr "سطح مكتب;أيقونات;ملفات;مجلدات;مدير;ترتي
 #: data/com.desktop.ding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "عرض<>إخفاء"
+
+# MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "تفعيل"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
@@ -2076,8 +2059,8 @@ msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
 msgstr ""
-"عند القيام بعملية السح والإفلات, يحدد هذا العنصر المكان في الشبكة حيث سيتم وضع "
-"الرمز بمستطيل شبه شفاف."
+"عند القيام بعملية السح والإفلات, يحدد هذا العنصر المكان في الشبكة حيث سيتم "
+"وضع الرمز بمستطيل شبه شفاف."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
@@ -2222,6 +2205,32 @@ msgstr "اختصارات تطبيق المستخدم"
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "عدل اختصارات التطبيقات الافتراضية التي حددها المستخدم"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "تغيير حجم مخزن إطارات الشاشة غير مفعل"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "شاشات متعددة بإعدادات تكبير/تصغير مختلفة، يوصى بتغيير حجم إطار المخزن "
+#~ "المؤقت لكل شاشة.\n"
+#~ "\n"
+#~ "يرجى تفعيل في إعدادات Mutter Dconf"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "شاشات متعددة مع اعدادات تكبير مختلفة\n"
+#~ "\n"
+#~ "تفعيل تغيير حجم إطار العرض لكل شاشة في إعدادات Mutter Dconf؟"
 
 #~ msgid "User"
 #~ msgstr "مستخدم"

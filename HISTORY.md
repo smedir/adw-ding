@@ -1,4 +1,21 @@
 # History of versions #
+* Adw Version 100.33 for Gnome 50, 51
+ * Animation improvements, including icon animation on margin changes, re-arrangement, stacking, unstacking and stack expansion/contraction. (Sundeep Mediratta)
+ * Cross monitor icon animation. (Sundeep Mediratta)
+ * Every save now prunes missing fileItems from layouts.json for that layout preventing unbounded growth. (Sundeep Mediratta)
+ * Read, update physical vs logical layout mode from Mutter directly and use it to calculate geometry directly instead of deducing it from St. (Sundeep Mediratta)
+ * Mutter defaults to logical mode now, remove the experiment framebuffer key gsettings toggle that has been depreciated. (Sundeep Mediratta)
+ * Coalesce multiple margin changes from mutter for dock moves for 450 ms to prevent transient intermediate desktop geometries. (Sundeep Mediratta)
+ * Fix, Process desktop folder file changes qued during redraw, these could be missed by old code. (Sundeep Mediratta)
+ * Fix Media widget artwork, and reset counter fix. (Sundeep Mediratta)
+ * Fix stacked widgets not showing icons on unstacking. (Sundeep Mediratta)
+ * Fix fallback monitor distance calculation by taking vertical distance into account as well. (Sundeep Mediratta)
+ * Fix file drop regression onto trash and fileItems. (Sundeep Mediratta)
+ * Fix stale desktop folder showing in preferences and right click menu. (Sundeep Mediratta)
+ * Fix folder redraw could hold the desktop update queue indefinitely in stacked mode. (Sundeep Mediratta)
+ * Weblate translations. (Weblate authors)
+ * Upated History.md, documentation, readme, app release notes and metadata.json.
+
 * Adw Version 100.32 for Gnome 50, 51
   * Fix progressive distortion of desktop icon arrangements during repeated dock, margin, and icon-size changes by preserving a stable reference layout for each monitor configuration. (Sundeep Mediratta)
   * Preserve deliberate icon moves and arrangements across automatic adaptations, and restore the saved arrangement when returning to a known configuration. (Sundeep Mediratta)

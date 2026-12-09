@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:26+0000\n"
 "Last-Translator: Anonymous <anonymous@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Hindi <https://hosted.weblate.org/projects/gtk4-desktop-icons-"
@@ -84,7 +84,7 @@ msgstr "फ़ाइलें"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "Tweaks"
 
@@ -114,227 +114,227 @@ msgid "Current Desktop: "
 msgstr "वर्तमान डेस्कटॉप:"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "फ़ाइल सेटिंग"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "सेटिंग Gnome फ़ाइलें के साथ साझा"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "Miscellaneous Tweaks"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "डेस्कटॉप आइकन के लिए आकार"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "टिनी"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "छोटा"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "मानक"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "बड़ा"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "नए आइकन संरेखण"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "शीर्ष बाएं कोने"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "शीर्ष दाहिने कोने"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "नीचे बाएं कोने"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "नीचे दाहिने कोने"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "पहले माध्यमिक मॉनिटर्स के लिए नए आइकन जोड़ें, यदि उपलब्ध हो, तो"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "ग्रिड के लिए स्नैप आइकन"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 #, fuzzy
 msgid "Show desktop widgets"
 msgstr "फ़ाइलों में डेस्कटॉप दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "नया डेस्कटॉप फ़ोल्डर"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "डेस्कटॉप के लिए एक नया फ़ोल्डर सेट करें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "चुनें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "डेस्कटॉप को वापस सेट करें ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "डिफ़ॉल्ट डेस्कटॉप फ़ोल्डर पुनर्स्थापित करें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "पुनर्स्थापित करें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "ड्रॉप ग्रिड को हाइलाइट करें"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "लिंक, एन्क्रिप्शन के लिए जानकारी प्रतीक जोड़ें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "आइकन लेबल में डार्क टेक्स्ट का उपयोग करें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "डेस्कटॉप पर व्यक्तिगत फ़ोल्डर दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "डेस्कटॉप पर ट्रैश आइकन दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "डेस्कटॉप पर बाहरी ड्राइव दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "डेस्कटॉप पर नेटवर्क ड्राइव दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "डेस्कटॉप के विपरीत पक्ष में नए ड्राइव जोड़ें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "आइटम खोलने के लिए कार्रवाई"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "सिंगल क्लिक"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "डबल क्लिक"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "छवि थंबनेल दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "हमेशा"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "केवल इस कंप्यूटर पर"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "कभी नहीं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "स्थायी रूप से हटाने के लिए एक संदर्भ मेनू आइटम दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "छिपी हुई फ़ाइलें दिखाएं"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "ड्रैग होवर पर फ़ोल्डर खोलें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "अनुवाद"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -342,17 +342,17 @@ msgstr ""
 "संपादित करते हैं।."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "संपादन अनुवाद"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "अपने वेब ब्राउज़र में अनुवाद सत्यापित करें, जोड़ें या सही करें"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "अनुवाद"
 
@@ -384,8 +384,7 @@ msgstr "डिफ़ॉल्ट एप्लिकेशन बदलने म
 # MT: LibreTranslate
 #: app/appChooser.js:178
 msgid "Error while setting {foo} as default application for {mimetype}"
-msgstr ""
-"सेटिंग करते समय त्रुटि {foo} {mimetype} के लिए डिफ़ॉल्ट आवेदन के रूप में"
+msgstr "सेटिंग करते समय त्रुटि {foo} {mimetype} के लिए डिफ़ॉल्ट आवेदन के रूप में"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:63
@@ -477,9 +476,9 @@ msgstr ""
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "रद्द करना"
@@ -505,7 +504,7 @@ msgid "File name"
 msgstr "फाईल का नाम"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "ठीक"
@@ -566,8 +565,7 @@ msgstr "निष्कर्षण पूरा"
 
 #: app/autoAr.js:450
 msgid "Extracting '${fullPathFile}' has been completed."
-msgstr ""
-"'${fullPathFile}'] को निकालने के लिए उपयोगकर्ता द्वारा रद्द कर दिया गया है।।"
+msgstr "'${fullPathFile}'] को निकालने के लिए उपयोगकर्ता द्वारा रद्द कर दिया गया है।।"
 
 # MT: LibreTranslate
 #: app/autoAr.js:456
@@ -577,8 +575,7 @@ msgstr "निष्कर्षण रद्द"
 # MT: LibreTranslate
 #: app/autoAr.js:457
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
-msgstr ""
-"'${fullPathFile}'] को निकालने के लिए उपयोगकर्ता द्वारा रद्द कर दिया गया है।."
+msgstr "'${fullPathFile}'] को निकालने के लिए उपयोगकर्ता द्वारा रद्द कर दिया गया है।."
 
 # MT: LibreTranslate
 #: app/autoAr.js:467
@@ -739,8 +736,8 @@ msgid ""
 "\n"
 "Edit the file to set the correct executable Program."
 msgstr ""
-"इस .desktop फ़ाइल में त्रुटियां होती हैं या अनुमति के बिना किसी प्रोग्राम को इंगित करती हैं"
-"। इसे निष्पादित नहीं किया जा सकता है।\n"
+"इस .desktop फ़ाइल में त्रुटियां होती हैं या अनुमति के बिना किसी प्रोग्राम को इंगित करती "
+"हैं। इसे निष्पादित नहीं किया जा सकता है।\n"
 "\n"
 "फ़ाइल को सही निष्पादन योग्य प्रोग्राम सेट करने के लिए संपादित करें।."
 
@@ -800,66 +797,43 @@ msgid "Switching to new Desktop..."
 msgstr "नए डेस्कटॉप पर स्विच..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "डेस्कटॉप प्रतीक"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "डेस्कटॉप अद्यतन"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "विजेट जोड़ें"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "मॉनिटर फ्रेम बफर स्केलिंग सक्षम नहीं है"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"विभिन्न ज़ूम सेटिंग्स के साथ एकाधिक मॉनिटर, मॉनिटर फ्रेमबफर स्केलिंग के अनुसार सलाह देते हैं।\n"
-"\n"
-"कृपया Mutter Dconf सेटिंग्स में सक्षम करें"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"विभिन्न ज़ूम सेटिंग्स के साथ एकाधिक मॉनिटर।\n"
-"\n"
-"Mutter Dconf सेटिंग्स में मॉनिटर फ्रेमबफ़र स्केलिंग प्रति सक्षम?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "सक्षम"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "डेस्कटॉप नहीं दिखा सकते"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -871,7 +845,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -882,32 +856,32 @@ msgstr ""
 "अपने xdg-utils स्थापना की जाँच करें और सही डेस्कटॉप फ़ोल्डर सेट करें"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "ज्ञान फ़ाइल नहीं मिली"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "GNOME Gtk4 डेस्कटॉप प्रतीक NG द्वारा फ़ाइलें आवेदन की आवश्यकता है।."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "कोई डिफ़ॉल्ट फ़ाइल प्रबंधक नहीं है"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "वहाँ कोई आवेदन है कि mimetype \"inode/directory\" संभालती है"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome Files एक फ़ाइल प्रबंधक के रूप में पंजीकृत नहीं है"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -918,27 +892,27 @@ msgstr ""
 "Gnome Files.desktop फ़ाइल स्थापना"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "नई खोज से पहले वर्तमान चयन को साफ़ करें"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "डेस्कटॉप पर फ़ाइलें खोजें"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "नया फ़ोल्डर"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "फ़ोल्डर निर्माण विफल"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "फ़ोल्डर नहीं बना सकता"
 
@@ -1101,22 +1075,22 @@ msgid "Shell Menu…"
 msgstr "शैल मेनू.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "फ़ोल्डर"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "फ़ाइल"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "खोलने वाली फाइल विफल"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "\"{fo}\"] फ़ाइलें खोलने के लिए कोई आवेदन स्थापित नहीं है।."
 
@@ -1334,8 +1308,7 @@ msgstr "निर्देशिका ईमेल नहीं कर सक�
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1024
 msgid "Selection includes a Directory, compress to a .zip file first?"
-msgstr ""
-"चयन में एक निर्देशिका शामिल है, जो पहले एक .zip फ़ाइल को संपीड़ित करती है?"
+msgstr "चयन में एक निर्देशिका शामिल है, जो पहले एक .zip फ़ाइल को संपीड़ित करती है?"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1050 app/fileItemMenu.js:1081 app/fileItemMenu.js:1098
@@ -1420,7 +1393,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ इस प्रकार की फ़ाइलों को नहीं खोल सकता!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "कंसोल"
 
@@ -1951,13 +1924,17 @@ msgstr "GNOME डेस्कटॉप पर आइकन प्रदर्श
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr ""
-"डेस्कटॉप; आइकन; फ़ाइल्स; फ़ोल्डर्स; प्रबंधक; व्यवस्था; छिपाना; शो; लांचर; छोटा;"
+msgstr "डेस्कटॉप; आइकन; फ़ाइल्स; फ़ोल्डर्स; प्रबंधक; व्यवस्था; छिपाना; शो; लांचर; छोटा;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "प्रदर्शन"
+
+# MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "सक्षम"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
@@ -2039,8 +2016,7 @@ msgstr "स्क्रीन के विपरीत पक्ष में �
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
-msgstr ""
-"जब डेस्कटॉप पर ड्राइव और वॉल्यूम जोड़ते हैं, तो उन्हें स्क्रीन के विपरीत पक्ष में जोड़ें।."
+msgstr "जब डेस्कटॉप पर ड्राइव और वॉल्यूम जोड़ते हैं, तो उन्हें स्क्रीन के विपरीत पक्ष में जोड़ें।."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
@@ -2195,8 +2171,33 @@ msgstr "उपयोगकर्ता अनुप्रयोग शॉर्�
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
-msgstr ""
-"उपयोगकर्ता द्वारा निर्धारित डिफ़ॉल्ट अनुप्रयोग शॉर्टकट के लिए ओवरराइड करें"
+msgstr "उपयोगकर्ता द्वारा निर्धारित डिफ़ॉल्ट अनुप्रयोग शॉर्टकट के लिए ओवरराइड करें"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "मॉनिटर फ्रेम बफर स्केलिंग सक्षम नहीं है"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "विभिन्न ज़ूम सेटिंग्स के साथ एकाधिक मॉनिटर, मॉनिटर फ्रेमबफर स्केलिंग के अनुसार सलाह देते "
+#~ "हैं।\n"
+#~ "\n"
+#~ "कृपया Mutter Dconf सेटिंग्स में सक्षम करें"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "विभिन्न ज़ूम सेटिंग्स के साथ एकाधिक मॉनिटर।\n"
+#~ "\n"
+#~ "Mutter Dconf सेटिंग्स में मॉनिटर फ्रेमबफ़र स्केलिंग प्रति सक्षम?"
 
 #~ msgid "User"
 #~ msgstr "उपयोगकर्ता"

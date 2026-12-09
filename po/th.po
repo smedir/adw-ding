@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-08 09:48-0500\n"
 "PO-Revision-Date: 2026-12-03 12:26+0000\n"
 "Last-Translator: Anonymous <anonymous@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Thai <https://hosted.weblate.org/projects/gtk4-desktop-icons-"
@@ -84,7 +84,7 @@ msgstr "แฟ้ม"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:694
 msgid "Tweaks"
 msgstr "ต. ค"
 
@@ -114,242 +114,242 @@ msgid "Current Desktop: "
 msgstr "พื้นที่ทํางานปัจจุบัน:"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:687
 msgid "Files Settings"
 msgstr "ตั้งค่าแฟ้ม"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:688
 msgid "Settings shared with Gnome Files"
 msgstr "ตั้งค่าที่ใช้ร่วมกันกับแฟ้มของ Gnome"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:695
 msgid "Miscellaneous Tweaks"
 msgstr "เบ็ดเตล็ด ต. ค"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:719
 msgid "Size for the desktop icons"
 msgstr "ขนาดของไอคอนบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:721
 msgid "Tiny"
 msgstr "เล็ก"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:722
 msgid "Small"
 msgstr "เล็ก"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:723
 msgid "Standard"
 msgstr "มาตรฐาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:724
 msgid "Large"
 msgstr "ใหญ่"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:730
 msgid "New icons alignment"
 msgstr "การจัดวางไอคอนใหม่"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:732
 msgid "Top left corner"
 msgstr "มุมบนซ้าย"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:733
 msgid "Top right corner"
 msgstr "มุมบนขวา"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom left corner"
 msgstr "มุมล่างซ้าย"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:735
 msgid "Bottom right corner"
 msgstr "มุมล่างขวา"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:741
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "เพิ่มไอคอนใหม่ไปยังจอภาพตัวที่สองก่อน หากมี"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:745
 msgid "Snap icons to grid"
 msgstr "จับภาพไอคอนไปยังแนวตาราง"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:751
 msgid "Show desktop widgets"
 msgstr "วิดเจ็ตเดสก์ท็อป"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:756
 msgid "New Desktop Folder"
 msgstr "สร้างโฟลเดอร์พื้นที่ทํางานใหม่"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:757
 msgid "Set a new folder for the desktop"
 msgstr "ตั้งค่าโฟลเดอร์ใหม่สําหรับพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:758 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "เลือก"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:763
 msgid "Set Desktop back to ~/"
 msgstr "ตั้งพื้นที่ทํางานใหม่เป็น ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:765
 msgid "Restore Default Desktop Folder"
 msgstr "เรียกคืนโฟลเดอร์ปริยายของพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:767
 msgid "Restore"
 msgstr "เรียกคืนข้อมูล"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:776
 msgid "Highlight the drop grid"
 msgstr "เน้นเส้นตารางวาง"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:786
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:788
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:804
 msgid "Add information emblems for links, encryption"
 msgstr "เพิ่มเครื่องหมายข้อมูลสําหรับลิงก์, การเข้ารหัส"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:808
 msgid "Use dark text in icon labels"
 msgstr "ใช้ข้อความเข้มในส่วนป้ายของไอคอน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:813
 msgid "Show the personal folder on the desktop"
 msgstr "แสดงโฟลเดอร์ส่วนตัวบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:818
 msgid "Show the trash icon on the desktop"
 msgstr "แสดงไอคอนถังขยะบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:823
 msgid "Show external drives on the desktop"
 msgstr "แสดงไดรฟ์ภายนอกบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:828
 msgid "Show network drives on the desktop"
 msgstr "แสดงไดรฟ์เครือข่ายบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:833
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "เพิ่มไดรว์ใหม่ไปยังด้านตรงข้ามของพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:838
 msgid "Action to Open Items"
 msgstr "การกระทําเพื่อเปิดรายการ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:840
 msgid "Single click"
 msgstr "คลิกหนึ่งครั้ง"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:841
 msgid "Double click"
 msgstr "ดับเบิลคลิก"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:846
 msgid "Show image thumbnails"
 msgstr "แสดงภาพตัวอย่างของภาพ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:848
 msgid "Always"
 msgstr "เสมอ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:849
 msgid "On this computer only"
 msgstr "บนคอมพิวเตอร์นี้เท่านั้น"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:850
 msgid "Never"
 msgstr "ไม่เลย"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:855
 msgid "Show a context menu item to delete permanently"
 msgstr "แสดงรายการเมนูคลิกขวาเพื่อลบอย่างถาวร"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:860
 msgid "Show hidden files"
 msgstr "แสดงแฟ้มที่ซ่อนไว้"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:865
 msgid "Open folders on drag hover"
 msgstr "เปิดโฟลเดอร์เมื่อเคลื่อนเมาส์ชี้"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:869
 msgid "About..."
 msgstr "เกี่ยวกับ..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:882
 msgid "Translation"
 msgstr "แปล"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:883
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr "เครื่องถูกแปลโดยใช้ LibreTranslate ผู้ใช้ตรวจสอบและแก้ไขหน้าเว็บ."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:888
 msgid "Edit Translations"
 msgstr "แก้ไขการแปลภาษา"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:889
 msgid "Verify, add or correct translation in your web browser"
 msgstr "ตรวจสอบเพิ่มเติมหรือที่ถูกต้องในเว็บเบราว์เซอร์ของคุณ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:890
 msgid "Translate"
 msgstr "แปล"
 
@@ -473,9 +473,9 @@ msgstr ""
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
+#: app/desktopDropOperations.js:247 app/desktopManager.js:1352
+#: app/fileItemMenu.js:973 app/fileItemMenu.js:1026 app/showErrorPopup.js:49
+#: app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "ยกเลิก"
@@ -501,7 +501,7 @@ msgid "File name"
 msgstr "ชื่อแฟ้ม"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1350
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "โอเค"
@@ -521,8 +521,7 @@ msgstr "อัตโนมัติ ไม่ได้ติดตั้งอ�
 msgid ""
 "To be able to work with compressed files, install file-roller and/or gir-1.2-"
 "gnomeAutoAr"
-msgstr ""
-"เพื่อจะสามารถทํางานกับแฟ้มบีบอัดได้ ติดตั้งตัวรับแฟ้มและ/หรือ gir-1.2-gnome อัตโนมัติ"
+msgstr "เพื่อจะสามารถทํางานกับแฟ้มบีบอัดได้ ติดตั้งตัวรับแฟ้มและ/หรือ gir-1.2-gnome อัตโนมัติ"
 
 # MT: LibreTranslate
 #: app/autoAr.js:207
@@ -713,11 +712,11 @@ msgid ""
 "Please check the permissions of this Desktop Folder, and make sure it is not "
 "writable by others."
 msgstr ""
-"ไม่สามารถเรียกแฟ้ม .deskop จากพื้นที่ทํางานนี้ได้ เนื่องจากโฟลเดอร์ของพื้นที่ทํางานนั้นเขียนได้โดยผู้ใ"
-"ช้อื่น\n"
+"ไม่สามารถเรียกแฟ้ม .deskop จากพื้นที่ทํางานนี้ได้ "
+"เนื่องจากโฟลเดอร์ของพื้นที่ทํางานนั้นเขียนได้โดยผู้ใช้อื่น\n"
 "\n"
-"โปรดตรวจสอบสิทธิ์ที่อนุญาตของโฟลเดอร์พื้นที่ทํางานนี้ และตรวจสอบให้แน่ใจว่ามันไม่สามารถเขียนได้โดย"
-"ผู้อื่น."
+"โปรดตรวจสอบสิทธิ์ที่อนุญาตของโฟลเดอร์พื้นที่ทํางานนี้ "
+"และตรวจสอบให้แน่ใจว่ามันไม่สามารถเขียนได้โดยผู้อื่น."
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:152
@@ -732,8 +731,8 @@ msgid ""
 "\n"
 "Edit the file to set the correct executable Program."
 msgstr ""
-"แฟ้ม .dektop นี้ มีข้อผิดพลาดหรือชี้ไปยังโปรแกรมโดยไม่มีสิทธิ์ในการใช้งาน มันไม่สามารถดําเนินการไ"
-"ด้\n"
+"แฟ้ม .dektop นี้ มีข้อผิดพลาดหรือชี้ไปยังโปรแกรมโดยไม่มีสิทธิ์ในการใช้งาน "
+"มันไม่สามารถดําเนินการได้\n"
 "\n"
 "แก้ไขแฟ้มเพื่อตั้งค่าโปรแกรมประมวลผลที่ถูกต้อง."
 
@@ -793,67 +792,43 @@ msgid "Switching to new Desktop..."
 msgstr "สลับไปยังพื้นที่ทํางานใหม่..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:81 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "ไอคอนของพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2145
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "ปรับปรุงพื้นที่ทํางาน"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2146 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2147
 msgid "Add Widget..."
 msgstr "เพิ่มวิดเจ็ต"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "เฟรมบัฟเฟอร์ของจอภาพ การไล่ระดับสี"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:254
-msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+#: app/desktopManager.js:291
+msgid "Fractional scaling is unavailable"
 msgstr ""
-"จอภาพหลายจอที่มีการตั้งค่าการย่อ/ ขยายที่แตกต่างกัน ควรใช้ค่าแต่ละจอในการปรับขนาดเฟรมบัฟเฟอ"
-"ร์\n"
-"\n"
-"โปรดเปิดใช้ในการตั้งค่า Mutter Dconf"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:265
+#: app/desktopManager.js:292
 msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"หลายจอภาพที่มีการตั้งค่าการย่อ/ ขยายที่แตกต่างกัน\n"
-"\n"
-"เปิดใช้การปรับขนาดเฟรมบัฟเฟอร์ของจอภาพในการตั้งค่า Mutter Dconf หรือไม่?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
-msgid "Enable"
-msgstr "เปิด"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:301 app/desktopManager.js:311
 msgid "Can Not Show the Desktop"
 msgstr "ไม่สามารถแสดงพื้นที่ทํางาน"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:303
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -865,7 +840,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:313
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -873,33 +848,32 @@ msgid ""
 msgstr "out {desktop}"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:324
 msgid "GNOME Files not found"
 msgstr "ขนาดของ GNOME ไม่พบแฟ้ม"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:325
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
-msgstr ""
-"จุด เริ่ม ต้น โปรแกรมของแฟ้มนั้น ต้องการใช้ภาพไอคอนพื้นที่ทํางานแบบ Gtk4."
+msgstr "จุด เริ่ม ต้น โปรแกรมของแฟ้มนั้น ต้องการใช้ภาพไอคอนพื้นที่ทํางานแบบ Gtk4."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:332
 msgid "There is no default File Manager"
 msgstr "ไม่มีตัวจัดการแฟ้มปริยาย"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:333
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "ไม่มีโปรแกรมที่จัดการประเภท mime ของแฟ้ม \"inode/ directory\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:340
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "แฟ้ม Gnome ไม่ได้ลงทะเบียนเป็นเครื่องมือจัดการแฟ้ม"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:341
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -910,27 +884,27 @@ msgstr ""
 "Check file.desktop การติดตั้งแฟ้ม"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:467
 msgid "Clear current selection before new search"
 msgstr "ล้างการเลือกปัจจุบันก่อนการค้นหาใหม่"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1354
 msgid "Find Files on Desktop"
 msgstr "ค้นหาแฟ้มบนพื้นที่ทํางาน"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1677 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "สร้างโฟลเดอร์ใหม่"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1704
 msgid "Folder Creation Failed"
 msgstr "การสร้างโฟลเดอร์ล้มเหลว"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1705
 msgid "Could not create folder"
 msgstr "ไม่สามารถสร้างโฟลเดอร์ได้"
 
@@ -1093,22 +1067,22 @@ msgid "Shell Menu…"
 msgstr "เมนูเชลล์.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:115
 msgid "Folder"
 msgstr "โฟลเดอร์"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:116
 msgid "File"
 msgstr "แฟ้ม"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:339
 msgid "Opening File Failed"
 msgstr "การเปิดแฟ้มล้มเหลว"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:345
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "ยังไม่มีการติดตั้งโปรแกรมที่จะเปิดใช้แฟ้ม \"{fo}\"."
 
@@ -1408,7 +1382,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName ไม่สามารถเปิดแฟ้มประเภทนี้ได้!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1053
 msgid "Console"
 msgstr "คอนโซล"
 
@@ -1888,8 +1862,7 @@ msgstr "\"${programName}\" ไม่มี"
 #: app/utils/dbusUtils.js:70
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
-msgstr ""
-"ติดตั้ง \"${programName}\" เพื่อเปิดใช้งานไอคอนของพื้นที่ทํางานที่จะใช้การกระทําเหล่านี้."
+msgstr "ติดตั้ง \"${programName}\" เพื่อเปิดใช้งานไอคอนของพื้นที่ทํางานที่จะใช้การกระทําเหล่านี้."
 
 # MT: LibreTranslate
 #: app/utils/desktopFolderUtils.js:84
@@ -1944,6 +1917,11 @@ msgstr ""
 #: data/com.desktop.ding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "แสดง </ Hide"
+
+# MT: LibreTranslate
+#: data/com.desktop.ding.desktop.in:25
+msgid "Enable"
+msgstr "เปิด"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:33
@@ -2025,8 +2003,7 @@ msgstr "เพิ่มไดรว์ใหม่ไปยังด้านต
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
-msgstr ""
-"เมื่อเพิ่มไดรฟ์และปริมาตรไปยังพื้นที่ทํางาน ให้เพิ่มเข้าไปที่ฝั่งตรงข้ามของหน้าจอ."
+msgstr "เมื่อเพิ่มไดรฟ์และปริมาตรไปยังพื้นที่ทํางาน ให้เพิ่มเข้าไปที่ฝั่งตรงข้ามของหน้าจอ."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
@@ -2039,8 +2016,8 @@ msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
 msgstr ""
-"เมื่อทําปฏิบัติการ Drag'n'Drap' ทําเครื่องหมายสถานที่ในตารางที่ไอคอนจะถูกวางด้วยสี่เหลี่ยมกึ่งโปร่ง"
-"ใส."
+"เมื่อทําปฏิบัติการ Drag'n'Drap' "
+"ทําเครื่องหมายสถานที่ในตารางที่ไอคอนจะถูกวางด้วยสี่เหลี่ยมกึ่งโปร่งใส."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
@@ -2053,8 +2030,8 @@ msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
 msgstr ""
-"เมื่อมีการจัดเรียงไอคอนบนพื้นที่ทํางาน ให้เรียงลําดับและเปลี่ยนตําแหน่งของบ้าน, ทิ้งลงถังขยะ และติดตั้"
-"งเครือข่าย หรือไดรฟ์ภายนอก"
+"เมื่อมีการจัดเรียงไอคอนบนพื้นที่ทํางาน ให้เรียงลําดับและเปลี่ยนตําแหน่งของบ้าน, ทิ้งลงถังขยะ "
+"และติดตั้งเครือข่าย หรือไดรฟ์ภายนอก"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
@@ -2177,6 +2154,32 @@ msgstr "ปุ่มพิมพ์ลัดของโปรแกรมขอ
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "แทนที่ปุ่มพิมพ์ลัดปริยายของโปรแกรมที่ตั้งโดยผู้ใช้"
+
+# MT: LibreTranslate
+#~ msgid "Monitor Frame Buffer Scaling is not enabled"
+#~ msgstr "เฟรมบัฟเฟอร์ของจอภาพ การไล่ระดับสี"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings, recommend per monitor "
+#~ "framebuffer scaling.\n"
+#~ "\n"
+#~ "Please enable in Mutter Dconf Settings"
+#~ msgstr ""
+#~ "จอภาพหลายจอที่มีการตั้งค่าการย่อ/ ขยายที่แตกต่างกัน "
+#~ "ควรใช้ค่าแต่ละจอในการปรับขนาดเฟรมบัฟเฟอร์\n"
+#~ "\n"
+#~ "โปรดเปิดใช้ในการตั้งค่า Mutter Dconf"
+
+# MT: LibreTranslate
+#~ msgid ""
+#~ "Multiple monitors with different zoom settings.\n"
+#~ "\n"
+#~ "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
+#~ msgstr ""
+#~ "หลายจอภาพที่มีการตั้งค่าการย่อ/ ขยายที่แตกต่างกัน\n"
+#~ "\n"
+#~ "เปิดใช้การปรับขนาดเฟรมบัฟเฟอร์ของจอภาพในการตั้งค่า Mutter Dconf หรือไม่?"
 
 #~ msgid "User"
 #~ msgstr "ผู้ใช้"
