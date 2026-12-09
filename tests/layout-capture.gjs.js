@@ -1892,12 +1892,22 @@ const desktop = {
         }
         combinedEvents.push('show-starting-snapshots');
     },
-    startRelayoutGlide({icons: iconItems, widgets: widgetItems}) {
+    prepareRelayoutGlide(items) {
+        return items;
+    },
+    prepareRelayoutOverlay({icons: iconItems, widgets: widgetItems}) {
         transitions = iconItems;
         widgetGlides = widgetItems;
         glideIsRunning = iconItems.some(({moves}) => moves) ||
             widgetItems.some(({moves}) => moves);
         combinedEvents.push('start-glide');
+    },
+    get hasRelayoutOverlay() {
+        return glideIsRunning;
+    },
+    setRelayoutGlideProgress() {},
+    createRelayoutGlideAnimation() {
+        return {connect() {}, play() {}, pause() {}};
     },
     _drawArea: {
         async waitForNextSnapshot() {
@@ -1955,6 +1965,7 @@ for (const method of [
     '_clearResizeAndPlaceDesktop',
     '_showStartingSnapshots',
     '_startRelayoutGlides',
+    '_prepareSharedGlideItems',
     '_finishRelayoutGlides',
     '_captureStartingSnapshots',
     '_mergeRelayoutSnapshots',
@@ -2020,7 +2031,125 @@ assert(newIconItems[0]?.node === newIconNode,
 assert(collectGlideItems.call({_captureRenderNode: () => null}, [newIcon]) ===
     null, 'A missing actor render node did not stop overlay preparation');
 
+const prepareRelayoutGlide = loadMethod(
+    'app/desktopGrid.js', 'prepareRelayoutGlide'
+);
+let glideImageCaptures = 0;
+const preparedGlide = prepareRelayoutGlide.call({
+    _collectGlideItems: collectGlideItems,
+    _captureRenderNode() {
+        glideImageCaptures++;
+        return newIconNode;
+    },
+}, {icons: [{...moving, actor: newIconActor}, newIcon], widgets: []});
+assert(glideImageCaptures === 1 &&
+    preparedGlide.icons[0].node === moving.node &&
+    preparedGlide.icons[1].node === newIconNode,
+'Glide preparation did not reuse captured images and capture only new ones');
+assert(preparedGlide.icons[0].desktop === moving.desktop &&
+    preparedGlide.icons[0].moves === moving.moves &&
+    preparedGlide.icons[0].from === moving.from &&
+    preparedGlide.icons[0].to === moving.to &&
+    !('actor' in preparedGlide.icons[0]),
+'Prepared glide lost transition metadata or retained a live actor');
+assert(prepareRelayoutGlide.call({
+    _collectGlideItems: collectGlideItems,
+    _captureRenderNode: () => null,
+}, {icons: [newIcon], widgets: []}) === null,
+'Missing image did not reject the prepared glide');
+
 print('Margin redisplay and widget affine placement order passed');
+
+const selectGlideItems = loadMethod('app/desktopGrid.js', '_selectGlideItems');
+const hasRelayoutOverlay = loadMethod('app/desktopGrid.js', 'get hasRelayoutOverlay');
+let sharedProgress;
+let sharedDone;
+let clockCount = 0;
+let sharedClockPaused = false;
+let sharedImageCaptures = 0;
+const sharedNode = {};
+const crossMonitorDesktops = [-100, 0, 100, 300].map(x => ({
+    _x: x, _y: 0, _windowWidth: 100, _windowHeight: 100,
+    _relayoutOverlay: {
+        get_mapped: () => true,
+        setItemsToDraw(items) {
+            this.items = items;
+        },
+        setGlideProgress(progress) {
+            this.progress = progress;
+        },
+    },
+    _selectGlideItems: selectGlideItems,
+    _collectGlideItems: collectGlideItems,
+    prepareRelayoutGlide,
+    prepareRelayoutOverlay: loadMethod('app/desktopGrid.js', 'prepareRelayoutOverlay'),
+    get hasRelayoutOverlay() {
+        return hasRelayoutOverlay.call(this);
+    },
+    setRelayoutGlideProgress: loadMethod(
+        'app/desktopGrid.js', 'setRelayoutGlideProgress'
+    ),
+    _captureRenderNode() {
+        sharedImageCaptures++;
+        return sharedNode;
+    },
+    finishRelayoutGlide() {
+        this.finished = true;
+        this._relayoutOverlay = null;
+    },
+    createRelayoutGlideAnimation(onProgress) {
+        clockCount++;
+        sharedProgress = onProgress;
+        return {
+            connect(_signal, onDone) {
+                sharedDone = onDone;
+            },
+            play() {},
+            pause() {
+                sharedClockPaused = true;
+            },
+        };
+    },
+}));
+const crossMonitorManager = {
+    _desktops: crossMonitorDesktops,
+    _startRelayoutGlides: loadMethod('app/desktopManager.js', '_startRelayoutGlides'),
+    _prepareSharedGlideItems: loadMethod(
+        'app/desktopManager.js', '_prepareSharedGlideItems'
+    ),
+    _finishRelayoutGlides: loadMethod('app/desktopManager.js', '_finishRelayoutGlides'),
+};
+const crossingIcon = {
+    id: 'crossing', actor: {get_mapped: () => true},
+    desktop: crossMonitorDesktops[2], node: null, moves: true,
+    from: {x: -80, y: 20, width: 20, height: 20},
+    to: {x: 120, y: 20, width: 20, height: 20},
+};
+crossMonitorManager._startRelayoutGlides([crossingIcon], []);
+assert(sharedImageCaptures === 1 && clockCount === 1,
+    'Cross-monitor glide did not share one captured image and animation clock');
+for (const grid of crossMonitorDesktops.slice(0, 3)) {
+    assert(grid._relayoutOverlay.items.icons[0].node === sharedNode,
+        'Source, intermediate, or destination monitor omitted the shared image');
+}
+assert(crossMonitorDesktops[3].finished &&
+    !crossMonitorDesktops[3].hasRelayoutOverlay,
+'An unrelated monitor participated in the glide');
+sharedProgress(0.5);
+assert(crossMonitorDesktops.slice(0, 3).every(grid =>
+    grid._relayoutOverlay.progress === 0.5),
+'Cross-monitor overlays did not receive identical progress');
+sharedDone();
+assert(sharedClockPaused && crossMonitorDesktops.every(grid => grid.finished),
+    'Shared completion did not restore every desktop');
+crossMonitorDesktops.forEach(grid => {
+    grid.finished = false;
+});
+crossMonitorDesktops[2]._captureRenderNode = () => null;
+crossMonitorManager._startRelayoutGlides([crossingIcon], []);
+assert(clockCount === 1 && crossMonitorDesktops.every(grid => grid.finished),
+    'Failed shared image preparation did not restore all desktops');
+print('Cross-monitor glides share images, progress, and cleanup');
 
 destinationBounds = startBounds;
 destinationBoundsReady = false;
@@ -2206,10 +2335,13 @@ assert(
 );
 
 stackingGrid._fileItems.clear();
-stackingGrid._relayoutOverlay.captureDrawnSnapshots = () => {
-    throw new Error('An iconless grid tried to capture its overlay');
-};
+const overlayOnlySnapshots = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+assert(overlayOnlySnapshots.get(lowerIcon.uri) === drawnLowerIcon,
+    'An intermediate monitor lost an icon without a local live actor');
 
+stackingGrid._relayoutOverlay = null;
 const emptyIconSnapshots = captureIconsInOrder.call(
     stackingGrid, {includeRenderNodes: true}
 );
@@ -2217,6 +2349,74 @@ const emptyIconSnapshots = captureIconsInOrder.call(
 assert(!emptyIconSnapshots.size, 'An iconless grid returned icon snapshots');
 
 print('Icon captures retain live and outgoing overlay stacking order');
+
+const captureDrawnSnapshots = loadMethod(
+    'app/desktopGrid.js', 'captureDrawnSnapshots'
+);
+const drawnSnapshot = captureDrawnSnapshots.call({
+    _lastDrawnItems: {
+        icons: [{
+            id: 'crossing', node: sharedNode,
+            from: crossingIcon.from, to: crossingIcon.to,
+        }],
+    },
+    _lastDrawnGlideProgress: 0.5,
+    _glideProgress: 0.75,
+    _getItemPosition: loadMethod('app/desktopGrid.js', '_getItemPosition'),
+}, 'icons').get('crossing');
+assert(drawnSnapshot.bounds.x === 20 && drawnSnapshot.glideProgress === 0.5,
+    'Interrupted capture used scheduled progress instead of the drawn frame');
+
+const mergeRelayoutSnapshots = loadMethod(
+    'app/desktopManager.js', '_mergeRelayoutSnapshots'
+);
+const liveDestination = {bounds: crossingIcon.to, node: {}};
+const staleDrawnSnapshot = {
+    bounds: crossingIcon.from, node: {}, glideProgress: 0.25,
+};
+const snapshotGrids = [liveDestination, staleDrawnSnapshot, drawnSnapshot]
+.map((itemSnapshot, index) => ({
+    desktop: crossMonitorDesktops[index],
+    icons: new Map([['crossing', itemSnapshot]]),
+    widgets: new Map([['moving-widget', itemSnapshot]]),
+}));
+for (const grids of [snapshotGrids, [...snapshotGrids].reverse()]) {
+    const mergedSnapshots = mergeRelayoutSnapshots(grids);
+    for (const [layer, id] of [
+        ['icons', 'crossing'], ['widgets', 'moving-widget'],
+    ]) {
+        assert(mergedSnapshots[layer].size === 1 &&
+            mergedSnapshots[layer].get(id).bounds === drawnSnapshot.bounds &&
+            mergedSnapshots[layer].get(id).node === sharedNode,
+        'Monitor ordering changed the selected interrupted snapshot');
+    }
+}
+
+// An interrupted icon straddling a boundary must appear on both overlays.
+const boundarySnapshot = {
+    id: 'crossing', node: sharedNode,
+    from: {x: -10, y: 20, width: 20, height: 20},
+};
+const startingSnapshotGrids = crossMonitorDesktops.slice(0, 2).map(grid => ({
+    ...grid,
+    showStartingSnapshots(items) {
+        this.startingIcons = selectGlideItems.call(this, items.icons);
+    },
+}));
+loadMethod('app/desktopManager.js', '_showStartingSnapshots').call({
+    _desktops: startingSnapshotGrids,
+}, {
+    icons: new Map([['crossing', {
+        desktop: startingSnapshotGrids[0], node: sharedNode,
+        bounds: boundarySnapshot.from,
+    }]]),
+    widgets: new Map(),
+});
+assert(startingSnapshotGrids.every(grid =>
+    grid.startingIcons.length === 1 &&
+    grid.startingIcons[0].node === sharedNode),
+'Restarting a glide clipped the starting image to one monitor');
+print('Interrupted cross-monitor glides keep one drawn position per item');
 
 const frontWidget = {
     widgetInstanceId: 'front',

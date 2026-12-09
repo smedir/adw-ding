@@ -2575,7 +2575,10 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
                 from, to, this._lastDrawnGlideProgress
             );
 
-            snapshots.set(id, {node, bounds: {...from, ...position}});
+            snapshots.set(id, {
+                node, bounds: {...from, ...position},
+                glideProgress: this._lastDrawnGlideProgress,
+            });
         }
 
         return snapshots;
@@ -2654,7 +2657,10 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         const overlay = new DesktopRelayoutOverlay(
-            snapshots, this._x, this._y
+            {
+                icons: this._selectGlideItems(snapshots.icons),
+                widgets: this._selectGlideItems(snapshots.widgets),
+            }, this._x, this._y
         );
 
         this._relayoutOverlay = overlay;
@@ -2670,55 +2676,94 @@ const DesktopGrid = class extends WidgetGrid {
         this._overlay.set_clip_overlay(overlay, true);
     }
 
-    startRelayoutGlide(transitions) {
+    prepareRelayoutOverlay(preparedItems) {
         const overlay = this._relayoutOverlay;
 
         if (!overlay)
             return;
 
-        const anyItemMoves = transitions.icons.some(({moves}) => moves) ||
-            transitions.widgets.some(({moves}) => moves);
+        const items = {
+            icons: this._selectGlideItems(preparedItems.icons),
+            widgets: this._selectGlideItems(preparedItems.widgets),
+        };
+
+        const anyItemMoves = items.icons.some(({moves}) => moves) ||
+            items.widgets.some(({moves}) => moves);
 
         if (!anyItemMoves || !overlay.get_mapped()) {
             this.finishRelayoutGlide();
             return;
         }
 
-        const icons = this._collectGlideItems(transitions.icons);
-        const widgets = this._collectGlideItems(transitions.widgets);
+        overlay.setItemsToDraw(items);
+    }
 
-        if (!icons || !widgets) {
-            this.finishRelayoutGlide();
-            return;
-        }
+    get hasRelayoutOverlay() {
+        return Boolean(this._relayoutOverlay);
+    }
 
-        overlay.setItemsToDraw({icons, widgets});
+    _selectGlideItems(items) {
+        return items.filter(({from, to = from}) => {
+            // Include items whose movement area overlaps this monitor.
+            // Bounds include the icon's size, not just its top-left position.
+            // Coordinates are global logical units
+            // GTK will apply the window's rendering scale when drawing
+            // its part of the animation.
 
-        const target = Adw.CallbackAnimationTarget.new(
-            progress => overlay.setGlideProgress(progress)
-        );
+            // Left edge of the rectangle enclosing the item's movement.
+            const pathLeft = Math.min(from.x, to.x);
 
-        const animation = new Adw.TimedAnimation({
-            widget: overlay,
+            // Top edge of the rectangle enclosing the item's movement.
+            const pathTop = Math.min(from.y, to.y);
+
+            // Right edge, including the item's width.
+            const pathRight = Math.max(from.x, to.x) +
+                Math.max(from.width, to.width);
+
+            // Bottom edge, including the item's height.
+            const pathBottom = Math.max(from.y, to.y) +
+                Math.max(from.height, to.height);
+
+            // The movement rectangle overlaps the monitor on the x-axis.
+            const overlapsHorizontally =
+                pathLeft < this._x + this._windowWidth &&
+                pathRight > this._x;
+
+            // The movement rectangle overlaps the monitor on the y-axis.
+            const overlapsVertically =
+                pathTop < this._y + this._windowHeight &&
+                pathBottom > this._y;
+
+            return overlapsHorizontally && overlapsVertically;
+        });
+    }
+
+    setRelayoutGlideProgress(progress) {
+        this._relayoutOverlay?.setGlideProgress(progress);
+    }
+
+    createRelayoutGlideAnimation(onProgress) {
+        return new Adw.TimedAnimation({
+            widget: this._relayoutOverlay,
             value_from: 0,
             value_to: 1,
             duration: 350,
             easing: Adw.Easing.EASE_OUT_CUBIC,
-            target,
+            target: Adw.CallbackAnimationTarget.new(onProgress),
         });
+    }
 
-        this._relayoutGlide = animation;
-        animation.connect('done', () => {
-            if (this._relayoutGlide === animation)
-                this.finishRelayoutGlide();
-        });
-        animation.play();
+    prepareRelayoutGlide(transitions) {
+        const icons = this._collectGlideItems(transitions.icons);
+        const widgets = this._collectGlideItems(transitions.widgets);
+
+        return icons && widgets ? {icons, widgets} : null;
     }
 
     _collectGlideItems(transitions) {
         const items = [];
 
-        for (const {id, actor, from, to, node} of transitions) {
+        for (const {id, actor, desktop, from, to, node, moves} of transitions) {
             if (!actor.get_mapped())
                 return null;
 
@@ -2728,7 +2773,7 @@ const DesktopGrid = class extends WidgetGrid {
             if (!renderNode)
                 return null;
 
-            items.push({id, node: renderNode, from, to});
+            items.push({id, desktop, node: renderNode, from, to, moves});
         }
 
         return items;
@@ -2741,8 +2786,6 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         this._relayoutOverlay = null;
-        this._relayoutGlide?.pause();
-        this._relayoutGlide = null;
         this._rootFixed.setDrawingSuppressed(false);
         this._container.set_can_target(!this.isWidgetContainerOnTop());
         this._clearOverlay(overlay);
@@ -2893,9 +2936,6 @@ const DesktopGrid = class extends WidgetGrid {
 
     _captureLayerSnapshots(layer, actorsById, includeRenderNodes) {
         const snapshots = new Map();
-
-        if (!actorsById.size)
-            return snapshots;
 
         // The starting capture reuses the overlay's last drawn positions.
         // Ending positions come from the live GTK allocation.
