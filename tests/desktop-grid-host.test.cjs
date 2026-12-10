@@ -44,6 +44,10 @@ class Widget {
         this.name = value;
     }
 
+    get_name() {
+        return this.name ?? 'GtkApplicationWindow';
+    }
+
     set_title(value) {
         this.title = value;
     }
@@ -185,10 +189,10 @@ const GnomeDesktopHost = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nGnomeDesktopHost`,
     {Gtk, _: text => text});
-const TestWindowHost = vm.runInNewContext(
-    `${source('testWindowHost.js')
+const {WindowHost, TestWindowHost} = vm.runInNewContext(
+    `${source('windowHost.js')
     .replace(/^import .*;$/gm, '')
-    .replace(/^export .*;$/gm, '')}\nTestWindowHost`,
+    .replace(/^export .*;$/gm, '')}\n({WindowHost, TestWindowHost})`,
     {Gtk, _: text => text});
 const GridContent = vm.runInNewContext(
     `${source('gridContent.js')
@@ -543,4 +547,21 @@ test('widget layer toggles preserve stacking, input policy, focus, and notificat
     assert.deepEqual(events, ['clear-widget-selection',
         ['app.lowerWidgetLayer'], [1, false]]);
     assert.equal(window.presentCount, 1);
+});
+
+
+test('normal and test hosts restore their own appearance after repeated errors', () => {
+    for (const Host of [WindowHost, TestWindowHost]) {
+        const host = new Host({application: {}, title: 'Window', onClose() {}});
+        const initialName = host.window.get_name();
+        assert.equal(initialName, Host === TestWindowHost
+            ? 'testwindow' : 'GtkApplicationWindow');
+        host.setErrorState();
+        host.setErrorState();
+        assert.equal(host.window.get_name(), 'errorstate');
+        host.unsetErrorState();
+        assert.equal(host.window.get_name(), initialName);
+        host.unsetErrorState();
+        assert.equal(host.window.get_name(), initialName);
+    }
 });

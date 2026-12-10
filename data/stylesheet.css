@@ -258,6 +258,7 @@ box.desktop-icon-container.keyboard-selected > #file-item.desktop-icons-selected
     background-color: transparent;
 }
 
+window.background.widgets-on-top,
 #desktopwindow.background.widgets-on-top,
 #testwindow.background.widgets-on-top {
     background-color: rgba(12, 14, 18, 0.38);

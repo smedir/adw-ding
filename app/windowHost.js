@@ -18,10 +18,10 @@
 import {Gtk} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
-export {TestWindowHost};
+export {WindowHost, TestWindowHost};
 
-// Preserves the existing test window, including externally supplied sizing.
-class TestWindowHost {
+// Ordinary GTK window lifecycle shared by production and test windows.
+class WindowHost {
     constructor({application, title, onClose}) {
         this._destroying = false;
         this._title = title;
@@ -30,7 +30,6 @@ class TestWindowHost {
             [Gtk.AccessibleProperty.LABEL],
             [_('Desktop Icons')]
         );
-        this.window.set_name('testwindow');
         this.window.set_css_classes(['background']);
         this.window.connect('notify::css_classes', () => {
             this.window.set_css_classes(['background']);
@@ -44,7 +43,7 @@ class TestWindowHost {
     }
 
     ensureMapped(hidden) {
-        // The test window has never waited for a map signal here.
+        // Preserve the existing immediate return after presenting the window.
         this.window.set_visible(!hidden);
         this.window.present();
     }
@@ -56,11 +55,15 @@ class TestWindowHost {
     }
 
     setErrorState() {
+        this._nameBeforeError ??= this.window.get_name();
         this.window.set_name('errorstate');
     }
 
     unsetErrorState() {
-        this.window.set_name('testwindow');
+        if (this._nameBeforeError != null) {
+            this.window.set_name(this._nameBeforeError);
+            this._nameBeforeError = null;
+        }
     }
 
     hide() {
@@ -74,5 +77,13 @@ class TestWindowHost {
     destroy() {
         this._destroying = true;
         this.window.destroy();
+    }
+}
+
+// Test appearance only; lifecycle and geometry requests use WindowHost.
+class TestWindowHost extends WindowHost {
+    constructor(options) {
+        super(options);
+        this.window.set_name('testwindow');
     }
 }
