@@ -1838,23 +1838,23 @@ const WidgetGrid = class extends ControlGrid {
         this.widgetGridEnabled = false;
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
-        this._widgetContainer = this._content.createWidgetLayer();
+        this._content.createWidgetLayer();
         this.resizeGrid();
         this._widgetContainerOnTop = true;
         this.lowerWidgetContainer();
 
         const drag = new Gtk.GestureDrag({button: 1});
         drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this._widgetContainer.add_controller(drag);
+        this.widgetContainer.add_controller(drag);
 
         // Click gesture: used only to track selection + click radius
         const click = new Gtk.GestureClick({button: 0});
         click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this._widgetContainer.add_controller(click);
+        this.widgetContainer.add_controller(click);
 
         const contextClick = new Gtk.GestureClick({button: 3});
         contextClick.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this._widgetContainer.add_controller(contextClick);
+        this.widgetContainer.add_controller(contextClick);
 
         click.set_exclusive(true);
         drag.set_exclusive(true);
@@ -1869,7 +1869,7 @@ const WidgetGrid = class extends ControlGrid {
     }
 
     get widgetContainer() {
-        return this._widgetContainer;
+        return this._content.widgetContainer;
     }
 
     isWidgetContainerOnTop() {
@@ -1898,7 +1898,7 @@ const WidgetGrid = class extends ControlGrid {
 
         this._window.present();
 
-        if (this._widgetContainer.grab_focus())
+        if (this.widgetContainer.grab_focus())
             return;
 
         this._window.grab_focus();
@@ -1946,7 +1946,7 @@ const WidgetGrid = class extends ControlGrid {
         menu.append(_('Add Widget...'), 'app.addWidget');
 
         const popover = Gtk.PopoverMenu.new_from_model(menu);
-        popover.set_parent(this._widgetContainer);
+        popover.set_parent(this.widgetContainer);
         popover.set_pointing_to(new Gdk.Rectangle({x, y, width: 1, height: 1}));
         popover.set_has_arrow(false);
         popover.popup();
@@ -2058,7 +2058,7 @@ const WidgetGrid = class extends ControlGrid {
 
     _findWidgetAt(lx, ly) {
         const picked =
-            this._widgetContainer.pick(lx, ly, Gtk.PickFlags.DEFAULT);
+            this.widgetContainer.pick(lx, ly, Gtk.PickFlags.DEFAULT);
 
         return this._widgetFromPickedActor(picked);
     }
@@ -2069,8 +2069,8 @@ const WidgetGrid = class extends ControlGrid {
 
         // We only want to return a direct child in widgetContainer,
         let w = picked;
-        while (w && w !== this._widgetContainer) {
-            if (w.get_parent() === this._widgetContainer)
+        while (w && w !== this.widgetContainer) {
+            if (w.get_parent() === this.widgetContainer)
                 return w;
 
             w = w.get_parent();
@@ -2083,7 +2083,7 @@ const WidgetGrid = class extends ControlGrid {
         if (!instanceId)
             return null;
 
-        let child = this._widgetContainer.get_first_child();
+        let child = this.widgetContainer.get_first_child();
         while (child) {
             if (child.widgetInstanceId === instanceId)
                 return child;
@@ -2134,7 +2134,7 @@ const WidgetGrid = class extends ControlGrid {
                 this._getWidgetSnappedPosition(newLocalX, newLocalY);
         }
 
-        this._widgetContainer.move(this._draggedWidget, newLocalX, newLocalY);
+        this.widgetContainer.move(this._draggedWidget, newLocalX, newLocalY);
     }
 
     _finishDraggedWidgetAtPointer(lx, ly) {
@@ -2781,7 +2781,7 @@ const DesktopGrid = class extends WidgetGrid {
 
         // In the normal desktop layer, pinned widgets use their own windows.
         // Walk GTK children back to front to preserve widget stacking.
-        for (let actor = this._widgetContainer.get_first_child(); actor;
+        for (let actor = this.widgetContainer.get_first_child(); actor;
             actor = actor.get_next_sibling()) {
             // Exclude widget chrome and other add widget buttons.
             if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')

@@ -2436,7 +2436,7 @@ const backWidget = {
 const widgetStackingGrid = {
     Prefs: {showDesktopWidgets: true},
     isWidgetContainerOnTop: () => false,
-    _widgetContainer: {get_first_child: () => backWidget},
+    widgetContainer: {get_first_child: () => backWidget},
     _getEmbeddedWidgetActors: loadMethod(
         'app/desktopGrid.js', '_getEmbeddedWidgetActors'
     ),
