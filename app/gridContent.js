@@ -17,7 +17,7 @@
  */
 import {GObject, Gtk, GLib} from '../dependencies/gi.js';
 
-export {GridContent};
+export {GridContent, ExplicitGridContent};
 
 const DesktopActorLayer = GObject.registerClass(
 class DesktopActorLayer extends Gtk.Fixed {
@@ -37,44 +37,30 @@ class DesktopActorLayer extends Gtk.Fixed {
 // Shared GTK content tree. Geometry calculations and placement stay with
 // DesktopGrid; window configuration and presentation stay with the host.
 class GridContent {
-    constructor(width, height) {
+    constructor() {
         this.actorLayer = new DesktopActorLayer();
-        this.actorLayer.set_size_request(width, height);
 
         this.iconContainer = new Gtk.Fixed();
         this.iconContext = this.iconContainer.get_style_context();
-        this.iconContainer.set_size_request(width, height);
         this.iconContext.add_class('unhighlightdroptarget');
         this.actorLayer.put(this.iconContainer, 0, 0);
 
         this.overlay = new Gtk.Overlay();
         this.overlay.set_hexpand(true);
         this.overlay.set_vexpand(true);
-        this.overlay.set_size_request(width, height);
         this.overlay.set_child(this.actorLayer);
     }
 
-    applyGeometry({windowWidth, windowHeight, gridWidth, gridHeight, margins}) {
-        // Apply one completed geometry to every registered layer. The overlay
-        // retains its initial size request, matching the existing behavior.
-        this.iconContainer.set_size_request(windowWidth, windowHeight);
-        this.actorLayer.set_size_request(windowWidth, windowHeight);
+    applyGeometry({margins}) {
         this.setMargins(this.iconContainer, margins);
-
-        if (this._drawingLayer) {
-            this._drawingLayer.set_size_request(windowWidth, windowHeight);
+        if (this._drawingLayer)
             this.setMargins(this._drawingLayer, margins);
-        }
-
-        if (this.widgetContainer) {
-            this.widgetContainer.set_size_request(gridWidth, gridHeight);
+        if (this.widgetContainer)
             this.setMargins(this.widgetContainer, margins);
-        }
     }
 
-    addDrawingLayer(layer, width, height, margins) {
+    addDrawingLayer(layer, {margins}) {
         this._drawingLayer = layer;
-        layer.set_size_request(width, height);
         this.setMargins(layer, margins);
         this.overlay.add_overlay(layer);
         layer.set_can_target(false);
@@ -174,5 +160,33 @@ class GridContent {
     queue_draw() {
         this.iconContainer.queue_draw();
         this.overlay.queue_draw();
+    }
+}
+
+// External geometry remains authoritative for the existing desktop modes.
+// Keep their minimum-size requests out of the shared content implementation.
+class ExplicitGridContent extends GridContent {
+    constructor(width, height) {
+        super();
+        this.actorLayer.set_size_request(width, height);
+        this.iconContainer.set_size_request(width, height);
+        this.overlay.set_size_request(width, height);
+    }
+
+    applyGeometry(geometry) {
+        const {windowWidth, windowHeight, gridWidth, gridHeight} = geometry;
+        // The overlay retains its initial request, matching existing behavior.
+        this.iconContainer.set_size_request(windowWidth, windowHeight);
+        this.actorLayer.set_size_request(windowWidth, windowHeight);
+        if (this._drawingLayer)
+            this._drawingLayer.set_size_request(windowWidth, windowHeight);
+        if (this.widgetContainer)
+            this.widgetContainer.set_size_request(gridWidth, gridHeight);
+        super.applyGeometry(geometry);
+    }
+
+    addDrawingLayer(layer, geometry) {
+        layer.set_size_request(geometry.windowWidth, geometry.windowHeight);
+        super.addDrawingLayer(layer, geometry);
     }
 }

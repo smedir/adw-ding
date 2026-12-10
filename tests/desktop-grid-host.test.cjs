@@ -194,10 +194,10 @@ const {WindowHost, TestWindowHost} = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\n({WindowHost, TestWindowHost})`,
     {Gtk, _: text => text});
-const GridContent = vm.runInNewContext(
+const {GridContent, ExplicitGridContent} = vm.runInNewContext(
     `${source('gridContent.js')
     .replace(/^import .*;$/gm, '')
-    .replace(/^export .*;$/gm, '')}\nGridContent`,
+    .replace(/^export .*;$/gm, '')}\n({GridContent, ExplicitGridContent})`,
     {
         Gtk, GObject: {registerClass: klass => klass},
         GLib: {SOURCE_REMOVE: false, SOURCE_CONTINUE: true},
@@ -207,7 +207,7 @@ const DisplayGrid = vm.runInNewContext(
     `${source('displayGrid.js')
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nDisplayGrid`, {
-        Gtk, GnomeDesktopHost, TestWindowHost, GridContent,
+        Gtk, GnomeDesktopHost, TestWindowHost, ExplicitGridContent,
         Gdk: {Rectangle: class {}}, _: text => text,
     });
 
@@ -563,5 +563,25 @@ test('normal and test hosts restore their own appearance after repeated errors',
         assert.equal(host.window.get_name(), initialName);
         host.unsetErrorState();
         assert.equal(host.window.get_name(), initialName);
+    }
+});
+
+
+test('shared content does not impose externally supplied minimum dimensions', () => {
+    const content = new GridContent();
+    const drawing = new Widget();
+    const widgets = content.createWidgetLayer();
+    const geometry = {
+        windowWidth: 1280, windowHeight: 720, gridWidth: 1200, gridHeight: 600,
+        margins: {top: 10, bottom: 20, left: 30, right: 40},
+    };
+    content.addDrawingLayer(drawing, geometry);
+    content.applyGeometry(geometry);
+    for (const layer of [content.actorLayer, content.iconContainer,
+        content.overlay, drawing, widgets])
+        assert.equal(layer.minimumSize, undefined);
+    for (const layer of [content.iconContainer, drawing, widgets]) {
+        assert.equal(layer.margin_top, 10);
+        assert.equal(layer.margin_end, 40);
     }
 });

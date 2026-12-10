@@ -87,10 +87,11 @@ const DrawGrid =  class extends DisplayGrid {
         super(params);
 
         this._drawArea = new GridOverlay(this);
-        this._content.addDrawingLayer(
-            this._drawArea, this._windowWidth, this._windowHeight,
-            this._getGridMargins()
-        );
+        this._content.addDrawingLayer(this._drawArea, {
+            windowWidth: this._windowWidth,
+            windowHeight: this._windowHeight,
+            margins: this._getGridMargins(),
+        });
     }
 
     // Functions for drawing on the grid
