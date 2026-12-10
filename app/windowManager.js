@@ -540,10 +540,7 @@ const WindowManager = class {
         this._desktops = [];
 
         this._desktopList.forEach((desktop, desktopIndex) => {
-            const desktopName =
-                this._asDesktop
-                    ? `@!${desktop.x},${desktop.y};BDHF`
-                    : `DING ${desktopIndex}`;
+            const desktopName = `DING ${desktopIndex}`;
 
             this._desktops.push(
                 new DesktopGrid.DesktopGrid({
