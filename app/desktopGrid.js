@@ -18,24 +18,9 @@
  */
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
-import {GnomeDesktopHost, TestWindowHost} from '../dependencies/localFiles.js';
+import {GnomeDesktopHost, TestWindowHost, GridContent} from '../dependencies/localFiles.js';
 
 export {DesktopGrid};
-
-const DesktopActorLayer = GObject.registerClass(
-class DesktopActorLayer extends Gtk.Fixed {
-    setDrawingSuppressed(suppressed) {
-        this._drawingSuppressed = suppressed;
-        this.queue_draw();
-    }
-
-    vfunc_snapshot(snapshot) {
-        // Let GTK snapshot the live children without drawing them on screen.
-        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
-
-        super.vfunc_snapshot(target);
-    }
-});
 
 const DisplayGrid = class {
     constructor(params) {
@@ -85,25 +70,14 @@ const DisplayGrid = class {
         }
         this._window = this._host.window;
 
-        // New: one fixed root that contains both layers
-        this._rootFixed = new DesktopActorLayer();
-        this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
-
-        this._container = new Gtk.Fixed();
-        this._containerContext = this._container.get_style_context();
-        this._container.set_size_request(this._windowWidth, this._windowHeight);
-        this._containerContext.add_class('unhighlightdroptarget');
-
-        // icon grid goes in rootFixed
-        this._rootFixed.put(this._container, 0, 0);
-
-        this._overlay = new Gtk.Overlay();
-        this._overlay.set_hexpand(true);
-        this._overlay.set_vexpand(true);
-        this._overlay.set_size_request(this._windowWidth, this._windowHeight);
-        this._overlay.set_child(this._rootFixed);
-
-        this._window.set_child(this._overlay);
+        this._content = new GridContent(this._windowWidth, this._windowHeight);
+        // Keep aliases while the drawing, input and widget layers migrate
+        // to the content interface in subsequent extractions.
+        this._rootFixed = this._content.actorLayer;
+        this._container = this._content.iconContainer;
+        this._containerContext = this._content.iconContext;
+        this._overlay = this._content.overlay;
+        this._window.set_child(this._content.overlay);
 
         this.gridGlobalRectangle = new Gdk.Rectangle();
         this._selectedList = null;
@@ -117,57 +91,7 @@ const DisplayGrid = class {
     }
 
     ensureAllocationComplete() {
-        if (this._allocPromise)
-            return this._allocPromise;
-
-        const container = this._container;
-        const overlay = this._overlay;
-
-        this._allocPromise = new Promise(resolve => {
-            let tickId = 0;
-            let stableFrames = 0;
-
-            const cleanup = () => {
-                if (tickId)
-                    container.remove_tick_callback(tickId);
-                this._allocPromise = null;
-            };
-
-            const isAllocated = widget => {
-                const aw = widget.get_allocated_width();
-                const ah = widget.get_allocated_height();
-                return aw > 0 && ah > 0;
-            };
-
-            const isLayoutReady = () => {
-                return isAllocated(container) && isAllocated(overlay);
-            };
-
-            if (isLayoutReady()) {
-                this._overlay.queue_draw();
-                resolve();
-                cleanup();
-                return;
-            }
-
-            tickId = container.add_tick_callback(() => {
-                if (isLayoutReady())
-                    stableFrames++;
-                else
-                    stableFrames = 0;
-
-                if (stableFrames >= 2) {
-                    cleanup();
-                    this._overlay.queue_draw();
-                    resolve();
-                    return GLib.SOURCE_REMOVE;
-                }
-
-                return GLib.SOURCE_CONTINUE;
-            });
-        });
-
-        return this._allocPromise;
+        return this._content.ensureAllocationComplete();
     }
 
     setErrorState() {
@@ -193,8 +117,7 @@ const DisplayGrid = class {
     }
 
     queue_draw() {
-        this._container.queue_draw();
-        this._overlay.queue_draw();
+        this._content.queue_draw();
         this._window.queue_draw();
     }
 
@@ -320,16 +243,12 @@ const DisplayGrid = class {
     }
 
     _sizeContainer(widget) {
-        widget.margin_top = this._marginTop;
-        widget.margin_bottom = this._marginBottom;
-        const leftToRight = widget.get_direction() === Gtk.TextDirection.LTR;
-        if (leftToRight) {
-            widget.margin_start = this._marginLeft;
-            widget.margin_end = this._marginRight;
-        } else {
-            widget.margin_start = this._marginRight;
-            widget.margin_end = this._marginLeft;
-        }
+        this._content.setMargins(widget, {
+            top: this._marginTop,
+            bottom: this._marginBottom,
+            left: this._marginLeft,
+            right: this._marginRight,
+        });
     }
 
     _setGridStatus() {
@@ -342,9 +261,7 @@ const DisplayGrid = class {
     resizeGrid() {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
-        // Ensure event targets cover the full window even when no icons/widgets
-        this._container.set_size_request(this._windowWidth, this._windowHeight);
-        this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
+        this._content.resize(this._windowWidth, this._windowHeight);
         this._sizeContainer(this._container);
 
         this._updateGridRectangle();

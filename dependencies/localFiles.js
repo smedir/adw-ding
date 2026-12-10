@@ -6,6 +6,7 @@ export * as AutoAr from '../app/autoAr.js';
 export * as DBusInterfaces from '../app/utils/dbusInterfaces.js';
 export * as DBusUtils from '../app/utils/dbusUtils.js';
 export * as DesktopGrid from '../app/desktopGrid.js';
+export {GridContent} from '../app/gridContent.js';
 export * as DesktopIconsUtil from '../app/utils/desktopIconsUtil.js';
 export * as DesktopManager from '../app/desktopManager.js';
 export * as DesktopMonitor from '../app/desktopFolderMonitor.js';

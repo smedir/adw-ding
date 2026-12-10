@@ -14,6 +14,12 @@ class Widget {
         this.signals = {};
         this.presentCount = 0;
         this.unmaximizeCount = 0;
+        this.children = [];
+        this.drawCount = 0;
+        this.allocatedWidth = 0;
+        this.allocatedHeight = 0;
+        this.ticks = new Map();
+        this.nextTickId = 1;
     }
 
     connect(signal, callback) {
@@ -71,7 +77,36 @@ class Widget {
         return 2;
     }
 
-    put() {}
+    put(child, x, y) {
+        this.children.push({child, x, y});
+    }
+
+    get_direction() {
+        return this.direction ?? Gtk.TextDirection.LTR;
+    }
+
+    get_allocated_width() {
+        return this.allocatedWidth;
+    }
+
+    get_allocated_height() {
+        return this.allocatedHeight;
+    }
+
+    add_tick_callback(callback) {
+        const id = this.nextTickId++;
+        this.ticks.set(id, callback);
+        return id;
+    }
+
+    remove_tick_callback(id) {
+        this.ticks.delete(id);
+    }
+
+    queue_draw() {
+        this.drawCount++;
+    }
+
     maximize() {
         this.maximized = true;
     }
@@ -99,6 +134,7 @@ const Gtk = {
     Fixed: Widget,
     Overlay: Widget,
     AccessibleProperty: {LABEL: 0},
+    TextDirection: {LTR: 0, RTL: 1},
 };
 const GnomeDesktopHost = vm.runInNewContext(
     `${source('gnomeDesktopHost.js')
@@ -110,11 +146,19 @@ const TestWindowHost = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nTestWindowHost`,
     {Gtk, _: text => text});
+const GridContent = vm.runInNewContext(
+    `${source('gridContent.js')
+    .replace(/^import .*;$/gm, '')
+    .replace(/^export .*;$/gm, '')}\nGridContent`,
+    {
+        Gtk, GObject: {registerClass: klass => klass},
+        GLib: {SOURCE_REMOVE: false, SOURCE_CONTINUE: true},
+    });
 const gridSource = source('desktopGrid.js');
 const DisplayGrid = vm.runInNewContext(
     `${gridSource.slice(gridSource.indexOf('const DisplayGrid ='),
         gridSource.indexOf('const GridOverlay ='))}\nDisplayGrid`, {
-        Gtk, GnomeDesktopHost, TestWindowHost, DesktopActorLayer: Widget,
+        Gtk, GnomeDesktopHost, TestWindowHost, GridContent,
         Gdk: {Rectangle: class {}}, _: text => text,
     });
 
@@ -218,4 +262,78 @@ test('test window retains its original unconfigured initial size and mapping res
     assert.equal(window.name, 'testwindow');
     assert.equal(grid.ensureMapped(), undefined);
     assert.equal(window.presentCount, 1);
+});
+
+
+test('grid content preserves layer structure and size requests across resize', () => {
+    const {grid, window} = fixture(false);
+    const content = grid._content;
+    assert.equal(window.child, content.overlay);
+    assert.equal(content.overlay.child, content.actorLayer);
+    assert.deepEqual(content.actorLayer.children, [
+        {child: content.iconContainer, x: 0, y: 0},
+    ]);
+    assert.equal(grid._container, content.iconContainer);
+    assert.equal(grid._rootFixed, content.actorLayer);
+    assert.equal(grid._overlay, content.overlay);
+    assert.deepEqual(content.overlay.minimumSize, [1280, 720]);
+    grid.updateGridDescription({
+        ...grid._desktopDescription,
+        width: 1600, height: 1000,
+    });
+    grid.resizeWindow();
+    grid.resizeGrid();
+    assert.deepEqual(content.iconContainer.minimumSize, [800, 500]);
+    assert.deepEqual(content.actorLayer.minimumSize, [800, 500]);
+    assert.deepEqual(content.overlay.minimumSize, [1280, 720]);
+    grid.queue_draw();
+    assert.equal(content.iconContainer.drawCount, 1);
+    assert.equal(content.overlay.drawCount, 1);
+    assert.equal(window.drawCount, 1);
+});
+
+test('grid margins retain physical left/right placement in both text directions', () => {
+    const {grid} = fixture(false);
+    Object.assign(grid, {
+        _marginTop: 10, _marginBottom: 20,
+        _marginLeft: 30, _marginRight: 40,
+    });
+    for (const direction of [Gtk.TextDirection.LTR, Gtk.TextDirection.RTL]) {
+        const layer = new Widget({direction});
+        grid._sizeContainer(layer);
+        assert.equal(layer.margin_top, 10);
+        assert.equal(layer.margin_bottom, 20);
+        assert.equal(layer.margin_start, direction === Gtk.TextDirection.LTR ? 30 : 40);
+        assert.equal(layer.margin_end, direction === Gtk.TextDirection.LTR ? 40 : 30);
+    }
+});
+
+test('allocation waits for both content layers over two consecutive frames', async () => {
+    const {grid} = fixture(false);
+    const {iconContainer, overlay} = grid._content;
+    const pending = grid.ensureAllocationComplete();
+    assert.equal(grid.ensureAllocationComplete(), pending);
+    const tick = [...iconContainer.ticks.values()][0];
+    iconContainer.allocatedWidth = iconContainer.allocatedHeight = 100;
+    assert.equal(tick(), true);
+    overlay.allocatedWidth = overlay.allocatedHeight = 100;
+    assert.equal(tick(), true);
+    overlay.allocatedWidth = 0;
+    assert.equal(tick(), true);
+    overlay.allocatedWidth = 100;
+    assert.equal(tick(), true);
+    assert.equal(tick(), false);
+    await pending;
+    assert.equal(iconContainer.ticks.size, 0);
+    assert.equal(overlay.drawCount, 1);
+});
+
+test('already allocated content resolves without registering a frame callback', async () => {
+    const {grid} = fixture(false);
+    const {iconContainer, overlay} = grid._content;
+    for (const layer of [iconContainer, overlay])
+        layer.allocatedWidth = layer.allocatedHeight = 100;
+    await grid.ensureAllocationComplete();
+    assert.equal(iconContainer.ticks.size, 0);
+    assert.equal(overlay.drawCount, 1);
 });
