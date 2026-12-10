@@ -344,7 +344,7 @@ test('grid margins retain physical left/right placement in both text directions'
     });
     for (const direction of [Gtk.TextDirection.LTR, Gtk.TextDirection.RTL]) {
         const layer = new Widget({direction});
-        grid._sizeContainer(layer);
+        grid._content.setMargins(layer, grid._getGridMargins());
         assert.equal(layer.margin_top, 10);
         assert.equal(layer.margin_bottom, 20);
         assert.equal(layer.margin_start, direction === Gtk.TextDirection.LTR ? 30 : 40);
@@ -396,23 +396,30 @@ test('drawing layer attaches once above icons and does not intercept input', () 
     assert.equal(grid._drawArea.drawCount, 1);
 });
 
-test('drawing size follows host resize and margins follow grid geometry', () => {
+test('drawing size and margins update together after grid geometry is computed', () => {
     const {grid, window, geometry} = fixture(false, false, DrawingGrid);
     grid._drawArea.direction = Gtk.TextDirection.RTL;
     grid.updateGridDescription({
         ...geometry, width: 1800, height: 1000, mutterLayoutMode: 1,
         marginTop: 10, marginBottom: 20, marginLeft: 30, marginRight: 40,
     });
-    const resizeDrawingLayer = grid._content.resizeDrawingLayer.bind(grid._content);
-    grid._content.resizeDrawingLayer = (...args) => {
+    const applyGeometry = grid._content.applyGeometry.bind(grid._content);
+    let contentUpdates = 0;
+    grid._content.applyGeometry = geometryUpdate => {
+        contentUpdates++;
         assert.deepEqual(window.defaultSize, [1800, 1000]);
-        resizeDrawingLayer(...args);
+        assert.equal(geometryUpdate.gridWidth, 1730);
+        assert.equal(geometryUpdate.gridHeight, 970);
+        applyGeometry(geometryUpdate);
     };
     grid.resizeWindow();
-    assert.deepEqual(grid._drawArea.minimumSize, [1800, 1000]);
+    assert.equal(contentUpdates, 0);
+    assert.deepEqual(grid._drawArea.minimumSize, [1280, 720]);
     assert.equal(grid._drawArea.margin_top, 0);
     assert.equal(grid._drawArea.margin_start, 0);
     grid.resizeGrid();
+    assert.equal(contentUpdates, 1);
+    assert.deepEqual(grid._drawArea.minimumSize, [1800, 1000]);
     assert.equal(grid._drawArea.margin_top, 10);
     assert.equal(grid._drawArea.margin_bottom, 20);
     assert.equal(grid._drawArea.margin_start, 40);
@@ -455,4 +462,31 @@ test('widget layer uses usable grid bounds and margins after geometry updates', 
     assert.equal(layer.margin_end, 30);
     assert.equal(layer.focusable, true);
     assert.equal(grid._content.actorLayer.children.length, 2);
+});
+
+
+test('margin-only grid updates size all registered layers without resizing the host', () => {
+    const {grid, geometry} = fixture(false, false, WidgetGrid);
+    grid._host.resize = () => assert.fail('Margin changes must not resize the host');
+    const applyGeometry = grid._content.applyGeometry.bind(grid._content);
+    let contentUpdates = 0;
+    grid._content.applyGeometry = update => {
+        contentUpdates++;
+        applyGeometry(update);
+    };
+    grid.updateGridDescription({
+        ...geometry, marginTop: 10, marginBottom: 20,
+        marginLeft: 30, marginRight: 40,
+    });
+    grid.resizeGrid();
+    assert.equal(contentUpdates, 1);
+    assert.deepEqual(grid._container.minimumSize, [1280, 720]);
+    assert.deepEqual(grid._drawArea.minimumSize, [1280, 720]);
+    assert.deepEqual(grid.widgetContainer.minimumSize, [grid._width, grid._height]);
+    for (const layer of [grid._container, grid._drawArea, grid.widgetContainer]) {
+        assert.equal(layer.margin_top, 10);
+        assert.equal(layer.margin_bottom, 20);
+        assert.equal(layer.margin_start, 30);
+        assert.equal(layer.margin_end, 40);
+    }
 });

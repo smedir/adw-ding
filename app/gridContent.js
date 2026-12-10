@@ -54,27 +54,31 @@ class GridContent {
         this.overlay.set_child(this.actorLayer);
     }
 
-    resize(width, height) {
-        // Preserve the existing resize requests: the overlay keeps its
-        // initial request while the event targets cover the current window.
-        this.iconContainer.set_size_request(width, height);
-        this.actorLayer.set_size_request(width, height);
+    applyGeometry({windowWidth, windowHeight, gridWidth, gridHeight, margins}) {
+        // Apply one completed geometry to every registered layer. The overlay
+        // retains its initial size request, matching the existing behavior.
+        this.iconContainer.set_size_request(windowWidth, windowHeight);
+        this.actorLayer.set_size_request(windowWidth, windowHeight);
+        this.setMargins(this.iconContainer, margins);
+
+        if (this._drawingLayer) {
+            this._drawingLayer.set_size_request(windowWidth, windowHeight);
+            this.setMargins(this._drawingLayer, margins);
+        }
+
+        if (this.widgetContainer) {
+            this.widgetContainer.set_size_request(gridWidth, gridHeight);
+            this.setMargins(this.widgetContainer, margins);
+        }
     }
 
     addDrawingLayer(layer, width, height, margins) {
         this._drawingLayer = layer;
-        this.resizeDrawingLayer(width, height, margins);
+        layer.set_size_request(width, height);
+        this.setMargins(layer, margins);
         this.overlay.add_overlay(layer);
         layer.set_can_target(false);
         layer.set_visible(true);
-    }
-
-    resizeDrawingLayer(width, height, margins = null) {
-        this._drawingLayer.set_size_request(width, height);
-        // A window resize updates size first; grid resizing applies margins
-        // after the placement geometry has been recomputed.
-        if (margins)
-            this.setMargins(this._drawingLayer, margins);
     }
 
     createWidgetLayer() {
@@ -83,11 +87,6 @@ class GridContent {
         this.widgetContainer.set_name('widget-container');
         this.widgetContainer.set_focusable(true);
         return this.widgetContainer;
-    }
-
-    resizeWidgetLayer(width, height, margins) {
-        this.widgetContainer.set_size_request(width, height);
-        this.setMargins(this.widgetContainer, margins);
     }
 
     setMargins(widget, {top, bottom, left, right}) {

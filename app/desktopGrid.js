@@ -251,10 +251,6 @@ const DisplayGrid = class {
         };
     }
 
-    _sizeContainer(widget) {
-        this._content.setMargins(widget, this._getGridMargins());
-    }
-
     _setGridStatus() {
         this._fileItems = new Map();
         this._desktopManager.layoutManager.resetGridOccupancy(
@@ -265,8 +261,13 @@ const DisplayGrid = class {
     resizeGrid() {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
-        this._content.resize(this._windowWidth, this._windowHeight);
-        this._sizeContainer(this._container);
+        this._content.applyGeometry({
+            windowWidth: this._windowWidth,
+            windowHeight: this._windowHeight,
+            gridWidth: this._width,
+            gridHeight: this._height,
+            margins: this._getGridMargins(),
+        });
 
         this._updateGridRectangle();
         this._setGridStatus();
@@ -871,18 +872,6 @@ const DrawGrid =  class extends DisplayGrid {
         this._content.addDrawingLayer(
             this._drawArea, this._windowWidth, this._windowHeight,
             this._getGridMargins()
-        );
-    }
-
-    resizeWindow() {
-        super.resizeWindow();
-        this._content.resizeDrawingLayer(this._windowWidth, this._windowHeight);
-    }
-
-    resizeGrid() {
-        super.resizeGrid();
-        this._content.resizeDrawingLayer(
-            this._windowWidth, this._windowHeight, this._getGridMargins()
         );
     }
 
@@ -1913,20 +1902,6 @@ const WidgetGrid = class extends ControlGrid {
             return;
 
         this._window.grab_focus();
-    }
-
-    resizeWindow() {
-        super.resizeWindow();
-        this._content.resizeWidgetLayer(
-            this._width, this._height, this._getGridMargins()
-        );
-    }
-
-    resizeGrid() {
-        super.resizeGrid();
-        this._content.resizeWidgetLayer(
-            this._width, this._height, this._getGridMargins()
-        );
     }
 
     _setWidgetContainerLayer(onTop) {
