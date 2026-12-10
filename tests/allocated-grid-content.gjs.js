@@ -1,6 +1,6 @@
 // Run under a disposable Wayland compositor (see allocated-grid-content.test.cjs).
 import {Gtk, GLib} from '../dependencies/gi.js';
-import {AllocatedGridContent} from '../dependencies/localFiles.js';
+import {AllocatedGridContent, ExplicitGridContent} from '../dependencies/localFiles.js';
 
 Gtk.init();
 function assert(condition, message) {
@@ -76,25 +76,65 @@ try {
     assert(minimum === 0, 'Positioned content leaked into root minimum size');
     assert(drawing.get_size_request().every(value => value === -1),
         'Drawing layer acquired a fixed size request');
-    assert(content.overlay.get_clip_overlay(content.actorLayer),
+    assert(content.actorLayer.get_overflow() === Gtk.Overflow.HIDDEN,
         'Overflowing positioned content must be clipped');
+    assert(content.overlay.get_child() === content.actorLayer,
+        'Allocated root must be the main child, without an observer widget');
     assert(icon.get_parent() === content.iconContainer && widget.get_parent() === widgets,
         'Resizing reparented positioned items');
 
+    const explicit = new ExplicitGridContent(300, 200);
+    assert(explicit.actorLayer instanceof Gtk.Fixed,
+        'Explicit content must retain the existing fixed root');
+    assert(explicit.actorLayer.get_size_request()[0] === 300,
+        'Explicit root sizing changed');
+    assert(content.actorLayer.get_layout_manager() === null,
+        'Custom root virtual methods require no layout manager');
+    for (const layer of [content.actorLayer, content.iconContainer, widgets]) {
+        assert(layer.get_size_request().every(value => value === -1),
+            'Allocated layer acquired an explicit size request');
+    }
+
+    // Once items fit, both positioned layers fill the root inside their margins.
+    content.iconContainer.move(icon, 0, 0);
+    widgets.move(widget, 0, 0);
+    await waitFor(() => content.iconContainer.get_width() === 160 &&
+        content.iconContainer.get_height() === 100 &&
+        widgets.get_width() === 160 && widgets.get_height() === 100,
+    'Layers did not follow the root allocation and margins');
+    content.setWidgetLayerOnTop(true);
+    assert(content.actorLayer.get_last_child() === widgets &&
+        widgets.get_can_target() && !content.iconContainer.get_can_target(),
+    'Raising the widget layer changed stacking or input policy');
+    content.setWidgetLayerOnTop(false);
+    assert(content.actorLayer.get_last_child() === content.iconContainer,
+        'Lowering widgets did not restore icon stacking');
+
+    const liveSnapshot = new Gtk.Snapshot();
+    content.actorLayer.vfunc_snapshot(liveSnapshot);
+    assert(liveSnapshot.to_node() !== null, 'Root did not snapshot its children');
+    content.actorLayer.setDrawingSuppressed(true);
+    const suppressedSnapshot = new Gtk.Snapshot();
+    content.actorLayer.vfunc_snapshot(suppressedSnapshot);
+    assert(suppressedSnapshot.to_node() === null, 'Drawing suppression leaked live content');
+    content.actorLayer.setDrawingSuppressed(false);
+
     // Resize notifications are deferred and coalesced, including duplicate sizes.
     const before = reports.length;
-    content._allocationArea.emit('resize', 210, 130);
-    content._allocationArea.emit('resize', 220, 140);
-    content._allocationArea.emit('resize', 220, 140);
+    content.actorLayer.emit('allocation-changed', 210, 130);
+    content.actorLayer.emit('allocation-changed', 220, 140);
+    content.actorLayer.emit('allocation-changed', 220, 140);
     assert(reports.length === before, 'Relayout notification ran during allocation');
     await waitFor(() => reports.length > before, 'Queued allocation was not reported');
     assert(reports.length === before + 1 && reports.at(-1).width === 220,
         'Allocation burst did not collapse to its latest dimensions');
 
     const settled = reports.length;
-    content._allocationArea.emit('resize', 0, 0);
-    content._allocationArea.emit('resize', 230, 150);
+    content.actorLayer.emit('allocation-changed', 0, 0);
+    content.actorLayer.emit('allocation-changed', 230, 150);
     content.destroy();
+    assert(content.actorLayer.get_first_child() === null,
+        'Destroyed content retained parented layers');
     await pause();
     assert(reports.length === settled, 'Disposed content delivered a stale notification');
     print('native allocated content checks passed');

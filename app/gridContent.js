@@ -15,24 +15,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {GObject, Gtk, GLib} from '../dependencies/gi.js';
+import {Gtk, GLib} from '../dependencies/gi.js';
+import {DesktopActorLayer} from '../dependencies/localFiles.js';
 
-export {GridContent, ExplicitGridContent, AllocatedGridContent};
-
-const DesktopActorLayer = GObject.registerClass(
-class DesktopActorLayer extends Gtk.Fixed {
-    setDrawingSuppressed(suppressed) {
-        this._drawingSuppressed = suppressed;
-        this.queue_draw();
-    }
-
-    vfunc_snapshot(snapshot) {
-        // Let GTK snapshot the live children without drawing them on screen.
-        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
-
-        super.vfunc_snapshot(target);
-    }
-});
+export {GridContent};
 
 // Shared GTK content tree. Geometry calculations and placement stay with
 // DesktopGrid; window configuration and presentation stay with the host.
@@ -160,107 +146,5 @@ class GridContent {
     queue_draw() {
         this.iconContainer.queue_draw();
         this.overlay.queue_draw();
-    }
-}
-
-// External geometry remains authoritative for the existing desktop modes.
-// Keep their minimum-size requests out of the shared content implementation.
-class ExplicitGridContent extends GridContent {
-    constructor(width, height) {
-        super();
-        this.actorLayer.set_size_request(width, height);
-        this.iconContainer.set_size_request(width, height);
-        this.overlay.set_size_request(width, height);
-    }
-
-    applyGeometry(geometry) {
-        const {windowWidth, windowHeight, gridWidth, gridHeight} = geometry;
-        // The overlay retains its initial request, matching existing behavior.
-        this.iconContainer.set_size_request(windowWidth, windowHeight);
-        this.actorLayer.set_size_request(windowWidth, windowHeight);
-        if (this._drawingLayer)
-            this._drawingLayer.set_size_request(windowWidth, windowHeight);
-        if (this.widgetContainer)
-            this.widgetContainer.set_size_request(gridWidth, gridHeight);
-        super.applyGeometry(geometry);
-    }
-
-    addDrawingLayer(layer, geometry) {
-        layer.set_size_request(geometry.windowWidth, geometry.windowHeight);
-        super.addDrawingLayer(layer, geometry);
-    }
-}
-
-// The measuring child follows GTK allocation; positioned content is an
-// unmeasured, clipped overlay so off-screen icons cannot prevent shrinking.
-class AllocatedGridContent extends GridContent {
-    constructor({onGeometryChanged} = {}) {
-        super();
-        this._onGeometryChanged = onGeometryChanged;
-        this._geometryIdle = 0;
-        this._destroyed = false;
-        this._allocation = null;
-        this._reportedAllocation = null;
-
-        this.overlay.set_child(null);
-        this._allocationArea = new Gtk.DrawingArea();
-        this.overlay.set_child(this._allocationArea);
-        this.overlay.add_overlay(this.actorLayer);
-        this.overlay.set_measure_overlay(this.actorLayer, false);
-        this.overlay.set_clip_overlay(this.actorLayer, true);
-        this._allocationSignal = this._allocationArea.connect('resize',
-            (_area, width, height) => this._recordAllocation(width, height));
-    }
-
-    get allocation() {
-        return this._allocation;
-    }
-
-    _recordAllocation(width, height) {
-        if (this._destroyed || width <= 0 || height <= 0)
-            return;
-        if (this._allocation?.width === width &&
-            this._allocation?.height === height)
-            return;
-
-        this._allocation = Object.freeze({width, height});
-        if (this._geometryIdle)
-            return;
-
-        // Icon placement must not run inside GTK's allocation callback.
-        this._geometryIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._geometryIdle = 0;
-            const allocation = this._allocation;
-            if (this._reportedAllocation?.width !== allocation.width ||
-                this._reportedAllocation?.height !== allocation.height) {
-                this._reportedAllocation = allocation;
-                this._onGeometryChanged?.(allocation);
-            }
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    applyGeometry(geometry) {
-        const {windowWidth, windowHeight, gridWidth, gridHeight} = geometry;
-        // These requests cover the input layers only. The actor layer is not
-        // measured by the outer overlay and cannot impose a window minimum.
-        this.iconContainer.set_size_request(windowWidth, windowHeight);
-        this.actorLayer.set_size_request(windowWidth, windowHeight);
-        if (this.widgetContainer)
-            this.widgetContainer.set_size_request(gridWidth, gridHeight);
-        super.applyGeometry(geometry);
-    }
-
-    destroy() {
-        this._destroyed = true;
-        if (this._geometryIdle) {
-            GLib.source_remove(this._geometryIdle);
-            this._geometryIdle = 0;
-        }
-        if (this._allocationSignal) {
-            this._allocationArea.disconnect(this._allocationSignal);
-            this._allocationSignal = 0;
-        }
-        this._onGeometryChanged = null;
     }
 }

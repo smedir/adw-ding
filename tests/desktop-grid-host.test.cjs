@@ -194,15 +194,17 @@ const {WindowHost, TestWindowHost} = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\n({WindowHost, TestWindowHost})`,
     {Gtk, _: text => text});
+const gridSource = source('desktopGrid.js');
+const contentSource = gridSource.slice(gridSource.indexOf('// Shared GTK content tree.'),
+    gridSource.indexOf('const DrawGrid ='));
 const {GridContent, ExplicitGridContent} = vm.runInNewContext(
-    `${source('gridContent.js')
+    `${(source('gridActorLayers.js').split('// A viewport')[0] + contentSource + source('gridContentModes.js'))
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\n({GridContent, ExplicitGridContent})`,
     {
         Gtk, GObject: {registerClass: klass => klass},
         GLib: {SOURCE_REMOVE: false, SOURCE_CONTINUE: true},
     });
-const gridSource = source('desktopGrid.js');
 const DisplayGrid = vm.runInNewContext(
     `${source('displayGrid.js')
     .replace(/^import .*;$/gm, '')
@@ -219,7 +221,8 @@ class Grid extends DisplayGrid {
 }
 
 const DrawingGrid = vm.runInNewContext(
-    `${gridSource.slice(gridSource.indexOf('const GridOverlay ='),
+    `${source('gridActorLayers.js').slice(source('gridActorLayers.js').indexOf('const GridOverlay ='))}
+${gridSource.slice(gridSource.indexOf('const DrawGrid ='),
         gridSource.indexOf('const ControlGrid ='))}\nDrawGrid`, {
         DisplayGrid: Grid, Gtk, GObject: {registerClass: klass => klass},
     });
