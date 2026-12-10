@@ -15,6 +15,7 @@ class Widget {
         this.presentCount = 0;
         this.unmaximizeCount = 0;
         this.children = [];
+        this.controllers = [];
         this.drawCount = 0;
         this.allocatedWidth = 0;
         this.allocatedHeight = 0;
@@ -75,6 +76,25 @@ class Widget {
         this.can_target = value;
     }
 
+    set_focusable(value) {
+        this.focusable = value;
+    }
+
+    add_controller(controller) {
+        this.controllers.push(controller);
+    }
+
+    insert_after(parent, sibling) {
+        const entry = parent.children.find(item => item.child === this);
+        parent.children = parent.children.filter(item => item !== entry);
+        const index = parent.children.findIndex(item => item.child === sibling);
+        parent.children.splice(index + 1, 0, entry);
+    }
+
+    remove_css_class() {}
+    set_propagation_phase() {}
+    set_exclusive() {}
+    group() {}
     set_hexpand() {}
     set_vexpand() {}
     get_style_context() {
@@ -144,6 +164,9 @@ const Gtk = {
     Overlay: Widget,
     AccessibleProperty: {LABEL: 0},
     TextDirection: {LTR: 0, RTL: 1},
+    GestureDrag: Widget,
+    GestureClick: Widget,
+    PropagationPhase: {CAPTURE: 1},
 };
 const GnomeDesktopHost = vm.runInNewContext(
     `${source('gnomeDesktopHost.js')
@@ -184,11 +207,17 @@ const DrawingGrid = vm.runInNewContext(
         DisplayGrid: Grid, Gtk, GObject: {registerClass: klass => klass},
     });
 
+const WidgetGrid = vm.runInNewContext(
+    `${gridSource.slice(gridSource.indexOf('const WidgetGrid ='),
+        gridSource.indexOf('const DesktopRelayoutOverlay ='))}\nWidgetGrid`, {
+        ControlGrid: DrawingGrid, Gtk,
+    });
+
 function fixture(asDesktop, hidden = false, GridClass = Grid) {
     let terminated = 0;
     const removed = [];
     const desktopManager = {
-        mainApp: {}, Prefs: {}, Enums: {GRID_PADDING: 0},
+        mainApp: {set_accels_for_action() {}}, Prefs: {}, Enums: {GRID_PADDING: 0},
         layoutManager: {removeGridGeometry: index => removed.push(index)},
         terminateProgram: () => terminated++,
     };
@@ -389,4 +418,41 @@ test('drawing size follows host resize and margins follow grid geometry', () => 
     assert.equal(grid._drawArea.margin_start, 40);
     assert.equal(grid._drawArea.margin_end, 30);
     assert.equal(grid._content.overlay.children.length, 1);
+});
+
+
+test('widget layer remains focusable below icons with its interaction controllers', () => {
+    const {grid} = fixture(false, false, WidgetGrid);
+    const content = grid._content;
+    assert.equal(grid.widgetContainer, content.widgetContainer);
+    assert.equal(content.widgetContainer.name, 'widget-container');
+    assert.equal(content.widgetContainer.focusable, true);
+    assert.deepEqual(content.actorLayer.children.map(entry => entry.child),
+        [content.widgetContainer, content.iconContainer]);
+    assert.equal(grid.isWidgetContainerOnTop(), false);
+    assert.equal(content.widgetContainer.can_target, false);
+    assert.equal(content.iconContainer.can_target, true);
+    assert.equal(content.widgetContainer.controllers.length, 3);
+    assert.deepEqual(content.widgetContainer.minimumSize, [grid._width, grid._height]);
+});
+
+test('widget layer uses usable grid bounds and margins after geometry updates', () => {
+    const {grid, geometry} = fixture(false, false, WidgetGrid);
+    const layer = grid.widgetContainer;
+    const originalSize = layer.minimumSize;
+    layer.direction = Gtk.TextDirection.RTL;
+    grid.updateGridDescription({
+        ...geometry, width: 1800, height: 1000, mutterLayoutMode: 1,
+        marginTop: 10, marginBottom: 20, marginLeft: 30, marginRight: 40,
+    });
+    grid.resizeWindow();
+    assert.deepEqual(layer.minimumSize, originalSize);
+    grid.resizeGrid();
+    assert.deepEqual(layer.minimumSize, [1730, 970]);
+    assert.equal(layer.margin_top, 10);
+    assert.equal(layer.margin_bottom, 20);
+    assert.equal(layer.margin_start, 40);
+    assert.equal(layer.margin_end, 30);
+    assert.equal(layer.focusable, true);
+    assert.equal(grid._content.actorLayer.children.length, 2);
 });

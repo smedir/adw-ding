@@ -77,6 +77,19 @@ class GridContent {
             this.setMargins(this._drawingLayer, margins);
     }
 
+    createWidgetLayer() {
+        this.widgetContainer = new Gtk.Fixed();
+        this.actorLayer.put(this.widgetContainer, 0, 0);
+        this.widgetContainer.set_name('widget-container');
+        this.widgetContainer.set_focusable(true);
+        return this.widgetContainer;
+    }
+
+    resizeWidgetLayer(width, height, margins) {
+        this.widgetContainer.set_size_request(width, height);
+        this.setMargins(this.widgetContainer, margins);
+    }
+
     setMargins(widget, {top, bottom, left, right}) {
         widget.margin_top = top;
         widget.margin_bottom = bottom;

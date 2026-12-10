@@ -1849,11 +1849,8 @@ const WidgetGrid = class extends ControlGrid {
         this.widgetGridEnabled = false;
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
-        this._widgetContainer = new Gtk.Fixed();
-        this._rootFixed.put(this._widgetContainer, 0, 0);
+        this._widgetContainer = this._content.createWidgetLayer();
         this.resizeGrid();
-        this._widgetContainer.set_name('widget-container');
-        this._widgetContainer.set_focusable(true);
         this._widgetContainerOnTop = true;
         this.lowerWidgetContainer();
 
@@ -1920,20 +1917,16 @@ const WidgetGrid = class extends ControlGrid {
 
     resizeWindow() {
         super.resizeWindow();
-        this._widgetContainer.set_size_request(
-            this._width,
-            this._height
+        this._content.resizeWidgetLayer(
+            this._width, this._height, this._getGridMargins()
         );
-        this._sizeContainer(this._widgetContainer);
     }
 
     resizeGrid() {
         super.resizeGrid();
-        this._widgetContainer.set_size_request(
-            this._width,
-            this._height
+        this._content.resizeWidgetLayer(
+            this._width, this._height, this._getGridMargins()
         );
-        this._sizeContainer(this._widgetContainer);
     }
 
     _setWidgetContainerLayer(onTop) {
