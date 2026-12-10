@@ -2,7 +2,7 @@
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
-const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
+const [, sourceBytes] = Gio.File.new_for_path('app/displayGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const methodSource = ['applyIconPlacement'].map(name => {

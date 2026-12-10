@@ -25,7 +25,7 @@ function assert(condition, message) {
 }
 
 const exportIconPlacements = loadMethod(
-    'app/desktopGrid.js', 'exportIconPlacements'
+    'app/displayGrid.js', 'exportIconPlacements'
 );
 const exportPlacements = loadMethod(
     'app/widgetManager.js', 'exportPlacements'
@@ -621,7 +621,7 @@ print('Stacked/arranged capture, mode reapplication and unstack passed');
 
 // The renderer updates the underlying coordinates without invoking GVfs writes.
 const applyIconPlacement = loadMethod(
-    'app/desktopGrid.js', 'applyIconPlacement'
+    'app/displayGrid.js', 'applyIconPlacement'
 );
 const restoredFile = {
     setCoordinates() {},

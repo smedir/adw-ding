@@ -9,7 +9,7 @@ function assert(condition, message) {
         throw new Error(message);
 }
 
-function gridMethod(name, path = 'app/desktopGrid.js') {
+function gridMethod(name, path = 'app/displayGrid.js') {
     const [, bytes] = Gio.File.new_for_path(path)
         .load_contents(null);
     const source = new TextDecoder().decode(bytes);

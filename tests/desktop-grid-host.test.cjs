@@ -200,8 +200,9 @@ const GridContent = vm.runInNewContext(
     });
 const gridSource = source('desktopGrid.js');
 const DisplayGrid = vm.runInNewContext(
-    `${gridSource.slice(gridSource.indexOf('const DisplayGrid ='),
-        gridSource.indexOf('const GridOverlay ='))}\nDisplayGrid`, {
+    `${source('displayGrid.js')
+    .replace(/^import .*;$/gm, '')
+    .replace(/^export .*;$/gm, '')}\nDisplayGrid`, {
         Gtk, GnomeDesktopHost, TestWindowHost, GridContent,
         Gdk: {Rectangle: class {}}, _: text => text,
     });

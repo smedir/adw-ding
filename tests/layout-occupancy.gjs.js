@@ -20,7 +20,7 @@ for (const gridIndex of [0, 1]) {
     manager.resetGridOccupancy(gridIndex);
 }
 
-const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
+const [, sourceBytes] = Gio.File.new_for_path('app/displayGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const methodNames = [
