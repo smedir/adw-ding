@@ -61,6 +61,22 @@ class GridContent {
         this.actorLayer.set_size_request(width, height);
     }
 
+    addDrawingLayer(layer, width, height, margins) {
+        this._drawingLayer = layer;
+        this.resizeDrawingLayer(width, height, margins);
+        this.overlay.add_overlay(layer);
+        layer.set_can_target(false);
+        layer.set_visible(true);
+    }
+
+    resizeDrawingLayer(width, height, margins = null) {
+        this._drawingLayer.set_size_request(width, height);
+        // A window resize updates size first; grid resizing applies margins
+        // after the placement geometry has been recomputed.
+        if (margins)
+            this.setMargins(this._drawingLayer, margins);
+    }
+
     setMargins(widget, {top, bottom, left, right}) {
         widget.margin_top = top;
         widget.margin_bottom = bottom;

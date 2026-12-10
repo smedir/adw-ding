@@ -242,13 +242,17 @@ const DisplayGrid = class {
         this.gridGlobalRectangle.height = this._height;
     }
 
-    _sizeContainer(widget) {
-        this._content.setMargins(widget, {
+    _getGridMargins() {
+        return {
             top: this._marginTop,
             bottom: this._marginBottom,
             left: this._marginLeft,
             right: this._marginRight,
-        });
+        };
+    }
+
+    _sizeContainer(widget) {
+        this._content.setMargins(widget, this._getGridMargins());
     }
 
     _setGridStatus() {
@@ -864,22 +868,22 @@ const DrawGrid =  class extends DisplayGrid {
         super(params);
 
         this._drawArea = new GridOverlay(this);
-        this._drawArea.set_size_request(this._windowWidth, this._windowHeight);
-        this._sizeContainer(this._drawArea);
-        this._overlay.add_overlay(this._drawArea);
-        this._drawArea.set_can_target(false);
-        this._drawArea.set_visible(true);
+        this._content.addDrawingLayer(
+            this._drawArea, this._windowWidth, this._windowHeight,
+            this._getGridMargins()
+        );
     }
 
     resizeWindow() {
         super.resizeWindow();
-        this._drawArea.set_size_request(this._windowWidth, this._windowHeight);
+        this._content.resizeDrawingLayer(this._windowWidth, this._windowHeight);
     }
 
     resizeGrid() {
         super.resizeGrid();
-        this._drawArea.set_size_request(this._windowWidth, this._windowHeight);
-        this._sizeContainer(this._drawArea);
+        this._content.resizeDrawingLayer(
+            this._windowWidth, this._windowHeight, this._getGridMargins()
+        );
     }
 
     // Functions for drawing on the grid

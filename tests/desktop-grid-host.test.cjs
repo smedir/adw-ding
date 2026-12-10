@@ -67,6 +67,14 @@ class Widget {
         this.child = value;
     }
 
+    add_overlay(layer) {
+        this.children.push({child: layer});
+    }
+
+    set_can_target(value) {
+        this.can_target = value;
+    }
+
     set_hexpand() {}
     set_vexpand() {}
     get_style_context() {
@@ -131,6 +139,7 @@ class Widget {
 
 const Gtk = {
     ApplicationWindow: Widget,
+    Widget,
     Fixed: Widget,
     Overlay: Widget,
     AccessibleProperty: {LABEL: 0},
@@ -169,7 +178,13 @@ class Grid extends DisplayGrid {
     _updateGridRectangle() {}
 }
 
-function fixture(asDesktop, hidden = false) {
+const DrawingGrid = vm.runInNewContext(
+    `${gridSource.slice(gridSource.indexOf('const GridOverlay ='),
+        gridSource.indexOf('const ControlGrid ='))}\nDrawGrid`, {
+        DisplayGrid: Grid, Gtk, GObject: {registerClass: klass => klass},
+    });
+
+function fixture(asDesktop, hidden = false, GridClass = Grid) {
     let terminated = 0;
     const removed = [];
     const desktopManager = {
@@ -182,7 +197,7 @@ function fixture(asDesktop, hidden = false) {
         monitorIndex: 1, marginTop: 0, marginBottom: 0,
         marginLeft: 0, marginRight: 0,
     };
-    const grid = new Grid({
+    const grid = new GridClass({
         desktopManager, desktopName: 'Initial title',
         desktopDescription: geometry, asDesktop, hidden, desktopIndex: 1,
     });
@@ -336,4 +351,42 @@ test('already allocated content resolves without registering a frame callback', 
     await grid.ensureAllocationComplete();
     assert.equal(iconContainer.ticks.size, 0);
     assert.equal(overlay.drawCount, 1);
+});
+
+
+test('drawing layer attaches once above icons and does not intercept input', () => {
+    const {grid} = fixture(false, false, DrawingGrid);
+    const {overlay, actorLayer, iconContainer} = grid._content;
+    assert.equal(overlay.child, actorLayer);
+    assert.equal(actorLayer.children[0].child, iconContainer);
+    assert.deepEqual(overlay.children, [{child: grid._drawArea}]);
+    assert.equal(grid._drawArea.can_target, false);
+    assert.equal(grid._drawArea.visible, true);
+    assert.deepEqual(grid._drawArea.minimumSize, [1280, 720]);
+    grid.updateOverlay();
+    assert.equal(grid._drawArea.drawCount, 1);
+});
+
+test('drawing size follows host resize and margins follow grid geometry', () => {
+    const {grid, window, geometry} = fixture(false, false, DrawingGrid);
+    grid._drawArea.direction = Gtk.TextDirection.RTL;
+    grid.updateGridDescription({
+        ...geometry, width: 1800, height: 1000, mutterLayoutMode: 1,
+        marginTop: 10, marginBottom: 20, marginLeft: 30, marginRight: 40,
+    });
+    const resizeDrawingLayer = grid._content.resizeDrawingLayer.bind(grid._content);
+    grid._content.resizeDrawingLayer = (...args) => {
+        assert.deepEqual(window.defaultSize, [1800, 1000]);
+        resizeDrawingLayer(...args);
+    };
+    grid.resizeWindow();
+    assert.deepEqual(grid._drawArea.minimumSize, [1800, 1000]);
+    assert.equal(grid._drawArea.margin_top, 0);
+    assert.equal(grid._drawArea.margin_start, 0);
+    grid.resizeGrid();
+    assert.equal(grid._drawArea.margin_top, 10);
+    assert.equal(grid._drawArea.margin_bottom, 20);
+    assert.equal(grid._drawArea.margin_start, 40);
+    assert.equal(grid._drawArea.margin_end, 30);
+    assert.equal(grid._content.overlay.children.length, 1);
 });
