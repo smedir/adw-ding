@@ -1909,22 +1909,10 @@ const WidgetGrid = class extends ControlGrid {
             return;
 
         this._widgetContainerOnTop = onTop;
+        this._content.setWidgetLayerOnTop(onTop);
 
         if (onTop) {
-        // Widgets above icons (edit mode)
-        // Draw order: icons (bottom), widgets (top)
-
-            // Reorder without unparenting:
-            // place widgetContainer after container in _rootFixed
-            this._widgetContainer.insert_after(this._rootFixed, this._container);
-
-            this._widgetContainer.add_css_class('widgets-on-top');
             this._window.add_css_class('widgets-on-top');
-
-            // Input: widget layer active, icons inert
-            this._container.opacity = 0.05;
-            this._container.set_can_target(false);
-            this._widgetContainer.set_can_target(true);
             this._desktopManager.unselectAll();
             this._desktopManager.closeFocusStealingWindows();
             this._mainapp.set_accels_for_action(
@@ -1934,20 +1922,7 @@ const WidgetGrid = class extends ControlGrid {
 
             this.restoreWidgetLayerFocus();
         } else {
-        // Icons above widgets (normal mode)
-        // Draw order: widgets (bottom), icons (top)
-
-            // Reorder the other way: container after widgetContainer
-            this._container.insert_after(this._rootFixed, this._widgetContainer);
-
-            this._widgetContainer.remove_css_class('widgets-on-top');
             this._window.remove_css_class('widgets-on-top');
-
-            // Input: icons active, widget layer background only
-            this._container.opacity = 1.0;
-            this._container.set_can_target(true);
-            this._widgetContainer.set_can_target(false);
-
             this._desktopManager.widgetManager?.clearSelectedInstance();
             this._mainapp.set_accels_for_action('app.lowerWidgetLayer', []);
         }

@@ -89,6 +89,21 @@ class GridContent {
         return this.widgetContainer;
     }
 
+    setWidgetLayerOnTop(onTop) {
+        // Reorder siblings without unparenting either layer.
+        if (onTop) {
+            this.widgetContainer.insert_after(this.actorLayer, this.iconContainer);
+            this.widgetContainer.add_css_class('widgets-on-top');
+        } else {
+            this.iconContainer.insert_after(this.actorLayer, this.widgetContainer);
+            this.widgetContainer.remove_css_class('widgets-on-top');
+        }
+
+        this.iconContainer.opacity = onTop ? 0.05 : 1.0;
+        this.iconContainer.set_can_target(!onTop);
+        this.widgetContainer.set_can_target(onTop);
+    }
+
     setMargins(widget, {top, bottom, left, right}) {
         widget.margin_top = top;
         widget.margin_bottom = bottom;

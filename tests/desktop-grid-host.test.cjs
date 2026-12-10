@@ -91,7 +91,19 @@ class Widget {
         parent.children.splice(index + 1, 0, entry);
     }
 
-    remove_css_class() {}
+    add_css_class(value) {
+        this.cssClasses = [...new Set([...this.cssClasses ?? [], value])];
+    }
+
+    remove_css_class(value) {
+        this.cssClasses = (this.cssClasses ?? []).filter(name => name !== value);
+    }
+
+    grab_focus() {
+        this.focused = true;
+        return true;
+    }
+
     set_propagation_phase() {}
     set_exclusive() {}
     group() {}
@@ -489,4 +501,47 @@ test('margin-only grid updates size all registered layers without resizing the h
         assert.equal(layer.margin_start, 30);
         assert.equal(layer.margin_end, 40);
     }
+});
+
+
+test('widget layer toggles preserve stacking, input policy, focus, and notifications', () => {
+    const {grid, window} = fixture(false, false, WidgetGrid);
+    const {actorLayer, iconContainer, widgetContainer} = grid._content;
+    const events = [];
+    const manager = grid._desktopManager;
+    manager.unselectAll = () => events.push('unselect');
+    manager.closeFocusStealingWindows = () => events.push('close-dialogs');
+    manager.mainApp.set_accels_for_action = (action, keys) =>
+        events.push([action, ...keys]);
+    manager.widgetManager = {
+        clearSelectedInstance: () => events.push('clear-widget-selection'),
+        handleWidgetContainerLayerChange: (monitor, onTop) =>
+            events.push([monitor, onTop]),
+    };
+    grid.raiseWidgetContainer();
+    assert.deepEqual(actorLayer.children.map(entry => entry.child),
+        [iconContainer, widgetContainer]);
+    assert.equal(iconContainer.opacity, 0.05);
+    assert.equal(iconContainer.can_target, false);
+    assert.equal(widgetContainer.can_target, true);
+    assert.ok(widgetContainer.cssClasses.includes('widgets-on-top'));
+    assert.ok(window.cssClasses.includes('widgets-on-top'));
+    assert.equal(widgetContainer.focused, true);
+    assert.equal(window.presentCount, 1);
+    assert.deepEqual(events, ['unselect', 'close-dialogs',
+        ['app.lowerWidgetLayer', 'Escape'], [1, true]]);
+    events.length = 0;
+    grid.raiseWidgetContainer();
+    assert.deepEqual(events, []);
+    grid.lowerWidgetContainer();
+    assert.deepEqual(actorLayer.children.map(entry => entry.child),
+        [widgetContainer, iconContainer]);
+    assert.equal(iconContainer.opacity, 1);
+    assert.equal(iconContainer.can_target, true);
+    assert.equal(widgetContainer.can_target, false);
+    assert.equal(widgetContainer.cssClasses.includes('widgets-on-top'), false);
+    assert.equal(window.cssClasses.includes('widgets-on-top'), false);
+    assert.deepEqual(events, ['clear-widget-selection',
+        ['app.lowerWidgetLayer'], [1, false]]);
+    assert.equal(window.presentCount, 1);
 });
