@@ -329,9 +329,7 @@ test('grid content preserves layer structure and size requests across resize', (
     assert.deepEqual(content.actorLayer.children, [
         {child: content.iconContainer, x: 0, y: 0},
     ]);
-    assert.equal(grid._container, content.iconContainer);
-    assert.equal(grid._rootFixed, content.actorLayer);
-    assert.equal(grid._overlay, content.overlay);
+    assert.equal(grid.iconContainer, content.iconContainer);
     assert.deepEqual(content.overlay.minimumSize, [1280, 720]);
     grid.updateGridDescription({
         ...grid._desktopDescription,
@@ -492,10 +490,10 @@ test('margin-only grid updates size all registered layers without resizing the h
     });
     grid.resizeGrid();
     assert.equal(contentUpdates, 1);
-    assert.deepEqual(grid._container.minimumSize, [1280, 720]);
+    assert.deepEqual(grid.iconContainer.minimumSize, [1280, 720]);
     assert.deepEqual(grid._drawArea.minimumSize, [1280, 720]);
     assert.deepEqual(grid.widgetContainer.minimumSize, [grid._width, grid._height]);
-    for (const layer of [grid._container, grid._drawArea, grid.widgetContainer]) {
+    for (const layer of [grid.iconContainer, grid._drawArea, grid.widgetContainer]) {
         assert.equal(layer.margin_top, 10);
         assert.equal(layer.margin_bottom, 20);
         assert.equal(layer.margin_start, 30);

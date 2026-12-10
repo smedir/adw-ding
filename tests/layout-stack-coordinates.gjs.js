@@ -39,7 +39,7 @@ manager.updateMonitorConfiguration([geometry(800)], members);
 const desktop = {
     index: 0, monitorIndex: 7, _monitor: 7, elementSpacing: 2,
     normalizedWidth: 800, normalizedHeight: 600,
-    _fileItems: new Map(), _container: {put() {}},
+    _fileItems: new Map(), iconContainer: {put() {}},
     windowGlobalRectangle: {x: 100, y: 40},
     gridGlobalRectangle: {x: 100, y: 40},
     coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],

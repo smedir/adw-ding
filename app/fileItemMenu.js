@@ -407,7 +407,7 @@ const FileItemMenu = class {
         this._menu.append_section(null, propertiesMenu);
 
         this.popupmenu = Gtk.PopoverMenu.new_from_model(this._menu);
-        this.popupmenu.set_parent(fileItem._grid._container);
+        this.popupmenu.set_parent(fileItem._grid.iconContainer);
         this.popupmenu.set_pointing_to(menulocation);
         const menuGtkPosition =
             fileItem._grid.getIntelligentPosition(menulocation);

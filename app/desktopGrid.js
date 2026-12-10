@@ -71,12 +71,6 @@ const DisplayGrid = class {
         this._window = this._host.window;
 
         this._content = new GridContent(this._windowWidth, this._windowHeight);
-        // Keep aliases while the drawing, input and widget layers migrate
-        // to the content interface in subsequent extractions.
-        this._rootFixed = this._content.actorLayer;
-        this._container = this._content.iconContainer;
-        this._containerContext = this._content.iconContext;
-        this._overlay = this._content.overlay;
         this._window.set_child(this._content.overlay);
 
         this.gridGlobalRectangle = new Gdk.Rectangle();
@@ -110,6 +104,10 @@ const DisplayGrid = class {
     show() {
         this._host.show();
         this._hidden = false;
+    }
+
+    get iconContainer() {
+        return this._content.iconContainer;
     }
 
     getWindow() {
@@ -484,7 +482,7 @@ const DisplayGrid = class {
         const sourcePoint = new Graphene.Point({x: windowX, y: windowY});
 
         if (!widget)
-            widget = this._container;
+            widget = this.iconContainer;
 
         const [found, targetPoint] =
             this._window.compute_point(widget, sourcePoint);
@@ -514,7 +512,7 @@ const DisplayGrid = class {
 
     coordinatesLocalToWindow(x, y, widget = null) {
         if (!widget)
-            widget = this._container;
+            widget = this.iconContainer;
 
         const sourcePoint = new Graphene.Point({x, y});
         const [found, targetPoint] =
@@ -609,9 +607,9 @@ const DisplayGrid = class {
         }
 
         const widgetAtPointer =
-            this._container.pick(x, y, Gtk.PickFlags.GTK_PICK_DEFAULT);
+            this.iconContainer.pick(x, y, Gtk.PickFlags.GTK_PICK_DEFAULT);
 
-        if (widgetAtPointer === this._container)
+        if (widgetAtPointer === this.iconContainer)
             return null;
 
         let fileItemFound = null;
@@ -619,7 +617,7 @@ const DisplayGrid = class {
             const [widgetX, widgetY] =
                 this._coordinatesWidgetToWidget(
                     x, y,
-                    this._container,
+                    this.iconContainer,
                     fileItem.container
                 );
 
@@ -675,7 +673,7 @@ const DisplayGrid = class {
         fileItem.setCoordinates(
             globalX, globalY, width, height, spacing, this
         );
-        this._container.put(fileItem.container, localX, localY);
+        this.iconContainer.put(fileItem.container, localX, localY);
         this._fileItems.set(fileItem, [localX, localY]);
 
         fileItem.column = cell?.column ?? null;
@@ -698,7 +696,7 @@ const DisplayGrid = class {
             this._desktopIndex, fileItem
         );
 
-        this._container.remove(fileItem.container);
+        this.iconContainer.remove(fileItem.container);
     }
 
     exportIconPlacements(originalPositions = null) {
@@ -741,8 +739,8 @@ const DisplayGrid = class {
 
         const [x, y] = this._fileItems.get(fileItem);
 
-        this._container.remove(fileItem.container);
-        this._container.put(fileItem.container, x, y);
+        this.iconContainer.remove(fileItem.container);
+        this.iconContainer.put(fileItem.container, x, y);
     }
 
     getNormalizedCoordinates(x, y) {
@@ -1189,7 +1187,7 @@ const ControlGrid = class extends DrawGrid {
 
         this._eventMotion = Gtk.EventControllerMotion.new();
         this._eventMotion.set_propagation_phase(Gtk.PropagationPhase.BUBBLE);
-        this._container.add_controller(this._eventMotion);
+        this.iconContainer.add_controller(this._eventMotion);
 
         this._eventMotion.connect(
             'motion',
@@ -1205,10 +1203,10 @@ const ControlGrid = class extends DrawGrid {
 
         this._buttonClick = new Gtk.GestureClick({button: 0});
         this._buttonClick.set_propagation_phase(Gtk.PropagationPhase.BUBBLE);
-        this._container.add_controller(this._buttonClick);
+        this.iconContainer.add_controller(this._buttonClick);
         this._buttonLongClick = new Gtk.GestureLongPress({button: 0});
         this._buttonLongClick.set_propagation_phase(Gtk.PropagationPhase.BUBBLE);
-        this._container.add_controller(this._buttonLongClick);
+        this.iconContainer.add_controller(this._buttonLongClick);
 
         this._buttonClick.set_exclusive(true);
         this._buttonLongClick.set_exclusive(true);
@@ -1235,8 +1233,8 @@ const ControlGrid = class extends DrawGrid {
             this._doGestureRelease(actor, nPress, x, y);
         });
 
-        this._setDropDestination(this._container);
-        this._setDragSource(this._container);
+        this._setDropDestination(this.iconContainer);
+        this._setDragSource(this.iconContainer);
     }
 
     _onKeyPress(actor, keyval, keycode, state)  {
@@ -1667,7 +1665,7 @@ const ControlGrid = class extends DrawGrid {
 
                 const hotspot = this._coordinatesWidgetToWidget(
                     x, y,
-                    this._container,
+                    this.iconContainer,
                     clickItem._icon
                 ).map(f => Math.floor(Math.max(f)));
 
@@ -2452,7 +2450,7 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     showStartingSnapshots(snapshots) {
-        if (!this._overlay.get_mapped() || this.isWidgetContainerOnTop())
+        if (!this._content.overlay.get_mapped() || this.isWidgetContainerOnTop())
             return;
 
         const overlay = new DesktopRelayoutOverlay(
@@ -2463,16 +2461,16 @@ const DesktopGrid = class extends WidgetGrid {
         );
 
         this._relayoutOverlay = overlay;
-        this._rootFixed.setDrawingSuppressed(true);
+        this._content.actorLayer.setDrawingSuppressed(true);
 
-        this._container.set_can_target(false);
+        this.iconContainer.set_can_target(false);
 
         overlay.connect('unmap', () => {
             if (this._relayoutOverlay === overlay)
                 this.finishRelayoutGlide();
         });
-        this._overlay.add_overlay(overlay);
-        this._overlay.set_clip_overlay(overlay, true);
+        this._content.overlay.add_overlay(overlay);
+        this._content.overlay.set_clip_overlay(overlay, true);
     }
 
     prepareRelayoutOverlay(preparedItems) {
@@ -2585,8 +2583,8 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         this._relayoutOverlay = null;
-        this._rootFixed.setDrawingSuppressed(false);
-        this._container.set_can_target(!this.isWidgetContainerOnTop());
+        this._content.actorLayer.setDrawingSuppressed(false);
+        this.iconContainer.set_can_target(!this.isWidgetContainerOnTop());
         this._clearOverlay(overlay);
     }
 
@@ -2608,19 +2606,19 @@ const DesktopGrid = class extends WidgetGrid {
 
     hideDesktopWhilePlacingItems() {
         // Icons need their first snapshot even while the desktop is hidden.
-        this._rootFixed.setDrawingSuppressed(true);
+        this._content.actorLayer.setDrawingSuppressed(true);
     }
 
     fadeInDesktop() {
-        this._rootFixed.opacity = 0;
-        this._rootFixed.setDrawingSuppressed(false);
+        this._content.actorLayer.opacity = 0;
+        this._content.actorLayer.setDrawingSuppressed(false);
         this._fadeDesktopOpacityTo(1, this.Enums.DESKTOP_FADE_IN_DURATION_MS);
     }
 
     restoreLiveDesktop() {
         this._stopDesktopFade();
-        this._rootFixed.opacity = 1;
-        this._rootFixed.setDrawingSuppressed(false);
+        this._content.actorLayer.opacity = 1;
+        this._content.actorLayer.setDrawingSuppressed(false);
     }
 
     _stopDesktopFade() {
@@ -2631,19 +2629,19 @@ const DesktopGrid = class extends WidgetGrid {
     _fadeDesktopOpacityTo(opacity, duration) {
         this._stopDesktopFade();
 
-        if (!this._overlay.get_mapped()) {
-            this._rootFixed.opacity = opacity;
+        if (!this._content.overlay.get_mapped()) {
+            this._content.actorLayer.opacity = opacity;
             return Promise.resolve();
         }
 
         const animation = new Adw.TimedAnimation({
-            widget: this._overlay,
-            value_from: this._rootFixed.opacity,
+            widget: this._content.overlay,
+            value_from: this._content.actorLayer.opacity,
             value_to: opacity,
             duration,
             easing: Adw.Easing.EASE_IN_OUT_SINE,
             target: Adw.CallbackAnimationTarget.new(value => {
-                this._rootFixed.opacity = value;
+                this._content.actorLayer.opacity = value;
             }),
         });
 
@@ -2716,7 +2714,7 @@ const DesktopGrid = class extends WidgetGrid {
 
         // Capture icons back to front in GTK child order. Raising a
         // free-position icon changes that order without changing _fileItems.
-        for (let actor = this._container.get_first_child(); actor;
+        for (let actor = this.iconContainer.get_first_child(); actor;
             actor = actor.get_next_sibling()) {
             const uri = urisByActor.get(actor);
 
@@ -2795,7 +2793,7 @@ const DesktopGrid = class extends WidgetGrid {
         if (!actor.get_mapped())
             return null;
 
-        const [found, rectangle] = actor.compute_bounds(this._overlay);
+        const [found, rectangle] = actor.compute_bounds(this._content.overlay);
 
         if (!found || rectangle.get_width() <= 0 ||
             rectangle.get_height() <= 0)
@@ -2878,7 +2876,7 @@ const DesktopGrid = class extends WidgetGrid {
 
     async displaySnapshot() {
         this._desktopFade?.skip();
-        if (this._freezeDesktop || !this._overlay.get_mapped())
+        if (this._freezeDesktop || !this._content.overlay.get_mapped())
             return;
 
         const snapshot = await this._captureSnapshotPaintable(this._window);
@@ -2890,12 +2888,12 @@ const DesktopGrid = class extends WidgetGrid {
         this._oldMargins = this._getCurrentMargins();
         this._snapshotDesktopDescription = this._desktopDescription;
 
-        this._overlay.add_overlay(this._snapshotPic);
+        this._content.overlay.add_overlay(this._snapshotPic);
 
         this._snapshotPic.opacity = 1;
-        this._overlay.queue_draw();
+        this._content.overlay.queue_draw();
         // Newly built icons still need their first GTK snapshot to settle.
-        this._rootFixed.setDrawingSuppressed(true);
+        this._content.actorLayer.setDrawingSuppressed(true);
     }
 
     _getCurrentMargins() {
@@ -2937,13 +2935,13 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     _clearOverlay(widget) {
-        if (widget?.get_parent() === this._overlay)
-            this._overlay.remove_overlay(widget);
+        if (widget?.get_parent() === this._content.overlay)
+            this._content.overlay.remove_overlay(widget);
     }
 
     _displayLive() {
-        this._rootFixed.opacity = 1.0;
-        this._rootFixed.setDrawingSuppressed(false);
+        this._content.actorLayer.opacity = 1.0;
+        this._content.actorLayer.setDrawingSuppressed(false);
         this._snapshotPic.opacity = 0;
         this._resetSnapshotTransform();
         this._clearOverlay(this._snapshotPic);
@@ -3048,7 +3046,7 @@ const DesktopGrid = class extends WidgetGrid {
         });
 
         this._springAnimation = new Adw.SpringAnimation({
-            widget: this._overlay,
+            widget: this._content.overlay,
             value_from: 1.0,
             value_to:   1.0,
             spring_params: springParams,
@@ -3069,11 +3067,11 @@ const DesktopGrid = class extends WidgetGrid {
 
             // Fade in the live layers as the old snapshot fades out.
             this._snapshotPic.opacity = 1 - t;
-            this._rootFixed.opacity = t;
+            this._content.actorLayer.opacity = t;
         });
 
         this._offsetAnim = new Adw.TimedAnimation({
-            widget: this._overlay,
+            widget: this._content.overlay,
             value_from: 0.0,
             value_to: 1.0,
             duration: this.Enums.DESKTOP_BOUNCE_DURATION_MS,
@@ -3119,8 +3117,8 @@ const DesktopGrid = class extends WidgetGrid {
             tween.pivoty = y + height / 2;
         }
 
-        this._rootFixed.opacity = 0;
-        this._rootFixed.setDrawingSuppressed(false);
+        this._content.actorLayer.opacity = 0;
+        this._content.actorLayer.setDrawingSuppressed(false);
 
         // Initialize transform for the OLD snapshot we are animating
         // - translation starts at the old position

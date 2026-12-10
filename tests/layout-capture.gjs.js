@@ -640,7 +640,7 @@ const restoredGrid = {
     applyIconPlacement, index: 0,
     _desktopIndex: 0, _monitor: 7, elementSpacing: 2,
     _desktopManager: {layoutManager},
-    _container: {put() {}}, _fileItems: new Map(),
+    iconContainer: {put() {}}, _fileItems: new Map(),
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
     getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
     coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
@@ -1366,7 +1366,7 @@ const startupDesktop = {
     Prefs: {globalAnimations: true},
     _desktops: [{
         Enums: {DESKTOP_FADE_IN_DURATION_MS: startupFadeDurationMs},
-        _rootFixed: {setDrawingSuppressed() {}},
+        _content: {actorLayer: {setDrawingSuppressed() {}}},
         fadeInDesktop: loadMethod('app/desktopGrid.js', 'fadeInDesktop'),
         hideDesktopWhilePlacingItems() {
             startupDrawEvents.push('hide');
@@ -2292,7 +2292,7 @@ const stackingGrid = {
     _captureLayerSnapshots: loadMethod(
         'app/desktopGrid.js', '_captureLayerSnapshots'
     ),
-    _container: {get_first_child: () => lowerActor},
+    iconContainer: {get_first_child: () => lowerActor},
     _captureActorSnapshot(actor) {
         assert(actor !== menuActor, 'A menu entered the icon capture');
         return {bounds: startBounds, node: actor};
