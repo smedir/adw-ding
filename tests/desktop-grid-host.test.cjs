@@ -105,11 +105,16 @@ const GnomeDesktopHost = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nGnomeDesktopHost`,
     {Gtk, _: text => text});
+const TestWindowHost = vm.runInNewContext(
+    `${source('testWindowHost.js')
+    .replace(/^import .*;$/gm, '')
+    .replace(/^export .*;$/gm, '')}\nTestWindowHost`,
+    {Gtk, _: text => text});
 const gridSource = source('desktopGrid.js');
 const DisplayGrid = vm.runInNewContext(
     `${gridSource.slice(gridSource.indexOf('const DisplayGrid ='),
         gridSource.indexOf('const GridOverlay ='))}\nDisplayGrid`, {
-        Gtk, GnomeDesktopHost, DesktopActorLayer: Widget,
+        Gtk, GnomeDesktopHost, TestWindowHost, DesktopActorLayer: Widget,
         Gdk: {Rectangle: class {}}, _: text => text,
     });
 

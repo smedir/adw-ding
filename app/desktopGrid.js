@@ -18,7 +18,7 @@
  */
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
-import {GnomeDesktopHost} from '../dependencies/localFiles.js';
+import {GnomeDesktopHost, TestWindowHost} from '../dependencies/localFiles.js';
 
 export {DesktopGrid};
 
@@ -60,7 +60,6 @@ const DisplayGrid = class {
         this.gridPadding = this.Enums.GRID_PADDING;
         this._desktopName = desktopName;
         this._desktopIndex = desktopIndex;
-        this._asDesktop = asDesktop;
         this._desktopDescription = desktopDescription;
         this._hidden = hidden;
         this.directoryOpenTimer = null;
@@ -69,8 +68,7 @@ const DisplayGrid = class {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
 
-        this._host = null;
-        if (this._asDesktop) {
+        if (asDesktop) {
             this._host = new GnomeDesktopHost({
                 application: desktopManager.mainApp,
                 x: this._x,
@@ -78,30 +76,14 @@ const DisplayGrid = class {
                 width: this._windowWidth,
                 height: this._windowHeight,
             });
-            this._window = this._host.window;
         } else {
-            // Keep the existing test window here until TestWindowHost is
-            // extracted separately.
-            this._window = new Gtk.ApplicationWindow({
+            this._host = new TestWindowHost({
                 application: desktopManager.mainApp,
                 title: desktopName,
-            });
-            this._window.update_property(
-                [Gtk.AccessibleProperty.LABEL],
-                [_('Desktop Icons')]
-            );
-            this._window.set_name('testwindow');
-            this._window.set_css_classes(['background']);
-            this._window.connect('notify::css_classes', () => {
-                this._window.set_css_classes(['background']);
-            });
-            this._window.connect('close-request', () => {
-                if (this._destroying)
-                    return false;
-                this._desktopManager.terminateProgram();
-                return false;
+                onClose: () => desktopManager.terminateProgram(),
             });
         }
+        this._window = this._host.window;
 
         // New: one fixed root that contains both layers
         this._rootFixed = new DesktopActorLayer();
@@ -131,16 +113,7 @@ const DisplayGrid = class {
     }
 
     ensureMapped() {
-        if (this._host)
-            return this._host.ensureMapped(this._hidden);
-
-        // show/present only here after the window is fully set up to
-        // and to avoit commiting content too early so that the shell
-        // errors on commiting first frame before acknowleding ack from wayland
-        // compositor.
-        this._window.set_visible(!this._hidden);
-        this._window.present();
-        return this._mappedPromise;
+        return this._host.ensureMapped(this._hidden);
     }
 
     ensureAllocationComplete() {
@@ -198,32 +171,20 @@ const DisplayGrid = class {
     }
 
     setErrorState() {
-        if (this._host)
-            this._host.setErrorState();
-        else
-            this._window.set_name('errorstate');
+        this._host.setErrorState();
     }
 
     unsetErrorState() {
-        if (this._host)
-            this._host.unsetErrorState();
-        else
-            this._window.set_name('testwindow');
+        this._host.unsetErrorState();
     }
 
     hide() {
-        if (this._host)
-            this._host.hide();
-        else
-            this._window.hide();
+        this._host.hide();
         this._hidden = true;
     }
 
     show() {
-        if (this._host)
-            this._host.show();
-        else
-            this._window.present();
+        this._host.show();
         this._hidden = false;
     }
 
@@ -268,18 +229,12 @@ const DisplayGrid = class {
 
     resizeWindow() {
         this._updateWindowGeometry();
-        if (this._host) {
-            this._host.resize({
-                x: this._x,
-                y: this._y,
-                width: this._windowWidth,
-                height: this._windowHeight,
-            });
-        } else {
-            this._window.set_title(this._desktopName);
-            this._window.set_default_size(this._windowWidth, this._windowHeight);
-            this._window.set_size_request(this._windowWidth, this._windowHeight);
-        }
+        this._host.resize({
+            x: this._x,
+            y: this._y,
+            width: this._windowWidth,
+            height: this._windowHeight,
+        });
         this.scale = this._window.get_scale_factor();
     }
 
@@ -398,10 +353,7 @@ const DisplayGrid = class {
 
     destroy() {
         this._destroying = true;
-        if (this._host)
-            this._host.destroy();
-        else
-            this._window.destroy();
+        this._host.destroy();
         this._desktopManager.layoutManager
             .removeGridGeometry(this._desktopIndex);
     }

@@ -16,6 +16,7 @@ export * as FileUtils from '../utils/fileUtils.js';
 export * as Preferences from '../app/preferences.js';
 export * as GnomeShellDragDrop from '../app/gnomeShellDragDrop.js';
 export {GnomeDesktopHost} from '../app/gnomeDesktopHost.js';
+export {TestWindowHost} from '../app/testWindowHost.js';
 export * as GsConnect from '../app/utils/gsConnect.js';
 export * as ShowErrorPopup from '../app/showErrorPopup.js';
 export * as StackItem from '../app/stackItem.js';
