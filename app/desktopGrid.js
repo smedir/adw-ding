@@ -1600,9 +1600,9 @@ const DesktopGrid = class extends WidgetGrid {
         super.destroy();
     }
 
-    resizeWindow() {
+    resizeWindow(options) {
         this._cancelPendingWindowRelayout();
-        super.resizeWindow();
+        super.resizeWindow(options);
     }
 
     _setWidgetContainerLayer(onTop) {

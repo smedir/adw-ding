@@ -181,10 +181,12 @@ const coordinator = Object.create(WindowManager.WindowManager.prototype);
 Object.assign(coordinator, {
     _desktopManager: owner, _desktopList: descriptions, _desktops: [],
     _primaryIndex: 0, _monitorMembers: {},
-    _pendingAllocations: new Map(), _allocationUpdatePromise: null,
+    _pendingGridWindowsUpdate: null, _gridWindowsUpdatePromise: null,
 });
 owner.redisplayDesktop = request => {
-    coordinator.resizeExistingGrids(request.geometryTransition.changes);
+    coordinator.resizeExistingGrids(
+        request.geometryTransition.changes, request.operationFlags
+    );
     return Promise.resolve();
 };
 const grid = new DisplayGrid({
@@ -196,12 +198,18 @@ const grid = new DisplayGrid({
     },
 });
 coordinator._desktops.push(grid);
+let hostResizeRequests = 0;
+const resizeHost = grid._host.resize.bind(grid._host);
+grid._host.resize = size => {
+    hostResizeRequests++;
+    resizeHost(size);
+};
 const gridWindow = grid.getWindow();
 gridWindow.set_decorated(false);
 try {
     grid.ensureMapped();
     await waitFor(() => grid._content.allocation?.width === 300 &&
-        !coordinator._allocationUpdatePromise,
+        !coordinator._gridWindowsUpdatePromise,
     'Initial allocated geometry did not settle');
     let painted = false;
     const frameClock = gridWindow.get_frame_clock();
@@ -219,10 +227,27 @@ try {
         geometry.width === 180, 'Shrinking allocation did not reach grid layout');
     assert(gridWindow.get_size_request().every(value => value === -1),
         'Relayout imposed a window minimum');
+    assert(hostResizeRequests === 0,
+        'An allocation report requested a host resize');
+
+    const externalGeometry = coordinator._desktopList.map(description =>
+        new GLib.Variant('a{sd}', {
+            ...description, width: 400, height: 300,
+        }));
+
+    await coordinator.updateGridWindows(new GLib.Variant('av', [
+        new GLib.Variant('av', externalGeometry),
+        new GLib.Variant('a{iaa{sv}}', {}),
+    ]));
+    await waitFor(() => grid._content.allocation?.width === 400 &&
+        !coordinator._gridWindowsUpdatePromise,
+    'External geometry did not resize the allocated window');
+    assert(hostResizeRequests === 1,
+        'External resize fed back into another host resize');
     grid._content.actorLayer.emit('allocation-changed', 220, 160);
     grid.destroy();
     await pause();
-    assert(coordinator._desktopList[0].width === 180,
+    assert(coordinator._desktopList[0].width === 400,
         'Destroyed grid delivered pending geometry');
 } finally {
     if (!grid._destroying)

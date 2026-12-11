@@ -7,6 +7,7 @@ const {test} = require('node:test');
 
 class Variant {
     constructor(typeOrValue, value) {
+        this.type = arguments.length === 2 ? typeOrValue : null;
         this.value = arguments.length === 2 ? value : typeOrValue;
         this.unpackCount = 0;
     }
@@ -23,7 +24,11 @@ class Variant {
 
     recursiveUnpack() {
         this.unpackCount++;
-        return Array.isArray(this.value) ? this.value : [this.value];
+        if (Array.isArray(this.value)) {
+            return this.value.map(entry => entry instanceof Variant
+                ? entry.recursiveUnpack() : entry);
+        }
+        return this.type?.startsWith('a{') ? this.value : [this.value];
     }
 }
 
@@ -225,8 +230,7 @@ test('successful pending recovery resolves the shared drain after an earlier fai
 
 function allocationFixture() {
     const {manager} = fixture();
-    manager._pendingAllocations = new Map();
-    manager._allocationUpdatePromise = null;
+    manager._activeGridWindowsUpdate = null;
     manager._desktops = [{}, {}];
     manager._desktopList = manager._desktops.map((grid, index) => ({
         x: index * 800, y: 0, width: 800, height: 600,
@@ -248,12 +252,12 @@ test('allocation bursts keep the latest size for each window', async () => {
     manager.updateGridAllocation(second, {width: 700, height: 500});
     manager.updateGridAllocation(first, {width: 300, height: 200});
     await update;
-    assert.equal(applied.length, 1);
-    assert.equal(applied[0][0].width, 300);
-    assert.equal(applied[0][1].width, 700);
-    assert.equal(applied[0][1].x, 800);
+    assert.equal(applied.length, 2);
+    assert.equal(applied[1][0].width, 300);
+    assert.equal(applied[1][1].width, 700);
+    assert.equal(applied[1][1].x, 800);
     await manager.updateGridAllocation(first, {width: 300, height: 200});
-    assert.equal(applied.length, 1);
+    assert.equal(applied.length, 2);
 });
 
 test('allocations received during relayout run afterwards', async () => {
@@ -301,4 +305,55 @@ test('allocated logical sizes are not divided by the old zoom', async () => {
     assert.equal(applied[0][0].width, 450);
     assert.equal(applied[0][0].zoom, 1);
     assert.equal(applied[0][0].mutterLayoutMode, 1);
+});
+
+test('allocation reports use the shared queue without requesting a resize', async () => {
+    const {manager} = allocationFixture();
+    const flags = [];
+    const apply = manager._applyGridWindowsUpdate;
+    manager._applyGridWindowsUpdate = (descriptions, profile, requestResize) => {
+        flags.push(requestResize);
+        return apply(descriptions);
+    };
+    await manager.updateGridAllocation(manager._desktops[0], {
+        width: 300, height: 200,
+    });
+    assert.deepEqual(flags, [false]);
+    assert.equal(manager._gridWindowsUpdatePromise, null);
+    assert.equal('_allocationUpdatePromise' in manager, false);
+});
+
+test('allocation merging preserves a pending external resize request', async () => {
+    const {manager, applied} = allocationFixture();
+    const flags = [];
+    let finish;
+    const apply = manager._applyGridWindowsUpdate;
+    manager._applyGridWindowsUpdate = async (descriptions, profile, resize) => {
+        flags.push(resize);
+        await apply(descriptions);
+        if (applied.length === 1) {
+            await new Promise(resolve => {
+                finish = resolve;
+            });
+        }
+    };
+    const running = manager.updateGridAllocation(manager._desktops[0], {
+        width: 500, height: 400,
+    });
+    while (!finish) {
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.resolve();
+    }
+    const external = manager.updateGridWindows(snapshot([
+        manager._desktopList[0],
+        {...manager._desktopList[1], width: 900, height: 700},
+    ]));
+    const internal = manager.updateGridAllocation(manager._desktops[0], {
+        width: 350, height: 250,
+    });
+    finish();
+    await Promise.all([running, external, internal]);
+    assert.deepEqual(flags, [false, true]);
+    assert.equal(applied[1][0].width, 350);
+    assert.equal(applied[1][1].width, 900);
 });

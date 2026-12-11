@@ -150,14 +150,16 @@ const DisplayGrid = class {
         this.windowGlobalRectangle.height = this._windowHeight;
     }
 
-    resizeWindow() {
+    resizeWindow({requestWindowResize = true} = {}) {
         this._updateWindowGeometry();
-        this._host.resize({
-            x: this._x,
-            y: this._y,
-            width: this._windowWidth,
-            height: this._windowHeight,
-        });
+        if (requestWindowResize) {
+            this._host.resize({
+                x: this._x,
+                y: this._y,
+                width: this._windowWidth,
+                height: this._windowHeight,
+            });
+        }
         this.scale = this._window.get_scale_factor();
     }
 

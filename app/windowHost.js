@@ -50,8 +50,9 @@ class WindowHost {
         this.window.present();
     }
 
-    resize() {
-        // The compositor owns sizing after the initial default request.
+    resize({width, height}) {
+        // External requests suggest a size without imposing a minimum.
+        this.window.set_default_size(width, height);
     }
 
     setErrorState() {

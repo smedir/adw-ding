@@ -302,8 +302,7 @@ for (const asDesktop of [true, false]) {
             x: -900, mutterLayoutMode: 1,
         });
         grid.resizeWindow();
-        assert.deepEqual(window.defaultSize,
-            asDesktop ? [1800, 1000] : [1280, 720]);
+        assert.deepEqual(window.defaultSize, [1800, 1000]);
         assert.deepEqual(window.minimumSize,
             asDesktop ? [1800, 1000] : undefined);
         assert.equal(window.title, asDesktop

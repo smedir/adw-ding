@@ -643,7 +643,8 @@ const DesktopManager = class {
         this.clearAllLayersFromGrids(layoutRequest);
 
         this.windowManager.resizeExistingGrids(
-            layoutRequest.geometryTransition.changes
+            layoutRequest.geometryTransition.changes,
+            layoutRequest.operationFlags
         );
 
         return this.applyDesktopLayoutChange(layoutRequest);
