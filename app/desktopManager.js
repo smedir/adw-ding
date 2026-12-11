@@ -201,8 +201,10 @@ const DesktopManager = class {
         const windowscreated = new Promise(resolve => {
             this.windowsPromiseResolve = resolve;
             this.windowManager.createGridWindows().catch(e => logError(e));
-            // If this desktop List is null, ask for a new one
-            this.windowManager.requestGeometryUpdate();
+            // GNOME supplies geometry through the extension. Ordinary
+            // windows report their own allocation after mapping.
+            if (this._asDesktop)
+                this.windowManager.requestGeometryUpdate();
         });
 
         // Monitor is attached, windows are created with proper geometry
