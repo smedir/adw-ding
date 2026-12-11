@@ -601,6 +601,14 @@ const DesktopManager = class {
     }
 
     async redisplayDesktop(layoutRequest) {
+        // This reference stays set until startup placement is ready, even
+        // after the window-mapping promise resolves. Apply initial content
+        // size corrections without a resize animation; startup owns the fade.
+        if (this.windowsPromiseResolve) {
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            return;
+        }
+
         const {marginsChanged, monitorschanged} = layoutRequest.operationFlags;
         const {changes} = layoutRequest.geometryTransition;
 
