@@ -118,126 +118,148 @@ const WindowManager = class {
     async updateGridWindows(
         updateData, {requestWindowResize = true} = {}
     ) {
-        // Keep only the latest pending request while a grid update is already
-        // running. That lets us serialize the actual work and skip bursty
-        // intermediate geometry changes that would be replaced anyway.
-        // Preserve an external resize request when an allocation merges
-        // into its pending geometry before the request has run.
-        if (this._pendingGridWindowsUpdate?.requestWindowResize)
-            requestWindowResize = true;
-
-        this._pendingGridWindowsUpdate = {
-            updateData, requestWindowResize,
-            sourceGrids: requestWindowResize ? null : [...this._desktops],
-        };
+        this._queueGridWindowUpdate(updateData, requestWindowResize);
 
         if (this._gridWindowsUpdatePromise != null) {
             await this._gridWindowsUpdatePromise;
             return;
         }
 
-        const updatePromise = (async () => {
-            let lastError = null;
-
-            // Drain the newest pending request one at a time so bursty
-            // geometry changes collapse down to the latest state.
-            while (this._pendingGridWindowsUpdate != null) {
-                const queued = this._pendingGridWindowsUpdate;
-                this._pendingGridWindowsUpdate = null;
-                this._activeGridWindowsUpdate = queued;
-                const nextUpdate = queued.updateData;
-
-                try {
-                    // eslint-disable-next-line no-await-in-loop
-                    await this._desktopManager.runSerializedDesktopMutation(
-                        async () => {
-                            if (queued.sourceGrids?.some((grid, index) =>
-                                this._desktops[index] !== grid))
-                                return;
-
-                            if (!this._geometryNeedsRecovery &&
-                                this._lastReceivedDesktopUpdate?.equal(nextUpdate))
-                                return;
-
-                            const {geometry, monitorMembers} =
-                                this._decodeDesktopUpdate(nextUpdate);
-                            // Keep member data even when geometry is unchanged.
-                            this._monitorMembers = monitorMembers;
-                            const geometryChanged = this._geometryNeedsRecovery ||
-                                !this._lastAppliedGeometry?.equal(geometry);
-                            const desktopList = geometry.recursiveUnpack();
-
-                            let profileChanged = false;
-
-                            try {
-                                profileChanged =
-                                    this._desktopManager.layoutManager
-                                    .updateMonitorConfiguration(
-                                        desktopList, monitorMembers);
-
-                                if (profileChanged) {
-                                    this._desktopManager
-                                        .discardPendingDropDestinations();
-                                }
-                            } catch (error) {
-                                console.error(error,
-                                    'Failed to update layout profile');
-                            }
-
-                            if (!geometryChanged) {
-                                this._recordGeometryTransition(desktopList, {
-                                    profileChanged,
-                                });
-                                if (profileChanged) {
-                                    await this._desktopManager
-                                        .applyDesktopLayoutChange({
-                                            operationFlags: {redisplay: true},
-                                            geometryTransition:
-                                                this.geometryTransition,
-                                        });
-                                }
-
-                                this._lastReceivedDesktopUpdate = nextUpdate;
-                                return;
-                            }
-                            try {
-                                await this._applyGridWindowsUpdate(
-                                    desktopList, profileChanged,
-                                    queued.requestWindowResize
-                                );
-                            } catch (e) {
-                                this._lastAppliedGeometry = null;
-                                this._geometryNeedsRecovery = true;
-                                throw e;
-                            }
-                            this._geometryNeedsRecovery = false;
-                            this._lastAppliedGeometry = geometry;
-                            this._lastReceivedDesktopUpdate = nextUpdate;
-                        }
-                    );
-                    lastError = null;
-                } catch (e) {
-                    lastError = e;
-                } finally {
-                    this._activeGridWindowsUpdate = null;
-                }
-            }
-
-            if (lastError != null)
-                throw lastError;
-        })();
-
-        const flushPromise = updatePromise.finally(() => {
+        this._gridWindowsUpdatePromise = this._processPendingGridUpdates()
+        .finally(() => {
             this._gridWindowsUpdatePromise = null;
         });
 
-        this._gridWindowsUpdatePromise = flushPromise;
-        await flushPromise;
+        await this._gridWindowsUpdatePromise;
 
+        // A request can arrive while the completed promise is settling.
         if (this._pendingGridWindowsUpdate != null) {
             const pending = this._pendingGridWindowsUpdate;
             await this.updateGridWindows(pending.updateData, pending);
         }
+    }
+
+    _queueGridWindowUpdate(updateData, requestWindowResize) {
+        // Keep the latest geometry, but retain any pending external resize.
+        if (this._pendingGridWindowsUpdate?.requestWindowResize)
+            requestWindowResize = true;
+
+        // Allocation reports belong to the windows that produced them.
+        const sourceGrids = requestWindowResize
+            ? null : [...this._desktops];
+
+        this._pendingGridWindowsUpdate = {
+            updateData, requestWindowResize, sourceGrids,
+        };
+    }
+
+    async _processPendingGridUpdates() {
+        let lastError = null;
+
+        while (this._pendingGridWindowsUpdate != null) {
+            const request = this._pendingGridWindowsUpdate;
+            this._pendingGridWindowsUpdate = null;
+            this._activeGridWindowsUpdate = request;
+
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                await this._desktopManager.runSerializedDesktopMutation(
+                    () => this._applyGridWindowUpdate(request)
+                );
+                // A newer successful request can recover an earlier failure.
+                lastError = null;
+            } catch (error) {
+                lastError = error;
+            } finally {
+                this._activeGridWindowsUpdate = null;
+            }
+        }
+
+        if (lastError != null)
+            throw lastError;
+    }
+
+    async _applyGridWindowUpdate(request) {
+        const {updateData, requestWindowResize, sourceGrids} = request;
+
+        // Ignore allocations from windows replaced while the request waited.
+        if (sourceGrids?.some((grid, index) =>
+            this._desktops[index] !== grid))
+            return;
+
+        if (!this._geometryNeedsRecovery &&
+            this._lastReceivedDesktopUpdate?.equal(updateData))
+            return;
+
+        const {geometry, monitorMembers} =
+            this._decodeDesktopUpdate(updateData);
+
+        this._monitorMembers = monitorMembers;
+        const desktopList = geometry.recursiveUnpack();
+
+        const profileChanged =
+            this._updateLayoutProfile(desktopList, monitorMembers);
+
+        const geometryChanged = this._geometryNeedsRecovery ||
+            !this._lastAppliedGeometry?.equal(geometry);
+
+        if (geometryChanged) {
+            await this._applyChangedGridGeometry(
+                desktopList, geometry, profileChanged, requestWindowResize
+            );
+        } else {
+            await this._applyProfileChangeWithoutResizing(
+                desktopList, profileChanged
+            );
+        }
+
+        this._lastReceivedDesktopUpdate = updateData;
+    }
+
+    _updateLayoutProfile(desktopList, monitorMembers) {
+        let profileChanged = false;
+
+        try {
+            profileChanged = this._desktopManager.layoutManager
+                .updateMonitorConfiguration(desktopList, monitorMembers);
+
+            if (profileChanged)
+                this._desktopManager.discardPendingDropDestinations();
+        } catch (error) {
+            console.error(error, 'Failed to update layout profile');
+        }
+
+        return profileChanged;
+    }
+
+    async _applyProfileChangeWithoutResizing(desktopList, profileChanged) {
+        // Physical monitor information may change without changing geometry.
+        this._recordGeometryTransition(desktopList, {profileChanged});
+
+        if (!profileChanged)
+            return;
+
+        await this._desktopManager.applyDesktopLayoutChange({
+            operationFlags: {redisplay: true},
+            geometryTransition: this.geometryTransition,
+        });
+    }
+
+    async _applyChangedGridGeometry(
+        desktopList, geometry, profileChanged, requestWindowResize
+    ) {
+        try {
+            await this._applyGridWindowsUpdate(
+                desktopList, profileChanged, requestWindowResize
+            );
+        } catch (error) {
+            this._lastAppliedGeometry = null;
+            this._geometryNeedsRecovery = true;
+            throw error;
+        }
+
+        this._geometryNeedsRecovery = false;
+        this._lastAppliedGeometry = geometry;
     }
 
     _decodeDesktopUpdate(updateData) {
