@@ -2042,7 +2042,9 @@ const DesktopGrid = class extends WidgetGrid {
         if (this._freezeDesktop || !this._content.overlay.get_mapped())
             return;
 
-        const snapshot = await this._captureSnapshotPaintable(this._window);
+        const snapshot = await this._captureSnapshotPaintable(
+            this._content.actorLayer
+        );
 
         this._freezeDesktop = true;
         this._resetSnapshotTransform();
