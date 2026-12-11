@@ -456,8 +456,11 @@ const adWDingApp = GObject.registerClass(
                 this._parseDesktopData(data);
             }
 
-            this.newdesktops.forEach(d =>
-                (d.primaryMonitor = this.primaryIndex));
+            this.newdesktops.forEach(d => {
+                d.primaryMonitor = this.primaryIndex;
+                if (!this.asDesktop)
+                    d.mutterLayoutMode ??= 1;
+            });
 
             this.newDesktopsVariants = this.newdesktops.map(d => {
                 return new GLib.Variant('a{sd}', {

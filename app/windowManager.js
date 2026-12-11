@@ -48,7 +48,9 @@ const WindowManager = class {
         this._priorPrimaryMonitorIndex = null;
         this._differentZooms = false;
         this._layoutModeChanged = false;
-        this._priorLayoutMode = null;
+        this._priorLayoutMode = asDesktop
+            ? null
+            : desktopList[0]?.mutterLayoutMode ?? 0;
         this._hidden = false;
         this._pendingGridWindowsUpdate = null;
         this._gridWindowsUpdatePromise = null;
