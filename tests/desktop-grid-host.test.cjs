@@ -302,8 +302,10 @@ for (const asDesktop of [true, false]) {
             x: -900, mutterLayoutMode: 1,
         });
         grid.resizeWindow();
-        assert.deepEqual(window.defaultSize, [1800, 1000]);
-        assert.deepEqual(window.minimumSize, [1800, 1000]);
+        assert.deepEqual(window.defaultSize,
+            asDesktop ? [1800, 1000] : [1280, 720]);
+        assert.deepEqual(window.minimumSize,
+            asDesktop ? [1800, 1000] : undefined);
         assert.equal(window.title, asDesktop
             ? '@!-900,200;BDHF' : 'Initial title');
         assert.equal(grid.name, 'Initial title');
@@ -321,9 +323,9 @@ for (const asDesktop of [true, false]) {
     });
 }
 
-test('test window retains its original unconfigured initial size and mapping result', () => {
+test('test window requests an initial size without a minimum', () => {
     const {grid, window} = fixture(false);
-    assert.equal(window.defaultSize, undefined);
+    assert.deepEqual(window.defaultSize, [1280, 720]);
     assert.equal(window.minimumSize, undefined);
     assert.equal(window.maximized, undefined);
     assert.equal(window.name, 'testwindow');
@@ -418,7 +420,7 @@ test('drawing layer attaches once above icons and does not intercept input', () 
 });
 
 test('drawing size and margins update together after grid geometry is computed', () => {
-    const {grid, window, geometry} = fixture(false, false, DrawingGrid);
+    const {grid, window, geometry} = fixture(true, false, DrawingGrid);
     grid._drawArea.direction = Gtk.TextDirection.RTL;
     grid.updateGridDescription({
         ...geometry, width: 1800, height: 1000, mutterLayoutMode: 1,

@@ -41,6 +41,8 @@ const WindowManager = class {
         this._desktops = [];
         this._asDesktop = asDesktop;
         this._gridMode = gridMode;
+        this._pendingAllocations = new Map();
+        this._allocationUpdatePromise = null;
         this._zoom = 1;
         this._primaryMonitorIndex = null;
         this._priorPrimaryIndex = null;
@@ -297,6 +299,79 @@ const WindowManager = class {
         return this._desktopManager.redisplayDesktop(layoutRequest);
     }
 
+    updateGridAllocation(grid, allocation) {
+        if (!this._desktops.includes(grid))
+            return Promise.resolve();
+
+        if (!Number.isFinite(allocation.width) ||
+            !Number.isFinite(allocation.height) ||
+            allocation.width <= 0 || allocation.height <= 0)
+            return Promise.resolve();
+
+        this._pendingAllocations.set(grid, allocation);
+        if (this._allocationUpdatePromise)
+            return this._allocationUpdatePromise;
+
+        const update = this._desktopManager.runSerializedDesktopMutation(
+            async () => {
+                while (this._pendingAllocations.size) {
+                    const pending = new Map(this._pendingAllocations);
+                    this._pendingAllocations.clear();
+                    const desktopList = this._desktopList.map(
+                        (description, index) => {
+                            const size = pending.get(this._desktops[index]);
+                            if (!size)
+                                return description;
+
+                            // GTK allocation is already in logical pixels.
+                            // Keep the virtual origin and monitor identity.
+                            return {
+                                ...description, ...size,
+                                zoom: 1, mutterLayoutMode: 1,
+                            };
+                        }
+                    );
+
+                    const changed = desktopList.some((d, i) =>
+                        d.width !== this._desktopList[i].width ||
+                        d.height !== this._desktopList[i].height ||
+                        d.zoom !== this._desktopList[i].zoom ||
+                        d.mutterLayoutMode !==
+                            this._desktopList[i].mutterLayoutMode);
+
+                    if (!changed && !this._geometryNeedsRecovery)
+                        continue;
+
+                    const profileChanged = this._desktopManager.layoutManager
+                        .updateMonitorConfiguration(
+                            desktopList, this._monitorMembers
+                        );
+
+                    if (profileChanged)
+                        this._desktopManager.discardPendingDropDestinations();
+
+                    this._lastAppliedGeometry = null;
+                    this._lastReceivedDesktopUpdate = null;
+                    try {
+                        // eslint-disable-next-line no-await-in-loop
+                        await this._applyGridWindowsUpdate(
+                            desktopList, profileChanged
+                        );
+                        this._geometryNeedsRecovery = false;
+                    } catch (error) {
+                        this._geometryNeedsRecovery = true;
+                        throw error;
+                    }
+                }
+            }
+        );
+
+        this._allocationUpdatePromise = update.finally(() => {
+            this._allocationUpdatePromise = null;
+        });
+        return this._allocationUpdatePromise;
+    }
+
     resizeExistingGrids(changes) {
         this._desktops.forEach((desktop, index) => {
             const monitor = this._desktopList[index];
@@ -551,6 +626,10 @@ const WindowManager = class {
                     desktopName,
                     desktopDescription: desktop,
                     gridMode: this._gridMode,
+                    onGeometryChanged: (grid, allocation) => {
+                        this.updateGridAllocation(grid, allocation)
+                        .catch(error => logError(error));
+                    },
                     hidden: this._hidden,
                     desktopIndex,
                 })
@@ -719,6 +798,7 @@ const WindowManager = class {
     }
 
     destroyDesktops() {
+        this._pendingAllocations.clear();
         this._desktops.forEach(desktop => desktop.destroy());
         this._desktops = [];
     }

@@ -22,10 +22,12 @@ export {WindowHost, TestWindowHost};
 
 // Ordinary GTK window lifecycle shared by production and test windows.
 class WindowHost {
-    constructor({application, title, onClose}) {
+    constructor({application, title, width, height, onClose}) {
         this._destroying = false;
         this._title = title;
         this.window = new Gtk.ApplicationWindow({application, title});
+        if (width > 0 && height > 0)
+            this.window.set_default_size(width, height);
         this.window.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_('Desktop Icons')]
@@ -48,10 +50,8 @@ class WindowHost {
         this.window.present();
     }
 
-    resize({width, height}) {
-        this.window.set_title(this._title);
-        this.window.set_default_size(width, height);
-        this.window.set_size_request(width, height);
+    resize() {
+        // The compositor owns sizing after the initial default request.
     }
 
     setErrorState() {

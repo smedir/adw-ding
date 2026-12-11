@@ -222,3 +222,83 @@ test('successful pending recovery resolves the shared drain after an earlier fai
     assert.equal(manager._lastAppliedGeometry.value, 'B');
     assert.equal(manager._geometryNeedsRecovery, false);
 });
+
+function allocationFixture() {
+    const {manager} = fixture();
+    manager._pendingAllocations = new Map();
+    manager._allocationUpdatePromise = null;
+    manager._desktops = [{}, {}];
+    manager._desktopList = manager._desktops.map((grid, index) => ({
+        x: index * 800, y: 0, width: 800, height: 600,
+        zoom: 1, mutterLayoutMode: 1, monitorIndex: index,
+    }));
+    const applied = [];
+    manager._applyGridWindowsUpdate = descriptions => {
+        manager._desktopList = descriptions;
+        applied.push(descriptions);
+        return Promise.resolve();
+    };
+    return {manager, applied};
+}
+
+test('allocation bursts keep the latest size for each window', async () => {
+    const {manager, applied} = allocationFixture();
+    const [first, second] = manager._desktops;
+    const update = manager.updateGridAllocation(first, {width: 500, height: 400});
+    manager.updateGridAllocation(second, {width: 700, height: 500});
+    manager.updateGridAllocation(first, {width: 300, height: 200});
+    await update;
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0][0].width, 300);
+    assert.equal(applied[0][1].width, 700);
+    assert.equal(applied[0][1].x, 800);
+    await manager.updateGridAllocation(first, {width: 300, height: 200});
+    assert.equal(applied.length, 1);
+});
+
+test('allocations received during relayout run afterwards', async () => {
+    const {manager, applied} = allocationFixture();
+    const grid = manager._desktops[0];
+    let finish;
+    const apply = manager._applyGridWindowsUpdate;
+    manager._applyGridWindowsUpdate = async descriptions => {
+        await apply(descriptions);
+        if (applied.length === 1) {
+            await new Promise(resolve => {
+                finish = resolve;
+            });
+        }
+    };
+    const pending = manager.updateGridAllocation(grid, {width: 500, height: 400});
+    while (!finish) {
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.resolve();
+    }
+    manager.updateGridAllocation(grid, {width: 250, height: 200});
+    manager.updateGridAllocation(grid, {width: 350, height: 300});
+    finish();
+    await pending;
+    assert.deepEqual(applied.map(list => list[0].width), [500, 350]);
+});
+
+test('invalid and replaced-window allocations cannot change geometry', async () => {
+    const {manager, applied} = allocationFixture();
+    const grid = manager._desktops[0];
+    await manager.updateGridAllocation(grid, {width: 0, height: 200});
+    const pending = manager.updateGridAllocation(grid, {width: 300, height: 200});
+    manager._desktops[0] = {};
+    await pending;
+    await manager.updateGridAllocation(grid, {width: 400, height: 300});
+    assert.equal(applied.length, 0);
+});
+
+test('allocated logical sizes are not divided by the old zoom', async () => {
+    const {manager, applied} = allocationFixture();
+    manager._desktopList[0].zoom = 2;
+    await manager.updateGridAllocation(manager._desktops[0], {
+        width: 450, height: 350,
+    });
+    assert.equal(applied[0][0].width, 450);
+    assert.equal(applied[0][0].zoom, 1);
+    assert.equal(applied[0][0].mutterLayoutMode, 1);
+});

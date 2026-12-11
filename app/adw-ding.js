@@ -30,6 +30,7 @@ import {
     GnomeDesktopHost,
     TestWindowHost,
     ExplicitGridContent,
+    AllocatedGridContent,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
@@ -225,7 +226,8 @@ const adWDingApp = GObject.registerClass(
                 this.desktops = this.newdesktops;
                 const gridMode = {
                     Host: this.asDesktop ? GnomeDesktopHost : TestWindowHost,
-                    Content: ExplicitGridContent,
+                    Content: this.asDesktop
+                        ? ExplicitGridContent : AllocatedGridContent,
                 };
 
                 this.desktopManager = new DesktopManager.DesktopManager(

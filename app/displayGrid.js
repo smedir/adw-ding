@@ -27,6 +27,7 @@ const DisplayGrid = class {
             desktopName,
             desktopDescription,
             gridMode,
+            onGeometryChanged,
             hidden = false,
             desktopIndex = 0,
         } = params;
@@ -64,7 +65,14 @@ const DisplayGrid = class {
         });
 
         this._window = this._host.window;
-        this._content = new Content(this._windowWidth, this._windowHeight);
+        this._content = new Content({
+            width: this._windowWidth,
+            height: this._windowHeight,
+            onGeometryChanged: allocation => {
+                if (!this._destroying)
+                    onGeometryChanged?.(this, allocation);
+            },
+        });
         this._window.set_child(this._content.overlay);
 
         this.gridGlobalRectangle = new Gdk.Rectangle();
@@ -267,6 +275,7 @@ const DisplayGrid = class {
 
     destroy() {
         this._destroying = true;
+        this._content.destroy?.();
         this._host.destroy();
         this._desktopManager.layoutManager
             .removeGridGeometry(this._desktopIndex);

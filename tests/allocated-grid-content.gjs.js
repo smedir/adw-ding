@@ -1,6 +1,9 @@
 // Run under a disposable Wayland compositor (see allocated-grid-content.test.cjs).
 import {Gtk, GLib} from '../dependencies/gi.js';
-import {AllocatedGridContent, ExplicitGridContent} from '../dependencies/localFiles.js';
+import {
+    AllocatedGridContent, ExplicitGridContent, DisplayGrid,
+    TestWindowHost, WindowManager
+} from '../dependencies/localFiles.js';
 
 Gtk.init();
 function assert(condition, message) {
@@ -83,7 +86,7 @@ try {
     assert(icon.get_parent() === content.iconContainer && widget.get_parent() === widgets,
         'Resizing reparented positioned items');
 
-    const explicit = new ExplicitGridContent(300, 200);
+    const explicit = new ExplicitGridContent({width: 300, height: 200});
     assert(explicit.actorLayer instanceof Gtk.Fixed,
         'Explicit content must retain the existing fixed root');
     assert(explicit.actorLayer.get_size_request()[0] === 300,
@@ -141,4 +144,87 @@ try {
 } finally {
     content.destroy();
     window.destroy();
+}
+
+// Exercise the production host/content/manager wiring with a small layout sink.
+const descriptions = [{
+    x: 0, y: 0, width: 300, height: 200, zoom: 1,
+    monitorIndex: 0, primaryMonitor: 0,
+    marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
+}];
+let geometry;
+let layoutQueue = Promise.resolve();
+const owner = {
+    mainApp: null,
+    Prefs: {DesiredWidth: 64, DesiredHeight: 64},
+    Enums: {GRID_PADDING: 0, GRID_ELEMENT_SPACING: 0},
+    terminateProgram() {},
+    layoutManager: {
+        updateGridGeometry(index, dimensions) {
+            geometry = dimensions;
+        },
+        getGridGeometry() {
+            return geometry;
+        },
+        resetGridOccupancy() {},
+        removeGridGeometry() {},
+        updateMonitorConfiguration() {
+            return false;
+        },
+    },
+    runSerializedDesktopMutation(callback) {
+        layoutQueue = layoutQueue.then(callback);
+        return layoutQueue;
+    },
+};
+const coordinator = Object.create(WindowManager.WindowManager.prototype);
+Object.assign(coordinator, {
+    _desktopManager: owner, _desktopList: descriptions, _desktops: [],
+    _primaryIndex: 0, _monitorMembers: {},
+    _pendingAllocations: new Map(), _allocationUpdatePromise: null,
+});
+owner.redisplayDesktop = request => {
+    coordinator.resizeExistingGrids(request.geometryTransition.changes);
+    return Promise.resolve();
+};
+const grid = new DisplayGrid({
+    desktopManager: owner, desktopName: 'Allocation integration',
+    desktopDescription: descriptions[0], desktopIndex: 0,
+    gridMode: {Host: TestWindowHost, Content: AllocatedGridContent},
+    onGeometryChanged: (sender, allocation) => {
+        coordinator.updateGridAllocation(sender, allocation);
+    },
+});
+coordinator._desktops.push(grid);
+const gridWindow = grid.getWindow();
+gridWindow.set_decorated(false);
+try {
+    grid.ensureMapped();
+    await waitFor(() => grid._content.allocation?.width === 300 &&
+        !coordinator._allocationUpdatePromise,
+    'Initial allocated geometry did not settle');
+    let painted = false;
+    const frameClock = gridWindow.get_frame_clock();
+    const frameSignal = frameClock.connect('after-paint', () => {
+        painted = true;
+    });
+    gridWindow.queue_draw();
+    await waitFor(() => painted, 'Integration window did not paint');
+    frameClock.disconnect(frameSignal);
+    gridWindow.set_default_size(450, 350);
+    await waitFor(() => grid.windowGlobalRectangle.width === 450 &&
+        geometry.width === 450, 'Growing allocation did not reach grid layout');
+    gridWindow.set_default_size(180, 120);
+    await waitFor(() => grid.windowGlobalRectangle.width === 180 &&
+        geometry.width === 180, 'Shrinking allocation did not reach grid layout');
+    assert(gridWindow.get_size_request().every(value => value === -1),
+        'Relayout imposed a window minimum');
+    grid._content.actorLayer.emit('allocation-changed', 220, 160);
+    grid.destroy();
+    await pause();
+    assert(coordinator._desktopList[0].width === 180,
+        'Destroyed grid delivered pending geometry');
+} finally {
+    if (!grid._destroying)
+        grid.destroy();
 }

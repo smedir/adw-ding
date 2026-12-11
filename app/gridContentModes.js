@@ -22,7 +22,7 @@ export {ExplicitGridContent, AllocatedGridContent};
 // External geometry remains authoritative for the existing desktop modes.
 // Keep their minimum-size requests out of the shared content implementation.
 class ExplicitGridContent extends GridContent {
-    constructor(width, height) {
+    constructor({width, height}) {
         super();
         this.actorLayer.set_size_request(width, height);
         this.iconContainer.set_size_request(width, height);
