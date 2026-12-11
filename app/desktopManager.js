@@ -43,7 +43,9 @@ import {LayoutManager} from './layoutManager.js';
 export {DesktopManager};
 
 const DesktopManager = class {
-    constructor(Data, Utils, desktopList, codePath, asDesktop, primaryIndex) {
+    constructor(
+        Data, Utils, desktopList, codePath, asDesktop, primaryIndex, gridMode
+    ) {
         // Inherit
         this.mainApp = Data.mainApp;
         this.codePath = codePath;
@@ -81,7 +83,8 @@ const DesktopManager = class {
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
             asDesktop,
-            primaryIndex
+            primaryIndex,
+            gridMode
         );
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
 

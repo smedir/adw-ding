@@ -195,8 +195,7 @@ const {WindowHost, TestWindowHost} = vm.runInNewContext(
     .replace(/^export .*;$/gm, '')}\n({WindowHost, TestWindowHost})`,
     {Gtk, _: text => text});
 const gridSource = source('desktopGrid.js');
-const contentSource = gridSource.slice(gridSource.indexOf('// Shared GTK content tree.'),
-    gridSource.indexOf('const DrawGrid ='));
+const contentSource = source('gridContent.js');
 const {GridContent, ExplicitGridContent} = vm.runInNewContext(
     `${(source('gridActorLayers.js').split('// A viewport')[0] + contentSource + source('gridContentModes.js'))
     .replace(/^import .*;$/gm, '')
@@ -209,7 +208,7 @@ const DisplayGrid = vm.runInNewContext(
     `${source('displayGrid.js')
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nDisplayGrid`, {
-        Gtk, GnomeDesktopHost, TestWindowHost, ExplicitGridContent,
+        Gtk,
         Gdk: {Rectangle: class {}}, _: text => text,
     });
 
@@ -248,7 +247,11 @@ function fixture(asDesktop, hidden = false, GridClass = Grid) {
     };
     const grid = new GridClass({
         desktopManager, desktopName: 'Initial title',
-        desktopDescription: geometry, asDesktop, hidden, desktopIndex: 1,
+        desktopDescription: geometry, hidden, desktopIndex: 1,
+        gridMode: {
+            Host: asDesktop ? GnomeDesktopHost : TestWindowHost,
+            Content: ExplicitGridContent,
+        },
     });
     return {
         grid, window: grid.getWindow(), geometry, removed,

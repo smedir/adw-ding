@@ -23,7 +23,9 @@ import {Gio, GLib, DesktopWidgetCapability} from '../dependencies/gi.js';
 export {WindowManager};
 
 const WindowManager = class {
-    constructor(desktopManager, desktopList, asDesktop, primaryIndex) {
+    constructor(
+        desktopManager, desktopList, asDesktop, primaryIndex, gridMode
+    ) {
         this._desktopManager = desktopManager;
         this._Prefs = desktopManager.Prefs;
         this.mainApp = desktopManager.mainApp;
@@ -38,6 +40,7 @@ const WindowManager = class {
         this._priorDesktopList = [];
         this._desktops = [];
         this._asDesktop = asDesktop;
+        this._gridMode = gridMode;
         this._zoom = 1;
         this._primaryMonitorIndex = null;
         this._priorPrimaryIndex = null;
@@ -547,7 +550,7 @@ const WindowManager = class {
                     desktopManager: this._desktopManager,
                     desktopName,
                     desktopDescription: desktop,
-                    asDesktop: this._asDesktop,
+                    gridMode: this._gridMode,
                     hidden: this._hidden,
                     desktopIndex,
                 })

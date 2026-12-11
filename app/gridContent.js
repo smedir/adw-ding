@@ -23,13 +23,13 @@ export {GridContent};
 // Shared GTK content tree. Geometry calculations and placement stay with
 // DesktopGrid; window configuration and presentation stay with the host.
 class GridContent {
-    constructor() {
-        this.actorLayer = new DesktopActorLayer();
+    constructor(actorLayer = new DesktopActorLayer()) {
+        this.actorLayer = actorLayer;
 
         this.iconContainer = new Gtk.Fixed();
         this.iconContext = this.iconContainer.get_style_context();
         this.iconContext.add_class('unhighlightdroptarget');
-        this.actorLayer.put(this.iconContainer, 0, 0);
+        this.actorLayer.addLayer(this.iconContainer);
 
         this.overlay = new Gtk.Overlay();
         this.overlay.set_hexpand(true);
@@ -55,7 +55,7 @@ class GridContent {
 
     createWidgetLayer() {
         this.widgetContainer = new Gtk.Fixed();
-        this.actorLayer.put(this.widgetContainer, 0, 0);
+        this.actorLayer.addLayer(this.widgetContainer);
         this.widgetContainer.set_name('widget-container');
         this.widgetContainer.set_focusable(true);
         return this.widgetContainer;

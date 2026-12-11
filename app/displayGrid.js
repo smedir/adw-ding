@@ -17,7 +17,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 import {Gtk, Gdk, Graphene} from '../dependencies/gi.js';
-import {GnomeDesktopHost, TestWindowHost, ExplicitGridContent} from '../dependencies/localFiles.js';
 
 export {DisplayGrid};
 
@@ -27,7 +26,7 @@ const DisplayGrid = class {
             desktopManager,
             desktopName,
             desktopDescription,
-            asDesktop,
+            gridMode,
             hidden = false,
             desktopIndex = 0,
         } = params;
@@ -52,24 +51,20 @@ const DisplayGrid = class {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
 
-        if (asDesktop) {
-            this._host = new GnomeDesktopHost({
-                application: desktopManager.mainApp,
-                x: this._x,
-                y: this._y,
-                width: this._windowWidth,
-                height: this._windowHeight,
-            });
-        } else {
-            this._host = new TestWindowHost({
-                application: desktopManager.mainApp,
-                title: desktopName,
-                onClose: () => desktopManager.terminateProgram(),
-            });
-        }
-        this._window = this._host.window;
+        const {Host, Content} = gridMode;
 
-        this._content = new ExplicitGridContent(this._windowWidth, this._windowHeight);
+        this._host = new Host({
+            application: desktopManager.mainApp,
+            title: desktopName,
+            x: this._x,
+            y: this._y,
+            width: this._windowWidth,
+            height: this._windowHeight,
+            onClose: () => desktopManager.terminateProgram(),
+        });
+
+        this._window = this._host.window;
+        this._content = new Content(this._windowWidth, this._windowHeight);
         this._window.set_child(this._content.overlay);
 
         this.gridGlobalRectangle = new Gdk.Rectangle();

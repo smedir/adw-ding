@@ -27,6 +27,9 @@ import {
     DBusUtils,
     DesktopIconsUtil,
     DesktopManager,
+    GnomeDesktopHost,
+    TestWindowHost,
+    ExplicitGridContent,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
@@ -220,13 +223,19 @@ const adWDingApp = GObject.registerClass(
         _onActivate() {
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
+                const gridMode = {
+                    Host: this.asDesktop ? GnomeDesktopHost : TestWindowHost,
+                    Content: ExplicitGridContent,
+                };
+
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,
                     this.Utils,
                     this.desktops,
                     this.codePath,
                     this.asDesktop,
-                    this.primaryIndex
+                    this.primaryIndex,
+                    gridMode
                 );
             }
         }
