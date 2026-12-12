@@ -94,7 +94,9 @@ const WindowManager = class {
 
         // Allocation reports belong to the windows that produced them.
         const sourceGrids = requestWindowResize
-            ? null : [...this._desktops];
+            ? null : this._desktops.map(grid => ({
+                grid, monitorIndex: grid.monitorIndex,
+            }));
 
         this._pendingGridWindowsUpdate = {
             updateData, requestWindowResize, sourceGrids,
@@ -131,8 +133,9 @@ const WindowManager = class {
         const {updateData, requestWindowResize, sourceGrids} = request;
 
         // Ignore allocations from windows replaced while the request waited.
-        if (sourceGrids?.some((grid, index) =>
-            this._desktops[index] !== grid))
+        if (sourceGrids?.some(({grid, monitorIndex}) =>
+            !this._desktops.includes(grid) ||
+            grid.monitorIndex !== monitorIndex))
             return;
 
         if (!this._geometryNeedsRecovery &&
@@ -308,8 +311,13 @@ const WindowManager = class {
             ? decoded.geometry.recursiveUnpack() : this._desktopList;
         const monitorMembers = decoded?.monitorMembers ??
             this._monitorMembers;
-        const geometry = desktopList.map((description, index) =>
-            new GLib.Variant('a{sd}', this._desktops[index] === grid
+        const monitorIndex = grid.monitorIndex;
+        if (!desktopList.some(description =>
+            description.monitorIndex === monitorIndex))
+            return Promise.resolve();
+
+        const geometry = desktopList.map(description =>
+            new GLib.Variant('a{sd}', description.monitorIndex === monitorIndex
                 ? {...description, width, height, zoom: 1, mutterLayoutMode: 1}
                 : description));
 

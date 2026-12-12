@@ -231,7 +231,7 @@ test('successful pending recovery resolves the shared drain after an earlier fai
 function allocationFixture() {
     const {manager} = fixture();
     manager._activeGridWindowsUpdate = null;
-    manager._desktops = [{}, {}];
+    manager._desktops = [{monitorIndex: 0}, {monitorIndex: 1}];
     manager._desktopList = manager._desktops.map((grid, index) => ({
         x: index * 800, y: 0, width: 800, height: 600,
         zoom: 1, mutterLayoutMode: 1, monitorIndex: index,
@@ -356,4 +356,59 @@ test('allocation merging preserves a pending external resize request', async () 
     assert.deepEqual(flags, [false, true]);
     assert.equal(applied[1][0].width, 350);
     assert.equal(applied[1][1].width, 900);
+});
+
+test('allocation follows monitor identity in a reordered external update', async () => {
+    const {manager, applied} = allocationFixture();
+    const first = manager._desktops[0];
+    const [firstDescription, secondDescription] = manager._desktopList;
+    const members = {1: [{connector: 'DP-1'}]};
+    const external = manager.updateGridWindows(snapshot([
+        secondDescription, firstDescription,
+    ], members));
+    const allocation = manager.updateGridAllocation(first, {
+        width: 350, height: 250,
+    });
+    await Promise.all([external, allocation]);
+    const latest = applied.at(-1);
+    assert.equal(latest[0].monitorIndex, 1);
+    assert.equal(latest[0].width, 800);
+    assert.equal(latest[1].monitorIndex, 0);
+    assert.equal(latest[1].width, 350);
+    assert.deepEqual(manager._monitorMembers, members);
+});
+
+test('allocation from a monitor removed by queued geometry is ignored', async () => {
+    const {manager, applied} = allocationFixture();
+    const removedGrid = manager._desktops[0];
+    const external = manager.updateGridWindows(snapshot([
+        manager._desktopList[1],
+    ]));
+    await manager.updateGridAllocation(removedGrid, {width: 350, height: 250});
+    await external;
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0].length, 1);
+    assert.equal(applied[0][0].monitorIndex, 1);
+    assert.equal(applied[0][0].width, 800);
+});
+
+test('reordering live grids does not invalidate queued allocation reports', async () => {
+    const {manager, applied} = allocationFixture();
+    const pending = manager.updateGridAllocation(manager._desktops[0], {
+        width: 350, height: 250,
+    });
+    manager._desktops.reverse();
+    await pending;
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0][0].monitorIndex, 0);
+    assert.equal(applied[0][0].width, 350);
+});
+
+test('reassigning a live grid invalidates its queued allocation report', async () => {
+    const {manager, applied} = allocationFixture();
+    const grid = manager._desktops[0];
+    const pending = manager.updateGridAllocation(grid, {width: 350, height: 250});
+    grid.monitorIndex = 2;
+    await pending;
+    assert.equal(applied.length, 0);
 });
