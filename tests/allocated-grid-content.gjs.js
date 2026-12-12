@@ -192,7 +192,7 @@ owner.redisplayDesktop = request => {
 const grid = new DisplayGrid({
     desktopManager: owner, desktopName: 'Allocation integration',
     desktopDescription: descriptions[0], desktopIndex: 0,
-    gridMode: {Host: TestWindowHost, Content: AllocatedGridContent},
+    component: {Host: TestWindowHost, Content: AllocatedGridContent},
     onGeometryChanged: (sender, allocation) => {
         coordinator.updateGridAllocation(sender, allocation);
     },

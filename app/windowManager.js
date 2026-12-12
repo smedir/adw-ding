@@ -24,7 +24,7 @@ export {WindowManager};
 
 const WindowManager = class {
     constructor(
-        desktopManager, desktopList, asDesktop, primaryIndex, gridMode
+        desktopManager, desktopList, asDesktop, primaryIndex, component
     ) {
         this._desktopManager = desktopManager;
         this._Prefs = desktopManager.Prefs;
@@ -40,7 +40,7 @@ const WindowManager = class {
         this._priorDesktopList = [];
         this._desktops = [];
         this._asDesktop = asDesktop;
-        this._gridMode = gridMode;
+        this._component = component;
         this._activeGridWindowsUpdate = null;
         this._zoom = 1;
         this._primaryMonitorIndex = null;
@@ -61,60 +61,6 @@ const WindowManager = class {
         this._geometryNeedsRecovery = false;
 
         this._registerWidgetLayerAction();
-        this._dbusAdvertiseUpdate();
-    }
-
-    _dbusAdvertiseUpdate() {
-        const updateGridWindows = new Gio.SimpleAction({
-            name: 'updateGridWindows',
-            parameter_type: new GLib.VariantType('av'),
-        });
-
-        updateGridWindows.connect('activate', (action, parameter) => {
-            this.updateGridWindows(parameter)
-            .catch(e => logError(e));
-        });
-
-        this.mainApp.add_action(updateGridWindows);
-
-        const busObjectPath = this.mainApp.get_dbus_object_path();
-        const busName = this.mainApp.get_application_id();
-        const connection = Gio.DBus.session;
-        const signalName = 'updategeometry';
-
-        const signalXml = `
-                <node>
-                  <interface name="${busName}">
-                    <signal name="${signalName}">
-                      <arg name="type" type="s"/>
-                      <arg name="value" type="b"/>
-                    </signal>
-                  </interface>
-                </node>`;
-
-        this._dbusGeometryIface =
-                Gio.DBusExportedObject.wrapJSObject(signalXml, this);
-
-        this._dbusGeometryIface.export(
-            connection,
-            busObjectPath
-        );
-    }
-
-    requestGeometryUpdate() {
-        const variant = new GLib.Variant('(sb)', ['updategeometry', true]);
-        const busObjectPath = this.mainApp.get_dbus_object_path();
-        const busName = this.mainApp.get_application_id();
-        const connection = Gio.DBus.session;
-        const signalName = 'updategeometry';
-
-        connection.emit_signal(
-            null,
-            busObjectPath,
-            busName,
-            signalName,
-            variant
-        );
     }
 
     async updateGridWindows(
@@ -628,7 +574,7 @@ const WindowManager = class {
                     desktopManager: this._desktopManager,
                     desktopName,
                     desktopDescription: desktop,
-                    gridMode: this._gridMode,
+                    component: this._component,
                     onGeometryChanged: (grid, allocation) => {
                         this.updateGridAllocation(grid, allocation)
                         .catch(error => logError(error));

@@ -248,7 +248,7 @@ function fixture(asDesktop, hidden = false, GridClass = Grid) {
     const grid = new GridClass({
         desktopManager, desktopName: 'Initial title',
         desktopDescription: geometry, hidden, desktopIndex: 1,
-        gridMode: {
+        component: {
             Host: asDesktop ? GnomeDesktopHost : TestWindowHost,
             Content: ExplicitGridContent,
         },

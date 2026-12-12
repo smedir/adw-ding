@@ -27,10 +27,7 @@ import {
     DBusUtils,
     DesktopIconsUtil,
     DesktopManager,
-    GnomeDesktopHost,
-    TestWindowHost,
-    ExplicitGridContent,
-    AllocatedGridContent,
+    detectDesktopBackend,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
@@ -72,15 +69,15 @@ const testAppID = `${appID}test`;
 
 const adWDingApp = GObject.registerClass(
     class adwDingApp extends Adw.Application {
-        constructor(asDesktop = false) {
+        constructor(backend = detectDesktopBackend()) {
             super({
-                application_id: asDesktop ? appID : testAppID,
+                application_id: backend.asDesktop ? appID : testAppID,
                 resource_base_path: `/${appID.split('.').join('/')}`,
                 flags:
                     Gio.ApplicationFlags.HANDLES_COMMAND_LINE |
                     Gio.ApplicationFlags.REPLACE,
             });
-            this.asDesktop = asDesktop;
+            this.backend = backend;
 
             // Connect application signals
             this.connect('startup', this._onStartup.bind(this));
@@ -221,14 +218,14 @@ const adWDingApp = GObject.registerClass(
             app.add_action(forceGCAction);
         }
 
+        get asDesktop() {
+            return this.backend.asDesktop;
+        }
+
         _onActivate() {
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
-                const gridMode = {
-                    Host: this.asDesktop ? GnomeDesktopHost : TestWindowHost,
-                    Content: this.asDesktop
-                        ? ExplicitGridContent : AllocatedGridContent,
-                };
+                const component = this.backend.component;
 
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,
@@ -237,7 +234,7 @@ const adWDingApp = GObject.registerClass(
                     this.codePath,
                     this.asDesktop,
                     this.primaryIndex,
-                    gridMode
+                    component
                 );
             }
         }
@@ -330,7 +327,8 @@ const adWDingApp = GObject.registerClass(
                     short_name: 'E',
                     flags: 0,
                     arg: GLib.OptionArg.NONE,
-                    arg_data: () => (this.asDesktop = true),
+                    // Backend selection happens before application creation.
+                    arg_data: () => {},
                     description: 'run as desktop (with transparent window, ' +
                         'reacting to data from the extension...',
                     arg_description: 'as desktop flag',
@@ -447,19 +445,12 @@ const adWDingApp = GObject.registerClass(
         }
 
         _initializeDesktopOptions() {
-            if (!this.newdesktops.length && !this.asDesktop) {
-                /* if no desktop list is provided,
-                 * like when launching the program in stand-alone mode,
-                 * configure a 1280x720 desktop
-                */
-                const data = '0:0:1280:720:1:0:0:0:0:0';
-                this._parseDesktopData(data);
-            }
-
+            const {MonitorManager} = this.backend.component;
+            this.newdesktops = MonitorManager.prepareDesktopList(
+                this.newdesktops
+            );
             this.newdesktops.forEach(d => {
                 d.primaryMonitor = this.primaryIndex;
-                if (!this.asDesktop)
-                    d.mutterLayoutMode ??= 1;
             });
 
             this.newDesktopsVariants = this.newdesktops.map(d => {
@@ -648,7 +639,7 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
-const asDesktop = ARGV.includes('-E');
-const app = new adWDingApp(asDesktop);
+const backend = detectDesktopBackend(ARGV);
+const app = new adWDingApp(backend);
 
 System.exit(await app.runAsync(ARGV));

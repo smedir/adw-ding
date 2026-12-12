@@ -115,10 +115,22 @@ const extractMethod = name => {
     const end = appSource.indexOf('\n        }', start) + '\n        }'.length;
     return appSource.slice(start, end);
 };
-const commandProducer = new Function('GLib', `return ({
+const monitorSource = read('app/monitorManager.js')
+    .replace(/^import .*;$/gm, '')
+    .replace(/^export .*;$/gm, '');
+const {GtkWindowMonitorManager} = new Function(
+    'Gio', 'GLib',
+    `${monitorSource}\nreturn {GnomeMonitorManager, GtkWindowMonitorManager};`
+)(Gio, GLib);
+const commandProducer = new Function(
+    'GLib', `return ({
     ${extractMethod('_initializeDesktopOptions')},
     ${extractMethod('_onCommandLine')}
 });`)(GLib);
+commandProducer.backend = {
+    asDesktop: false,
+    component: {MonitorManager: GtkWindowMonitorManager},
+};
 let commandSnapshot;
 commandProducer.newdesktops = [{...desktopList[0]}];
 commandProducer.primaryIndex = 0;

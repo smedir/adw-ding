@@ -1389,8 +1389,9 @@ const startupDesktop = {
         async createGridWindows() {
             startupDesktop.windowsPromiseResolve(true);
         },
-        requestGeometryUpdate() {}, queue_draw() {},
+        queue_draw() {},
     },
+    monitorManager: {requestRefresh() {}},
     async _performSanityChecks() {},
     desktopMonitor: {
         async getFileList() {

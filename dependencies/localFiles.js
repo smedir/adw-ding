@@ -54,3 +54,9 @@ export {ClipboardManager} from '../app/clipboardManager.js';
 export {ContentReader} from '../app/contentReader.js';
 // MIT-licensed WebCoLa; upstream notice is retained in the module wrapper.
 export {WebCola} from './webcola.js';
+export {
+    MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager
+} from '../app/monitorManager.js';
+export {
+    GnomeDesktopBackend, StandaloneWindowBackend, detectDesktopBackend
+} from '../app/desktopBackend.js';
