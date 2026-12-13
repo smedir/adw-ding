@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Cairo, Gdk, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
+import {Cairo, Gdk, GLib, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {SnapshotBox} from '../dependencies/localFiles.js';
 
@@ -598,6 +598,7 @@ const WidgetWindow = class {
 
 class LayerShellPinnedWidgetWindow extends WidgetWindow {
     static #USE_AVAILABLE_AREA = 0;
+    static #DROP_HANDOFF_DELAY_MS = 150;
 
     constructor(params) {
         super(params);
@@ -690,14 +691,20 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
             const origin = this._dragOrigin;
             this._dragOrigin = null;
 
-            try {
-                if (origin && !this._destroyed) {
-                    this._widgetManager.updatePinnedWindowPosition(
-                        this._instanceId, origin.x + dx, origin.y + dy
-                    );
-                }
-            } finally {
+            if (!origin || this._destroyed) {
                 this._clearDragPreview();
+                return;
+            }
+
+            try {
+                this._widgetManager.updatePinnedWindowPosition(
+                    this._instanceId, origin.x + dx, origin.y + dy
+                );
+
+                this._finishDragPreview();
+            } catch (error) {
+                this._clearDragPreview();
+                throw error;
             }
         });
 
@@ -733,8 +740,47 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
         return preview;
     }
 
+    _finishDragPreview() {
+        const frameClock = this._window.get_frame_clock();
+        if (!frameClock || !this._dragPreview?.get_mapped()) {
+            this._clearDragPreview();
+            return;
+        }
+
+        // GTK can paint before the compositor finishes moving the surface.
+        // Layer shell has no event for the end of that movement.
+        const signalId = frameClock.connect('after-paint', () => {
+            const handoff = this._dragHandoff;
+            frameClock.disconnect(handoff.signalId);
+            handoff.signalId = 0;
+
+            handoff.timeoutId = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                LayerShellPinnedWidgetWindow.#DROP_HANDOFF_DELAY_MS,
+                () => {
+                    handoff.timeoutId = 0;
+                    this._clearDragPreview();
+                    return GLib.SOURCE_REMOVE;
+                }
+            );
+        });
+
+        this._dragHandoff = {frameClock, signalId, timeoutId: 0};
+        this._window.get_child().queue_draw();
+        frameClock.request_phase(Gdk.FrameClockPhase.PAINT);
+    }
+
     _clearDragPreview() {
         this._dragOrigin = null;
+        if (this._dragHandoff) {
+            const {frameClock, signalId, timeoutId} = this._dragHandoff;
+            this._dragHandoff = null;
+            if (signalId)
+                frameClock.disconnect(signalId);
+            if (timeoutId)
+                GLib.source_remove(timeoutId);
+        }
+
         if (!this._dragPreview)
             return;
 
@@ -788,6 +834,7 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
             !this._dragGesture.set_state(Gtk.EventSequenceState.CLAIMED))
             return false;
 
+        this._clearDragPreview();
         this._dragOrigin = origin;
         return true;
     }
