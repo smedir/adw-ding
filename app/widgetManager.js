@@ -1215,8 +1215,7 @@ const WidgetManager = class {
 
         if (!nextPinned) {
             this._pinnedWindowManager.unpinInstance(inst);
-        } else if (!Number.isFinite(inst.pinnedGlobalX) ||
-            !Number.isFinite(inst.pinnedGlobalY)) {
+        } else {
             const frame = this.getInstanceGlobalFrame(instanceId);
             if (frame) {
                 inst.pinnedGlobalX = frame.x;
