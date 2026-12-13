@@ -15,10 +15,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gtk} from '../dependencies/gi.js';
+import {Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
-export {WindowHost, TestWindowHost};
+export {WindowHost, TestWindowHost, HyprlandWindowHost};
 
 // Ordinary GTK window lifecycle shared by production and test windows.
 class WindowHost {
@@ -90,5 +90,27 @@ class TestWindowHost extends WindowHost {
     constructor(options) {
         super(options);
         this.window.set_name('testwindow');
+    }
+}
+
+class HyprlandWindowHost extends WindowHost {
+    constructor(options) {
+        super(options);
+
+        if (!this.monitor) {
+            this.destroy();
+            throw new Error(`No monitor at index ${options.monitorIndex}`);
+        }
+
+        const {Edge, KeyboardMode, Layer} = Gtk4LayerShell;
+        this.window.set_name('desktopwindow');
+        Gtk4LayerShell.init_for_window(this.window);
+        Gtk4LayerShell.set_monitor(this.window, this.monitor);
+        Gtk4LayerShell.set_layer(this.window, Layer.BACKGROUND);
+
+        Gtk4LayerShell.set_keyboard_mode(this.window, KeyboardMode.ON_DEMAND);
+
+        for (const edge of [Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT])
+            Gtk4LayerShell.set_anchor(this.window, edge, true);
     }
 }

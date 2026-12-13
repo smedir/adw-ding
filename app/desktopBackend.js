@@ -22,6 +22,7 @@ import {
     GnomeMonitorManager,
     GtkWindowMonitorManager,
     GnomeDesktopHost,
+    HyprlandWindowHost,
     TestWindowHost,
     ExplicitGridContent,
     AllocatedGridContent
@@ -64,7 +65,7 @@ const HyprlandDesktopBackend = {
     get component() {
         return {
             MonitorManager: GtkWindowMonitorManager,
-            Host: null,
+            Host: HyprlandWindowHost,
             Content: AllocatedGridContent,
         };
     },
@@ -93,7 +94,7 @@ function detectDesktopEnvironment() {
  * Select the desktop backend from startup arguments.
  *
  * @param {Array<string>} [argv] Command-line arguments passed to the app.
- * @returns {object|null} Backend and environment, or null after a diagnostic.
+ * @returns {object|null} Backend and environment, or null if unavailable.
  */
 function detectDesktopBackend(argv = []) {
     const environment = detectDesktopEnvironment();
@@ -139,8 +140,6 @@ function detectDesktopBackend(argv = []) {
             console.error(`Hyprland desktop mode is not available: ${error.message}`);
             return null;
         }
-
-        return null;
     }
 
     return {...backend, environment};
