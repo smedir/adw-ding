@@ -520,14 +520,14 @@ const WidgetWindow = class {
 
     _onOverlayDragBegin(gesture, startX, startY) {
         if (!this._window || this._destroyed)
-            return false;
+            return;
 
         const picked = this._overlay.pick(startX, startY, Gtk.PickFlags.DEFAULT);
 
         if (this._isOverlayButtonActor(picked) ||
             !this._isOverlayStripActor(picked)) {
             gesture.set_state(Gtk.EventSequenceState.DENIED);
-            return false;
+            return;
         }
 
         // The strip itself is the drag handle for pinned windows.
@@ -540,8 +540,6 @@ const WidgetWindow = class {
             timestamp: gesture.get_current_event_time(),
             device: gesture.get_current_event_device(),
         });
-
-        return true;
     }
 
     _beginWindowMoveFromPoint(params = {}) {
@@ -663,14 +661,45 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
     }
 
     _onOverlayDragBegin(gesture, x, y) {
-        if (super._onOverlayDragBegin(gesture, x, y)) {
-            this._dragOrigin = this._widgetManager.getInstanceGlobalFrame(
-                this._instanceId
-            );
+        const picked = this._overlay.pick(x, y, Gtk.PickFlags.DEFAULT);
+
+        if (this._isOverlayButtonActor(picked)) {
+            gesture.set_state(Gtk.EventSequenceState.DENIED);
+            return;
         }
+
+        if (this._isOverlayStripActor(picked)) {
+            this._beginWindowMoveFromPoint();
+            return;
+        }
+
+        const inst = this._widgetManager.getInstance(this._instanceId);
+        if (inst?.kind !== 'html' || !inst.host || !this._actor)
+            return;
+
+        const [found, point] = this._overlay.compute_point(
+            this._actor, new Graphene.Point({x, y})
+        );
+
+        // HTML move handles can also claim this gesture through the bridge.
+        if (found && inst.host.isDraggable(point.x, point.y))
+            this._beginWindowMoveFromPoint();
     }
 
-    _beginWindowMoveFromPoint() {
-        return false;
+    _beginWindowMoveFromPoint({button = 1} = {}) {
+        const [active] = this._dragGesture.get_start_point();
+        if (!active || button !== 1 || this._dragOrigin)
+            return false;
+
+        const origin = this._widgetManager.getInstanceGlobalFrame(
+            this._instanceId
+        );
+
+        if (!origin ||
+            !this._dragGesture.set_state(Gtk.EventSequenceState.CLAIMED))
+            return false;
+
+        this._dragOrigin = origin;
+        return true;
     }
 }
