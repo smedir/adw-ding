@@ -520,14 +520,14 @@ const WidgetWindow = class {
 
     _onOverlayDragBegin(gesture, startX, startY) {
         if (!this._window || this._destroyed)
-            return;
+            return false;
 
         const picked = this._overlay.pick(startX, startY, Gtk.PickFlags.DEFAULT);
 
         if (this._isOverlayButtonActor(picked) ||
             !this._isOverlayStripActor(picked)) {
             gesture.set_state(Gtk.EventSequenceState.DENIED);
-            return;
+            return false;
         }
 
         // The strip itself is the drag handle for pinned windows.
@@ -540,6 +540,8 @@ const WidgetWindow = class {
             timestamp: gesture.get_current_event_time(),
             device: gesture.get_current_event_device(),
         });
+
+        return true;
     }
 
     _beginWindowMoveFromPoint(params = {}) {
@@ -596,7 +598,7 @@ const WidgetWindow = class {
 };
 
 class LayerShellPinnedWidgetWindow extends WidgetWindow {
-    static #USE_FULL_OUTPUT = -1;
+    static #USE_AVAILABLE_AREA = 0;
 
     constructor(params) {
         super(params);
@@ -609,10 +611,9 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
         Gtk4LayerShell.set_anchor(this._window, Edge.TOP, true);
         Gtk4LayerShell.set_anchor(this._window, Edge.LEFT, true);
 
-        // Saved global coordinates already include the desktop's offsets.
-        // Use the full monitor origin even when a panel reserves space.
+        // Match the desktop anchor area without reserving any space.
         Gtk4LayerShell.set_exclusive_zone(
-            this._window, LayerShellPinnedWidgetWindow.#USE_FULL_OUTPUT
+            this._window, LayerShellPinnedWidgetWindow.#USE_AVAILABLE_AREA
         );
     }
 
@@ -640,6 +641,33 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
 
     buildPinnedTitle() {
         return _('Desktop Widget');
+    }
+
+    _installMoveGesture() {
+        super._installMoveGesture();
+
+        this._dragGesture.connect('drag-end', (_gesture, dx, dy) => {
+            const origin = this._dragOrigin;
+            this._dragOrigin = null;
+            if (!origin || this._destroyed)
+                return;
+
+            this._widgetManager.updatePinnedWindowPosition(
+                this._instanceId, origin.x + dx, origin.y + dy
+            );
+        });
+
+        this._dragGesture.connect('cancel', () => {
+            this._dragOrigin = null;
+        });
+    }
+
+    _onOverlayDragBegin(gesture, x, y) {
+        if (super._onOverlayDragBegin(gesture, x, y)) {
+            this._dragOrigin = this._widgetManager.getInstanceGlobalFrame(
+                this._instanceId
+            );
+        }
     }
 
     _beginWindowMoveFromPoint() {
