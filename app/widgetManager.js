@@ -124,7 +124,10 @@ const WidgetManager = class {
     }
 
     get keepPinnedWidgetsBelowApps() {
-        return this._preferences.keepPinnedWidgetsBelowApps;
+        const {backend} = this._desktopManager.mainApp;
+        return backend.asDesktop &&
+            (backend.supportsAboveApplicationWidgets === false ||
+                this._preferences.keepPinnedWidgetsBelowApps);
     }
 
     refreshPinnedWindowStacking() {
@@ -1492,7 +1495,7 @@ const WidgetManager = class {
                     instance._isGridToggleButton)
                     continue;
 
-                const {grid, widgetContainer} = surface;
+                const {grid} = surface;
                 const {x, y, width, height} = placement;
                 const [normX, normY] = grid.getNormalizedCoordinates(x, y);
                 instance.monitorIndex = placement.monitorIndex;
@@ -1517,6 +1520,7 @@ const WidgetManager = class {
                 }
 
                 this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+                const widgetContainer = this._getInstanceContainer(instance);
                 const parent = instance.actor.get_parent();
 
                 if (parent === widgetContainer) {

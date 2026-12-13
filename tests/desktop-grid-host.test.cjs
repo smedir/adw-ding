@@ -182,6 +182,7 @@ const Gtk = {
     TextDirection: {LTR: 0, RTL: 1},
     GestureDrag: Widget,
     GestureClick: Widget,
+    EventControllerMotion: Widget,
     PropagationPhase: {CAPTURE: 1},
 };
 const GnomeDesktopHost = vm.runInNewContext(
@@ -227,9 +228,9 @@ ${gridSource.slice(gridSource.indexOf('const DrawGrid ='),
     });
 
 const WidgetGrid = vm.runInNewContext(
-    `${gridSource.slice(gridSource.indexOf('const WidgetGrid ='),
+    `${gridSource.slice(gridSource.indexOf('const TopWidgetContainer ='),
         gridSource.indexOf('const DesktopRelayoutOverlay ='))}\nWidgetGrid`, {
-        ControlGrid: DrawingGrid, Gtk,
+        ControlGrid: DrawingGrid, Gtk, GObject: {registerClass: klass => klass},
     });
 
 function fixture(asDesktop, hidden = false, GridClass = Grid) {
@@ -458,11 +459,12 @@ test('widget layer remains focusable below icons with its interaction controller
     assert.equal(content.widgetContainer.name, 'widget-container');
     assert.equal(content.widgetContainer.focusable, true);
     assert.deepEqual(content.actorLayer.children.map(entry => entry.child),
-        [content.widgetContainer, content.iconContainer]);
+        [content.widgetContainer, content.iconContainer, grid.topWidgetContainer]);
     assert.equal(grid.isWidgetContainerOnTop(), false);
     assert.equal(content.widgetContainer.can_target, false);
     assert.equal(content.iconContainer.can_target, true);
     assert.equal(content.widgetContainer.controllers.length, 3);
+    assert.equal(grid.topWidgetContainer.can_target, true);
     assert.deepEqual(content.widgetContainer.minimumSize, [grid._width, grid._height]);
 });
 
@@ -484,7 +486,7 @@ test('widget layer uses usable grid bounds and margins after geometry updates', 
     assert.equal(layer.margin_start, 40);
     assert.equal(layer.margin_end, 30);
     assert.equal(layer.focusable, true);
-    assert.equal(grid._content.actorLayer.children.length, 2);
+    assert.equal(grid._content.actorLayer.children.length, 3);
 });
 
 
@@ -506,7 +508,8 @@ test('margin-only grid updates size all registered layers without resizing the h
     assert.deepEqual(grid.iconContainer.minimumSize, [1280, 720]);
     assert.deepEqual(grid._drawArea.minimumSize, [1280, 720]);
     assert.deepEqual(grid.widgetContainer.minimumSize, [grid._width, grid._height]);
-    for (const layer of [grid.iconContainer, grid._drawArea, grid.widgetContainer]) {
+    for (const layer of [grid.iconContainer, grid._drawArea,
+        grid.widgetContainer, grid.topWidgetContainer]) {
         assert.equal(layer.margin_top, 10);
         assert.equal(layer.margin_bottom, 20);
         assert.equal(layer.margin_start, 30);
@@ -531,10 +534,11 @@ test('widget layer toggles preserve stacking, input policy, focus, and notificat
     };
     grid.raiseWidgetContainer();
     assert.deepEqual(actorLayer.children.map(entry => entry.child),
-        [iconContainer, widgetContainer]);
+        [iconContainer, grid.topWidgetContainer, widgetContainer]);
     assert.equal(iconContainer.opacity, 0.05);
     assert.equal(iconContainer.can_target, false);
     assert.equal(widgetContainer.can_target, true);
+    assert.equal(grid.topWidgetContainer.can_target, false);
     assert.ok(widgetContainer.cssClasses.includes('widgets-on-top'));
     assert.ok(window.cssClasses.includes('widgets-on-top'));
     assert.equal(widgetContainer.focused, true);
@@ -546,7 +550,7 @@ test('widget layer toggles preserve stacking, input policy, focus, and notificat
     assert.deepEqual(events, []);
     grid.lowerWidgetContainer();
     assert.deepEqual(actorLayer.children.map(entry => entry.child),
-        [widgetContainer, iconContainer]);
+        [widgetContainer, iconContainer, grid.topWidgetContainer]);
     assert.equal(iconContainer.opacity, 1);
     assert.equal(iconContainer.can_target, true);
     assert.equal(widgetContainer.can_target, false);

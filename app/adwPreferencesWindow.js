@@ -801,6 +801,10 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             'changed::show-desktop-widgets',
             syncPinnedWidgetsSensitivity
         );
+        pinnedWidgetsRow.set_visible(
+            this.remoteActions?.backend?.supportsAboveApplicationWidgets !==
+                false
+        );
         tweaksGroup.add(pinnedWidgetsRow);
 
         tweaksGroup.add(this.addActionRowSwitch(this.desktopSettings,

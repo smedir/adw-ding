@@ -1029,38 +1029,37 @@ const WidgetGrid = class extends ControlGrid {
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
         this._content.createWidgetLayer();
-        this._topWidgetContainer = new TopWidgetContainer();
-        this._topWidgetContainer.topLayerWidgetHit =
+        this._content.topWidgetContainer = new TopWidgetContainer();
+        this.topWidgetContainer.topLayerWidgetHit =
             this._topLayerWidgetHit.bind(this);
         const topWidgetMotion = new Gtk.EventControllerMotion({
             propagation_phase: Gtk.PropagationPhase.CAPTURE,
         });
-        this._topWidgetContainer.add_controller(topWidgetMotion);
+        this.topWidgetContainer.add_controller(topWidgetMotion);
         const motionId = topWidgetMotion.connect('motion',
             (_controller, x, y) => {
                 const widget = this._findWidgetAt(
                     x,
                     y,
-                    this._topWidgetContainer
+                    this.topWidgetContainer
                 );
                 this._topLayerWidgetHit(widget);
             });
         const leaveId = topWidgetMotion.connect('leave', () =>
             this._topLayerWidgetHit(null));
         this._widgetContainerControllers.push({
-            container: this._topWidgetContainer,
+            container: this.topWidgetContainer,
             controller: topWidgetMotion,
             signalIds: [motionId, leaveId],
         });
-        this._topWidgetContainer.set_name('top-widget-container');
-        this._content.topWidgetContainer = this._topWidgetContainer;
-        this._content.actorLayer.addLayer(this._topWidgetContainer);
+        this.topWidgetContainer.set_name('top-widget-container');
+        this._content.actorLayer.addLayer(this.topWidgetContainer);
         this.resizeGrid();
         this._widgetContainerOnTop = true;
         this.lowerWidgetContainer();
 
         this._addWidgetContainerControllers(this.widgetContainer);
-        this._addWidgetContainerControllers(this._topWidgetContainer);
+        this._addWidgetContainerControllers(this.topWidgetContainer);
     }
 
     _addWidgetContainerControllers(container) {
@@ -1127,7 +1126,7 @@ const WidgetGrid = class extends ControlGrid {
     }
 
     get topWidgetContainer() {
-        return this._topWidgetContainer;
+        return this._content.topWidgetContainer;
     }
 
     _topLayerWidgetHit(widget) {
@@ -1245,15 +1244,15 @@ const WidgetGrid = class extends ControlGrid {
         this._widgetContainerOnTop = onTop;
         this._content.setWidgetLayerOnTop(onTop);
 
-        this._topWidgetContainer.insert_after(
+        this.topWidgetContainer.insert_after(
             this._content.actorLayer,
             this._content.iconContainer
         );
-        this._topWidgetContainer.set_can_target(!onTop);
+        this.topWidgetContainer.set_can_target(!onTop);
         if (onTop) {
             this.widgetContainer.insert_after(
                 this._content.actorLayer,
-                this._topWidgetContainer
+                this.topWidgetContainer
             );
             this._window.add_css_class('widgets-on-top');
             this._desktopManager.unselectAll();
@@ -1427,7 +1426,7 @@ const WidgetGrid = class extends ControlGrid {
         if (!instanceId)
             return null;
 
-        for (const container of [this.widgetContainer, this._topWidgetContainer]) {
+        for (const container of [this.widgetContainer, this.topWidgetContainer]) {
             let child = container.get_first_child();
             while (child) {
                 if (child.widgetInstanceId === instanceId)
@@ -1748,13 +1747,14 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
     captureDrawnSnapshots(layer) {
         const snapshots = new Map();
 
-        for (const {id, node, from, to} of this._lastDrawnItems[layer]) {
+        for (const item of this._lastDrawnItems[layer]) {
+            const {id, node, from, to, aboveIcons} = item;
             const position = this._getItemPosition(
                 from, to, this._lastDrawnGlideProgress
             );
 
             snapshots.set(id, {
-                node, bounds: {...from, ...position},
+                node, aboveIcons, bounds: {...from, ...position},
                 glideProgress: this._lastDrawnGlideProgress,
             });
         }
@@ -1773,8 +1773,10 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
     }
 
     vfunc_snapshot(snapshot) {
-        this._drawItems(snapshot, this._itemsToDraw.widgets);
-        this._drawItems(snapshot, this._itemsToDraw.icons);
+        const {widgets, icons} = this._itemsToDraw;
+        this._drawItems(snapshot, widgets.filter(item => !item.aboveIcons));
+        this._drawItems(snapshot, icons);
+        this._drawItems(snapshot, widgets.filter(item => item.aboveIcons));
 
         // Progress can advance before GTK draws the next frame.
         this._lastDrawnItems = this._itemsToDraw;
@@ -1951,7 +1953,10 @@ const DesktopGrid = class extends WidgetGrid {
             if (!renderNode)
                 return null;
 
-            items.push({id, desktop, node: renderNode, from, to, moves});
+            const aboveIcons = actor.get_parent() === this.topWidgetContainer;
+            items.push({
+                id, desktop, node: renderNode, from, to, moves, aboveIcons,
+            });
         }
 
         return items;
@@ -2138,6 +2143,11 @@ const DesktopGrid = class extends WidgetGrid {
                 continue;
             }
 
+            if (includeRenderNodes && layer === 'widgets') {
+                snapshot.aboveIcons =
+                    actor.get_parent() === this.topWidgetContainer;
+            }
+
             snapshots.set(id, includeRenderNodes
                 ? snapshot
                 : {bounds: snapshot.bounds, actor});
@@ -2158,13 +2168,16 @@ const DesktopGrid = class extends WidgetGrid {
         if (!this.Prefs.showDesktopWidgets || this.isWidgetContainerOnTop())
             return actors;
 
-        // In the normal desktop layer, pinned widgets use their own windows.
         // Walk GTK children back to front to preserve widget stacking.
-        for (let actor = this.widgetContainer.get_first_child(); actor;
-            actor = actor.get_next_sibling()) {
-            // Exclude widget chrome and other add widget buttons.
-            if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
-                actors.set(actor.widgetInstanceId, actor);
+        for (const container of [
+            this.widgetContainer,
+            this.topWidgetContainer,
+        ]) {
+            for (let actor = container.get_first_child(); actor;
+                actor = actor.get_next_sibling()) {
+                if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
+                    actors.set(actor.widgetInstanceId, actor);
+            }
         }
 
         return actors;

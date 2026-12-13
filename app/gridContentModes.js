@@ -41,6 +41,9 @@ class ExplicitGridContent extends GridContent {
         if (this.widgetContainer)
             this.widgetContainer.set_size_request(gridWidth, gridHeight);
 
+        if (this.topWidgetContainer)
+            this.topWidgetContainer.set_size_request(gridWidth, gridHeight);
+
         super.applyGeometry(geometry);
     }
 
