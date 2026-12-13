@@ -20,6 +20,11 @@ import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Gsk from 'gi://Gsk';
 import Gtk from 'gi://Gtk';
+
+const Gtk4LayerShell = await import('gi://Gtk4LayerShell?version=1.0')
+    .then(module => module.default)
+    .catch(() => null);
+
 import Pango from 'gi://Pango';
 const Poppler = await import('gi://Poppler')
     .then(module => module.default)
@@ -80,6 +85,7 @@ export {
     Graphene,
     Gsk,
     Gtk,
+    Gtk4LayerShell,
     Pango,
     Poppler,
     Soup,
