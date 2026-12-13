@@ -1,0 +1,11 @@
+#!/bin/sh
+
+layer_shell=$(ldconfig -p 2>/dev/null |
+    awk '$1 == "libgtk4-layer-shell.so.0" { print $NF; exit }')
+
+if [ -n "$layer_shell" ] && [ -r "$layer_shell" ]; then
+    LD_PRELOAD="$layer_shell${LD_PRELOAD:+:$LD_PRELOAD}"
+    export LD_PRELOAD
+fi
+
+exec gjs -m "$(dirname "$0")/adw-ding.js" "$@"
