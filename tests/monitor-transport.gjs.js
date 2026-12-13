@@ -146,9 +146,13 @@ commandProducer.desktopManager = {
 commandProducer._onCommandLine({}, {
     get_arguments: () => [], get_is_remote: () => true, set_exit_status: () => {},
 });
-const commandDecoded = manager._decodeDesktopUpdate(commandSnapshot);
-assert(commandDecoded.geometry.recursiveUnpack()[0].width === 1920, 'command-line geometry lost');
-assert(Object.keys(commandDecoded.monitorMembers).length === 0, 'command-line invented membership');
+const commandGeometry = commandSnapshot.get_child_value(0).get_variant();
+
+assert(commandGeometry.recursiveUnpack()[0].width === 1920,
+    'command-line geometry lost');
+
+assert(commandSnapshot.n_children() === 1,
+    'command-line invented membership');
 
 // Exercise actual GLib equality, decoding, coalescing, and recovery.
 const loop = new GLib.MainLoop(null, false);

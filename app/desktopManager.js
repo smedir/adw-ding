@@ -80,12 +80,14 @@ const DesktopManager = class {
         this.dragManager = new DragManager.DragManager(this);
         this.clipboardManager = new ClipboardManager(this);
         this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
+
         this.monitorManager = new component.MonitorManager({
             application: this.mainApp,
             desktopList,
-            onGeometryChanged: geometry =>
-                this.windowManager.updateGridWindows(geometry),
+            onGeometryChanged: (geometry, options) =>
+                this.windowManager.updateGridWindows(geometry, options),
         });
+
         this.windowManager = new WindowManager.WindowManager(this,
             this.monitorManager.desktopList,
             asDesktop,
@@ -207,8 +209,18 @@ const DesktopManager = class {
         // First create and make sure windows are created
         const windowscreated = new Promise(resolve => {
             this.windowsPromiseResolve = resolve;
-            this.windowManager.createGridWindows().catch(e => logError(e));
-            this.monitorManager.requestRefresh();
+            // GTK inventory creates the windows through the geometry queue.
+            const refresh = this.monitorManager.requestRefresh();
+
+            if (refresh) {
+                this.mainApp.hold();
+
+                refresh.finally(() => this.mainApp.release())
+                .catch(error => logError(error));
+            } else {
+                this.windowManager.createGridWindows()
+                .catch(error => logError(error));
+            }
         });
 
         // Monitor is attached, windows are created with proper geometry

@@ -150,7 +150,6 @@ const adWDingApp = GObject.registerClass(
                     windowManager.updateGridWindows(
                         new GLib.Variant('av', [
                             new GLib.Variant('av', this.newDesktopsVariants),
-                            new GLib.Variant('a{iaa{sv}}', {}),
                         ])
                     ).catch(e => logError(e));
                 } else {

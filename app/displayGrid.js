@@ -61,6 +61,8 @@ const DisplayGrid = class {
             y: this._y,
             width: this._windowWidth,
             height: this._windowHeight,
+            monitorManager: desktopManager.monitorManager,
+            monitorIndex: desktopDescription.monitorIndex,
             onClose: () => desktopManager.terminateProgram(),
         });
 

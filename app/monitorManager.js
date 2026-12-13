@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gio, GLib} from '../dependencies/gi.js';
+import {Gdk, Gio, GLib} from '../dependencies/gi.js';
 
 export {MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager};
 
@@ -27,10 +27,6 @@ class MonitorManager {
         this._onGeometryChanged = onGeometryChanged;
     }
 
-    static prepareDesktopList(desktopList) {
-        return desktopList;
-    }
-
     start() {
         const updateGridWindows = new Gio.SimpleAction({
             name: 'updateGridWindows',
@@ -38,19 +34,22 @@ class MonitorManager {
         });
 
         updateGridWindows.connect('activate', (action, parameter) => {
-            this._onGeometryChanged(parameter)
-            .catch(e => logError(e));
+            this._onGeometryChanged(parameter).catch(e => logError(e));
         });
 
         this.mainApp.add_action(updateGridWindows);
     }
 
-    requestRefresh() {
-        // Sources without an external geometry provider need no refresh.
-    }
-
     stop() {
         this.mainApp.remove_action('updateGridWindows');
+    }
+
+    static prepareDesktopList(desktopList) {
+        return desktopList;
+    }
+
+    requestRefresh() {
+        // Sources without an external geometry provider need no refresh.
     }
 }
 
@@ -81,6 +80,12 @@ class GnomeMonitorManager extends MonitorManager {
         );
     }
 
+    stop() {
+        this._dbusGeometryIface?.unexport();
+        this._dbusGeometryIface = null;
+        super.stop();
+    }
+
     requestRefresh() {
         const variant = new GLib.Variant('(sb)', ['updategeometry', true]);
         const busObjectPath = this.mainApp.get_dbus_object_path();
@@ -96,15 +101,50 @@ class GnomeMonitorManager extends MonitorManager {
             variant
         );
     }
-
-    stop() {
-        this._dbusGeometryIface?.unexport();
-        this._dbusGeometryIface = null;
-        super.stop();
-    }
 }
 
 class GtkWindowMonitorManager extends MonitorManager {
+    constructor(options) {
+        super(options);
+        this._monitors = [];
+    }
+
+    start() {
+        const display = Gdk.Display.get_default();
+
+        if (!display || display.is_closed()) {
+            throw new Error(
+                'GtkWindowMonitorManager requires an open GDK display'
+            );
+        }
+
+        super.start();
+        // An empty model emits items-changed when a monitor is plugged in.
+        this._monitorModelGList = display.get_monitors();
+        this._readMonitors();
+
+        this._monitorSignal = this._monitorModelGList.connect(
+            'items-changed', () => {
+                const previous = this._monitors;
+                this._readMonitors();
+
+                if (previous.length !== this._monitors.length ||
+                    previous.some((monitor, index) =>
+                        monitor !== this._monitors[index]))
+                    this._publishMonitors().catch(error => logError(error));
+            }
+        );
+    }
+
+    stop() {
+        if (this._monitorSignal)
+            this._monitorModelGList.disconnect(this._monitorSignal);
+        this._monitorSignal = 0;
+        this._monitorModelGList = null;
+        this._monitors = [];
+        super.stop();
+    }
+
     static prepareDesktopList(desktopList) {
         const descriptions = desktopList.length ? desktopList : [{
             x: 0, y: 0, width: 1280, height: 720, zoom: 1,
@@ -116,5 +156,37 @@ class GtkWindowMonitorManager extends MonitorManager {
             ...description,
             mutterLayoutMode: description.mutterLayoutMode ?? 1,
         }));
+    }
+
+    requestRefresh() {
+        return this._publishMonitors();
+    }
+
+    _readMonitors() {
+        this._monitors = Array.from(
+            {length: this._monitorModelGList.get_n_items()},
+            (_unused, index) => this._monitorModelGList.get_item(index)
+        );
+    }
+
+    _publishMonitors() {
+        const entries = this._monitors.map((monitor, index) => [index, [{
+            connector: new GLib.Variant('s', monitor.get_connector() ?? ''),
+            vendor: new GLib.Variant('s', monitor.get_manufacturer() ?? ''),
+            product: new GLib.Variant('s', monitor.get_model() ?? ''),
+        }]]);
+
+        const payload = new GLib.Variant('av', [
+            new GLib.Variant('av', []),
+            new GLib.Variant('a{iaa{sv}}', Object.fromEntries(entries)),
+        ]);
+
+        return this._onGeometryChanged(payload, {
+            requestWindowResize: false,
+        });
+    }
+
+    getMonitor(index) {
+        return this._monitors[index] ?? null;
     }
 }
