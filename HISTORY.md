@@ -1,5 +1,8 @@
 # History of versions #
 
+* Version 51.5.0 (2026-12-13)
+  * Keep icon location relative to the main desktop when connecting new monitors
+
 * Version 51.4.0 (2026-11-08)
   * Fix accessibility
 

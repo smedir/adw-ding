@@ -1,5 +1,5 @@
 project('ding',
-  version: '50',
+  version: '51',
   license: 'GPL3',
   meson_version: '>=1.1'
 )
