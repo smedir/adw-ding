@@ -15,8 +15,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gdk, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
+import {Cairo, Gdk, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
+import {SnapshotBox} from '../dependencies/localFiles.js';
 
 export {WidgetWindow, LayerShellPinnedWidgetWindow};
 
@@ -602,37 +603,28 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
         super(params);
         this._monitorManager = params.monitorManager;
 
-        const {Edge, KeyboardMode, Layer} = Gtk4LayerShell;
-        Gtk4LayerShell.init_for_window(this._window);
-        Gtk4LayerShell.set_layer(this._window, Layer.TOP);
-        Gtk4LayerShell.set_keyboard_mode(this._window, KeyboardMode.ON_DEMAND);
-        Gtk4LayerShell.set_anchor(this._window, Edge.TOP, true);
-        Gtk4LayerShell.set_anchor(this._window, Edge.LEFT, true);
+        const content = new SnapshotBox();
+        this._window.set_child(null);
+        this._overlay.set_hexpand(true);
+        content.append(this._overlay);
+        this._window.set_child(content);
+        this._configureLayerWindow(this._window);
 
-        // Match the desktop anchor area without reserving any space.
-        Gtk4LayerShell.set_exclusive_zone(
-            this._window, LayerShellPinnedWidgetWindow.#USE_AVAILABLE_AREA
+        Gtk4LayerShell.set_keyboard_mode(
+            this._window, Gtk4LayerShell.KeyboardMode.ON_DEMAND
         );
+    }
+
+    destroy() {
+        this._clearDragPreview();
+        super.destroy();
     }
 
     updateFromInstance(inst, frame) {
         const monitor = this._monitorManager.getMonitor(inst.monitorIndex);
 
-        if (monitor && frame) {
-            if (Gtk4LayerShell.get_monitor(this._window) !== monitor)
-                Gtk4LayerShell.set_monitor(this._window, monitor);
-
-            const {x, y} = monitor.get_geometry();
-            const {Edge} = Gtk4LayerShell;
-
-            Gtk4LayerShell.set_margin(
-                this._window, Edge.LEFT, Math.round(frame.x - x)
-            );
-
-            Gtk4LayerShell.set_margin(
-                this._window, Edge.TOP, Math.round(frame.y - y)
-            );
-        }
+        if (monitor && frame)
+            this._placeLayerWindow(this._window, monitor, frame.x, frame.y);
 
         super.updateFromInstance(inst, frame);
     }
@@ -641,23 +633,120 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
         return _('Desktop Widget');
     }
 
+    _configureLayerWindow(window) {
+        const {Edge, Layer} = Gtk4LayerShell;
+        Gtk4LayerShell.init_for_window(window);
+        Gtk4LayerShell.set_layer(window, Layer.TOP);
+        Gtk4LayerShell.set_anchor(window, Edge.TOP, true);
+        Gtk4LayerShell.set_anchor(window, Edge.LEFT, true);
+
+        // Match the desktop anchor area without reserving any space.
+        Gtk4LayerShell.set_exclusive_zone(
+            window, LayerShellPinnedWidgetWindow.#USE_AVAILABLE_AREA
+        );
+    }
+
+    _placeLayerWindow(window, monitor, x, y) {
+        if (Gtk4LayerShell.get_monitor(window) !== monitor)
+            Gtk4LayerShell.set_monitor(window, monitor);
+
+        const geometry = monitor.get_geometry();
+        const {Edge} = Gtk4LayerShell;
+
+        Gtk4LayerShell.set_margin(
+            window, Edge.LEFT, Math.round(x - geometry.x)
+        );
+
+        Gtk4LayerShell.set_margin(
+            window, Edge.TOP, Math.round(y - geometry.y)
+        );
+    }
+
     _installMoveGesture() {
         super._installMoveGesture();
+
+        this._dragGesture.connect('drag-update', (_gesture, dx, dy) => {
+            const origin = this._dragOrigin;
+            if (!origin)
+                return;
+
+            const monitor = Gtk4LayerShell.get_monitor(this._window);
+            if (!monitor)
+                return;
+
+            const preview = this._dragPreview ?? this._createDragPreview();
+            if (!preview)
+                return;
+
+            this._placeLayerWindow(
+                preview, monitor, origin.x + dx, origin.y + dy
+            );
+
+            if (!preview.get_visible())
+                preview.set_visible(true);
+        });
 
         this._dragGesture.connect('drag-end', (_gesture, dx, dy) => {
             const origin = this._dragOrigin;
             this._dragOrigin = null;
-            if (!origin || this._destroyed)
-                return;
 
-            this._widgetManager.updatePinnedWindowPosition(
-                this._instanceId, origin.x + dx, origin.y + dy
-            );
+            try {
+                if (origin && !this._destroyed) {
+                    this._widgetManager.updatePinnedWindowPosition(
+                        this._instanceId, origin.x + dx, origin.y + dy
+                    );
+                }
+            } finally {
+                this._clearDragPreview();
+            }
         });
 
-        this._dragGesture.connect('cancel', () => {
-            this._dragOrigin = null;
+        this._dragGesture.connect('cancel', () => this._clearDragPreview());
+    }
+
+    _createDragPreview() {
+        const paintable = Gtk.WidgetPaintable.new(this._overlay);
+        const image = paintable.get_current_image();
+        paintable.set_widget(null);
+
+        if (!Cairo || !image.get_intrinsic_width() ||
+            !image.get_intrinsic_height())
+            return null;
+
+        const preview = new Gtk.Window({decorated: false, focusable: false});
+        preview.set_name('ding-widget-window');
+        preview.set_child(new Gtk.Picture({
+            paintable: image, can_shrink: false,
+        }));
+
+        this._configureLayerWindow(preview);
+
+        preview.connect('realize', () => {
+            preview.get_surface().set_input_region(new Cairo.Region());
         });
+
+        preview.connect('map', () => {
+            this._window.get_child().setDrawingSuppressed(true);
+        });
+
+        this._dragPreview = preview;
+        return preview;
+    }
+
+    _clearDragPreview() {
+        this._dragOrigin = null;
+        if (!this._dragPreview)
+            return;
+
+        const preview = this._dragPreview;
+        this._dragPreview = null;
+        this._window.get_child().setDrawingSuppressed(false);
+        preview.destroy();
+    }
+
+    _onUnmap() {
+        this._clearDragPreview();
+        super._onUnmap();
     }
 
     _onOverlayDragBegin(gesture, x, y) {

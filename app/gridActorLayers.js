@@ -16,7 +16,7 @@
  */
 import {GObject, Gtk, Gdk, GLib, Graphene} from '../dependencies/gi.js';
 
-export {DesktopActorLayer, AllocatedActorLayer, GridOverlay};
+export {DesktopActorLayer, AllocatedActorLayer, GridOverlay, SnapshotBox};
 
 const DesktopActorLayer = GObject.registerClass(
 class DesktopActorLayer extends Gtk.Fixed {
@@ -175,5 +175,31 @@ class GridOverlay extends Gtk.Widget {
         );
 
         this._snapshotReadyPromiseResolve?.(true);
+    }
+});
+
+const SnapshotBox = GObject.registerClass(
+class SnapshotBox extends Gtk.Box {
+    setDrawingSuppressed(suppressed) {
+        this._drawingSuppressed = suppressed;
+        this.queue_draw();
+    }
+
+    vfunc_snapshot(snapshot) {
+        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
+
+        super.vfunc_snapshot(target);
+
+        if (!this._drawingSuppressed)
+            return;
+
+        // Give GTK a frame to replace the original window's last buffer.
+        const rect = new Graphene.Rect();
+        rect.init(0, 0, 1, 1);
+
+        snapshot.append_color(
+            new Gdk.RGBA({red: 0, green: 0, blue: 0, alpha: 0.001}),
+            rect
+        );
     }
 });
