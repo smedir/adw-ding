@@ -294,18 +294,22 @@ const adWDingApp = GObject.registerClass(
         _printUsage() {
             // OptionContext does not work in GJS, modifed version
             // const helptext = this.optionsContext.get_help(false, null);
-            let helpMessage =
-                'Usage: gjs -m adw-ding.js [OPTIONS]\n\nOptions:\n';
+            let helpMessage = 'Usage: ./adw-ding [OPTIONS]\n\n' +
+                'Omit --asdesktop to open a resizable test window.\n' +
+                'On Hyprland, use this launcher with --asdesktop to preload\n' +
+                'GTK4 Layer Shell and open a monitor-bound desktop window.\n' +
+                'The GNOME extension starts DING with --asdesktop.\n' +
+                '\nOptions:\n';
 
             this.options.forEach(entry => {
                 const shortOption = entry.short_name
-                    ? `-${entry.short_name}` : '';
+                    ? `-${entry.short_name}, ` : '';
 
                 const argDescription = entry.arg_description
                     ? ` ${entry.arg_description}` : '';
 
-                helpMessage += `  ${shortOption},  --${entry.long_name}` +
-                    `   ${argDescription}\n\n`;
+                helpMessage += `  ${shortOption}--${entry.long_name}` +
+                    `${argDescription}\n`;
 
                 if (this.showHelp)
                     helpMessage += `    ${entry.description}\n\n`;
@@ -347,9 +351,7 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.NONE,
                     // Backend selection happens before application creation.
                     arg_data: () => {},
-                    description: 'run as desktop (with transparent window, ' +
-                        'reacting to data from the extension...',
-                    arg_description: 'as desktop flag',
+                    description: 'Run in desktop mode on GNOME or Hyprland.',
                 },
                 {
                     long_name: 'help',
@@ -357,8 +359,7 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.NONE,
                     arg_data: () => (this.showHelp = true),
-                    description: 'show this help',
-                    arg_description: 'help flag',
+                    description: 'Show this help.',
                 },
                 {
                     long_name: 'shellversion',
@@ -367,8 +368,8 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.gnomeversion = value),
                     description:
-                        'pass the gnome version to the DING application',
-                    arg_description: 'gnome shell version',
+                        'GNOME only. Set the GNOME Shell version.',
+                    arg_description: 'VERSION',
                 },
                 {
                     long_name: 'extensionversion',
@@ -376,9 +377,8 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.programversion = value),
-                    description: 'pass the version-name of the program to ' +
-                        'display in extension/DING preferences',
-                    arg_description: 'application/extension version',
+                    description: 'Set the version shown in DING preferences.',
+                    arg_description: 'VERSION',
                 },
                 {
                     long_name: 'monitor',
@@ -386,8 +386,9 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.CALLBACK,
                     arg_data: value => (this.primaryIndex = parseInt(value)),
-                    description: 'index of the primary monitor',
-                    arg_description: 'primary monitor index',
+                    description: 'GNOME and test windows only. Select the ' +
+                        'primary monitor by geometry list index.',
+                    arg_description: 'INDEX',
                 },
                 {
                     long_name: 'uuid',
@@ -395,9 +396,8 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.uuid = value),
-                    description: 'pass the uuid of the extension to use in ' +
-                        'the DING application',
-                    arg_description: 'extension uuid',
+                    description: 'GNOME only. Set the Shell extension UUID.',
+                    arg_description: 'UUID',
                 },
                 {
                     long_name: 'desktop',
@@ -406,22 +406,21 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.CALLBACK,
                     arg_data: data => this._parseDesktopData(data),
                     description:
-`monitor and desktop data-
+`Set the initial desktop geometry. Repeat for multiple windows.
 
         x: X coordinate
         y: Y coordinate
         w: width in pixels
         h: height in pixels
-        z: zoom value (must be greater than or equal to one)
+        z: zoom factor (at least 1)
         t: top margin in pixels
         b: bottom margin in pixels
         l: left margin in pixels
         r: right margin in pixels
-        i: monitor index (0, 1...)
+        i: monitor index (starting at 0)
 
-    multiple "-D" options can be set for multi monitor setup`,
-                    arg_description:
-                        'x:y:w:h:z:t:b:l:r:i -string with monitor dimensions',
+    On Hyprland, i selects the output and the compositor sets the window size overriding the given size settings.`,
+                    arg_description: 'x:y:w:h:z:t:b:l:r:i',
                 },
             ];
 
