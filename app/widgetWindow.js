@@ -15,10 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gdk, Graphene, Gtk} from '../dependencies/gi.js';
+import {Gdk, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
-export {WidgetWindow};
+export {WidgetWindow, LayerShellPinnedWidgetWindow};
 
 const WidgetWindow = class {
     /**
@@ -594,3 +594,55 @@ const WidgetWindow = class {
         return false;
     }
 };
+
+class LayerShellPinnedWidgetWindow extends WidgetWindow {
+    static #USE_FULL_OUTPUT = -1;
+
+    constructor(params) {
+        super(params);
+        this._monitorManager = params.monitorManager;
+
+        const {Edge, KeyboardMode, Layer} = Gtk4LayerShell;
+        Gtk4LayerShell.init_for_window(this._window);
+        Gtk4LayerShell.set_layer(this._window, Layer.TOP);
+        Gtk4LayerShell.set_keyboard_mode(this._window, KeyboardMode.ON_DEMAND);
+        Gtk4LayerShell.set_anchor(this._window, Edge.TOP, true);
+        Gtk4LayerShell.set_anchor(this._window, Edge.LEFT, true);
+
+        // Saved global coordinates already include the desktop's offsets.
+        // Use the full monitor origin even when a panel reserves space.
+        Gtk4LayerShell.set_exclusive_zone(
+            this._window, LayerShellPinnedWidgetWindow.#USE_FULL_OUTPUT
+        );
+    }
+
+    updateFromInstance(inst, frame) {
+        const monitor = this._monitorManager.getMonitor(inst.monitorIndex);
+
+        if (monitor && frame) {
+            if (Gtk4LayerShell.get_monitor(this._window) !== monitor)
+                Gtk4LayerShell.set_monitor(this._window, monitor);
+
+            const {x, y} = monitor.get_geometry();
+            const {Edge} = Gtk4LayerShell;
+
+            Gtk4LayerShell.set_margin(
+                this._window, Edge.LEFT, Math.round(frame.x - x)
+            );
+
+            Gtk4LayerShell.set_margin(
+                this._window, Edge.TOP, Math.round(frame.y - y)
+            );
+        }
+
+        super.updateFromInstance(inst, frame);
+    }
+
+    buildPinnedTitle() {
+        return _('Desktop Widget');
+    }
+
+    _beginWindowMoveFromPoint() {
+        return false;
+    }
+}

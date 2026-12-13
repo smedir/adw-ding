@@ -25,7 +25,8 @@ import {
     HyprlandWindowHost,
     TestWindowHost,
     ExplicitGridContent,
-    AllocatedGridContent
+    AllocatedGridContent,
+    LayerShellPinnedWidgetWindow
 } from '../dependencies/localFiles.js';
 
 export {
@@ -61,13 +62,13 @@ const StandaloneWindowBackend = {
 
 const HyprlandDesktopBackend = {
     name: 'hyprland-desktop',
-    supportsAboveApplicationWidgets: false,
     asDesktop: true,
     get component() {
         return {
             MonitorManager: GtkWindowMonitorManager,
             Host: HyprlandWindowHost,
             Content: AllocatedGridContent,
+            PinnedWidgetWindow: LayerShellPinnedWidgetWindow,
         };
     },
 };
