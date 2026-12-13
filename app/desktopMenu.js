@@ -126,14 +126,7 @@ export var DesktopMenu = class extends MenuHelper.MenuHelper {
             desktopFile.launch([], context);
         });
         this._addNewAction('show-settings', null, () => {
-            if (GLib.getenv('XDG_CURRENT_DESKTOP').split(':').includes('ubuntu')) {
-                const desktopFile = GioUnix.DesktopAppInfo.new('gnome-ubuntu-panel.desktop');
-                const context = Gdk.Display.get_default().get_app_launch_context();
-                // context.set_timestamp(Gtk.get_current_event_time());
-                desktopFile.launch([], context);
-            } else {
-                Prefs.showPreferences();
-            }
+            Prefs.showPreferences();
         });
         this._addNewAction('display-settings', null, () => {
             const desktopFile = GioUnix.DesktopAppInfo.new('gnome-display-panel.desktop');
