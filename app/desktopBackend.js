@@ -15,6 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 import {
+    Gdk, GdkWayland, GLib, Gtk, Gtk4LayerShell
+} from '../dependencies/gi.js';
+
+import {
     GnomeMonitorManager,
     GtkWindowMonitorManager,
     GnomeDesktopHost,
@@ -25,6 +29,7 @@ import {
 
 export {
     GnomeDesktopBackend,
+    HyprlandDesktopBackend,
     StandaloneWindowBackend,
     detectDesktopBackend
 };
@@ -53,15 +58,90 @@ const StandaloneWindowBackend = {
     },
 };
 
+const HyprlandDesktopBackend = {
+    name: 'hyprland-desktop',
+    asDesktop: true,
+    get component() {
+        return {
+            MonitorManager: GtkWindowMonitorManager,
+            Host: null,
+            Content: AllocatedGridContent,
+        };
+    },
+};
+
+function detectDesktopEnvironment() {
+    const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
+        GLib.getenv('XDG_SESSION_DESKTOP') || '').toLowerCase().split(':');
+
+    const desktop = desktopNames.find(name =>
+        name === 'hyprland' || name === 'gnome') ??
+        (desktopNames[0] || 'unknown');
+
+    let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
+    if (!sessionType) {
+        if (GLib.getenv('WAYLAND_DISPLAY'))
+            sessionType = 'wayland';
+        else
+            sessionType = GLib.getenv('DISPLAY') ? 'x11' : 'unknown';
+    }
+
+    return Object.freeze({desktop, sessionType});
+}
+
 /**
  * Select the desktop backend from startup arguments.
  *
  * @param {Array<string>} [argv] Command-line arguments passed to the app.
- * @returns {object} Selected desktop backend definition.
+ * @returns {object|null} Backend and environment, or null after a diagnostic.
  */
 function detectDesktopBackend(argv = []) {
-    if (argv.includes('-E') || argv.includes('--asdesktop'))
-        return GnomeDesktopBackend;
+    const environment = detectDesktopEnvironment();
+    let backend = StandaloneWindowBackend;
 
-    return StandaloneWindowBackend;
+    const helpRequested = argv.includes('-h') || argv.includes('--help');
+
+    if (helpRequested)
+        return backend;
+
+    const asdesktop = argv.includes('-E') || argv.includes('--asdesktop');
+
+    if (asdesktop) {
+        if (environment.desktop === 'hyprland')
+            backend = HyprlandDesktopBackend;
+        else if (environment.desktop === 'gnome')
+            backend = GnomeDesktopBackend;
+    }
+
+    console.log(
+        `Detected the ${environment.desktop} desktop in a ` +
+        `${environment.sessionType} session. ` +
+        `Selected the ${backend.name} backend.`
+    );
+
+    if (backend === HyprlandDesktopBackend) {
+        try {
+            if (!Gtk4LayerShell)
+                throw new Error('Hyprland desktop mode requires GTK4 Layer Shell');
+
+            if (!Gtk.init_check() ||
+                !(Gdk.Display.get_default() instanceof GdkWayland.WaylandDisplay))
+                throw new Error('Hyprland desktop mode requires a Wayland display');
+
+            if (!Gtk4LayerShell.get_protocol_version())
+                throw new Error('The Wayland compositor does not support layer shell');
+
+            if (!Gtk4LayerShell.is_supported())
+                throw new Error('Use app/adw-ding to preload GTK4 Layer Shell');
+
+            console.log('Hyprland layer shell is available');
+        } catch (error) {
+            console.error(`Hyprland desktop mode is not available: ${error.message}`);
+            return null;
+        }
+
+        return null;
+    }
+
+    return {...backend, environment};
 }

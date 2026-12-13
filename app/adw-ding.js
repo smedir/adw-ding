@@ -87,7 +87,7 @@ const testAppID = `${appID}test`;
 
 const adWDingApp = GObject.registerClass(
     class adwDingApp extends Adw.Application {
-        constructor(backend = detectDesktopBackend()) {
+        constructor(backend) {
             super({
                 application_id: backend.asDesktop ? appID : testAppID,
                 resource_base_path: `/${appID.split('.').join('/')}`,
@@ -96,6 +96,7 @@ const adWDingApp = GObject.registerClass(
                     Gio.ApplicationFlags.REPLACE,
             });
             this.backend = backend;
+            this.environment = backend.environment;
 
             // Connect application signals
             this.connect('startup', this._onStartup.bind(this));
@@ -657,6 +658,11 @@ const adWDingApp = GObject.registerClass(
 );
 
 const backend = detectDesktopBackend(ARGV);
-const app = new adWDingApp(backend);
 
+if (!backend) {
+    console.log('Backend not available, exiting...');
+    System.exit(0);
+}
+
+const app = new adWDingApp(backend);
 System.exit(await app.runAsync(ARGV));
