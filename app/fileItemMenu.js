@@ -933,7 +933,11 @@ const FileItemActions = class {
         return new Promise(resolve => {
             if (!dialogTitle)
                 dialogTitle =  _('Select Destination');
-            const window = this._desktopManager.getDialogParentWindow();
+
+            const window = this._DesktopIconsUtil.getExportableParentWindow(
+                this._desktopManager.getDialogParentWindow()
+            );
+
             if (!selectionText)
                 selectionText = _('Select');
             const dialog = new Gtk.FileDialog({

@@ -58,6 +58,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._updateFileList().catch(e => console.error(e));
     }
 
+    changeDesktop() {
+        super.changeDesktop(
+            this.DesktopIconsUtil.getExportableParentWindow(this.activeWindow)
+        );
+    }
+
     _createDesktopChangeActions() {
         const changeDesktop = Gio.SimpleAction.new('changeDesktop', null);
 

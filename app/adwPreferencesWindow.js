@@ -760,7 +760,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             .add(this.addActionRowButton(_('New Desktop Folder'),
                 _('Set a new folder for the desktop'),
                 _('Choose'),
-                this.changeDesktop.bind(this)
+                () => this.changeDesktop(this.activeWindow)
             ));
 
         const defaultDesktopPath = this.getSystemLocalizedDesktopDir();

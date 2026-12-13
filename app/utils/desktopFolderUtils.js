@@ -79,7 +79,7 @@ const DesktopFolderUtils = class {
         this._desktopDir = newDesktopDir;
     }
 
-    changeDesktop() {
+    changeDesktop(parent) {
         const dialog = new Gtk.FileDialog();
         dialog.set_title(_('Choose Desktop Folder'));
         dialog.set_accept_label(_('Choose'));
@@ -90,7 +90,7 @@ const DesktopFolderUtils = class {
         );
 
         dialog.select_folder(
-            this.activeWindow,
+            parent,
             null,
             this._finishChooseDesktopFolder.bind(this)
         );

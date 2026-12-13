@@ -16,7 +16,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gio, GLib, DesktopAppInfo} from '../../dependencies/gi.js';
+import {
+    Gio, GLib, DesktopAppInfo, Gtk4LayerShell
+} from '../../dependencies/gi.js';
 import {_} from '../../dependencies/gettext.js';
 import {WebUtils} from '../../dependencies/localFiles.js';
 
@@ -37,6 +39,11 @@ const DesktopIconsUtil = class {
      */
     getMainApp() {
         return this.mainApp;
+    }
+
+    getExportableParentWindow(window) {
+        return window && !Gtk4LayerShell?.is_layer_window(window)
+            ? window : null;
     }
 
 
