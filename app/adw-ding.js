@@ -106,6 +106,12 @@ const adWDingApp = GObject.registerClass(
         }
 
         _onStartup() {
+            if (this.backend.checkSupport?.() === false) {
+                this._startupFailed = true;
+                this.quit();
+                return;
+            }
+
             this.codePath =
                 GLib.path_get_dirname(System.programPath);
 
@@ -151,6 +157,9 @@ const adWDingApp = GObject.registerClass(
 
         // eslint-disable-next-line consistent-return
         _onCommandLine(app, commandLine) {
+            if (this._startupFailed)
+                return 0;
+
             let argv = [];
             argv = commandLine.get_arguments();
             try {
@@ -657,11 +666,5 @@ const adWDingApp = GObject.registerClass(
 );
 
 const backend = detectDesktopBackend(ARGV);
-
-if (!backend) {
-    console.log('Backend not available, exiting...');
-    System.exit(0);
-}
-
 const app = new adWDingApp(backend);
 System.exit(await app.runAsync(ARGV));

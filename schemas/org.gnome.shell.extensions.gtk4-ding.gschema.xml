@@ -115,6 +115,12 @@
         <summary>Show Desktop Widgets</summary>
         <description>Displays Widgets in a layer below the icons if installed</description>
     </key>
+    <key type="a{ss}" name="globalshortcutoverrides">
+        <default>{}</default>
+        <summary>User Global Shortcuts</summary>
+        <description>Confirmed global shortcuts by action name</description>
+    </key>
+    <!-- Legacy global shortcut key retained for migration. -->
     <key type="as" name="togglevisibility">
         <default>[]</default>
         <summary>Hide/Show all desktop windows</summary>
