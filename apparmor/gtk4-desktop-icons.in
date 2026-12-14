@@ -1,9 +1,0 @@
-# Allow DING to create user namespaces for its sandboxed helpers.
-abi <abi/4.0>,
-include <tunables/global>
-
-profile @PROFILE@ "@EXECUTABLE@" flags=(unconfined) {
-  userns,
-
-  include if exists <local/@PROFILE@>
-}

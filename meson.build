@@ -71,7 +71,7 @@ subdir(
 
 # Only grant user namespace access to system-installed executables.
 if prefix in ['/usr', '/usr/local'] and datadir == prefix / 'share'
-    subdir('apparmor')
+    install_data('apparmor/adw-desktop-icons', install_dir: '/etc/apparmor.d')
 
     meson.add_install_script(
         'scripts/reload-apparmor.sh',

@@ -106,7 +106,7 @@ fi
 
 %files -f filelist
 %defattr(-,root,root,-)
-%attr(0644,root,root) %config(noreplace) /etc/apparmor.d/gtk4-desktop-icons
+%attr(0644,root,root) %config(noreplace) /etc/apparmor.d/adw-desktop-icons
 %license  COPYING*
 %doc README*  HISTORY*
 
