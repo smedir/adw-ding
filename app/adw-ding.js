@@ -34,6 +34,24 @@ import {
 import * as FileUtils from '../utils/fileUtils.js';
 import * as System from 'system';
 
+function restorePreloadEnvironment() {
+    const layerShellPreload = GLib.getenv('DING_LAYER_SHELL_PRELOAD');
+    if (!layerShellPreload)
+        return;
+
+    GLib.unsetenv('DING_LAYER_SHELL_PRELOAD');
+    const preload = GLib.getenv('LD_PRELOAD');
+    if (preload === layerShellPreload)
+        GLib.unsetenv('LD_PRELOAD');
+    else if (preload?.startsWith(`${layerShellPreload}:`))
+        GLib.setenv('LD_PRELOAD', preload.slice(layerShellPreload.length + 1), true);
+}
+
+// The linker has already loaded GTK4 Layer Shell into DING. Restore the
+// caller's preloads before startup can launch any GTK3 apps, which can
+// crash if they inherit the launcher's GTK4 preload.
+restorePreloadEnvironment();
+
 Gio._promisify(Gio.AppInfo, 'launch_default_for_uri_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
