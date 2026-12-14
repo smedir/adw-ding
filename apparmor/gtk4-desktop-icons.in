@@ -1,12 +1,9 @@
-# This profile allows everything and only exists to give the
-# application a name instead of having the label "unconfined"
-
+# Allow DING to create user namespaces for its sandboxed helpers.
 abi <abi/4.0>,
 include <tunables/global>
 
-profile gtk4-ding @PREFIX@/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/app/adw-ding.js flags=(unconfined) {
+profile @PROFILE@ "@EXECUTABLE@" flags=(unconfined) {
   userns,
 
-  # Site-specific additions and overrides. See local/README for details.
-  include if exists <local/gtk4-ding>
+  include if exists <local/@PROFILE@>
 }

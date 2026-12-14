@@ -69,11 +69,10 @@ subdir(
   'schemas'
 )
 
-if install_extension
-  subdir('apparmor')
-endif
+# Only grant user namespace access to system-installed executables.
+if prefix in ['/usr', '/usr/local'] and datadir == prefix / 'share'
+    subdir('apparmor')
 
-if install_extension and prefix.startswith('/usr')
     meson.add_install_script(
         'scripts/reload-apparmor.sh',
         skip_if_destdir: true

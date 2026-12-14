@@ -10,4 +10,4 @@ if [ -n "$layer_shell" ] && [ -r "$layer_shell" ]; then
     export LD_PRELOAD
 fi
 
-exec gjs -m "$script" "$@"
+exec "$script" "$@"
