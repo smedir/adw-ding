@@ -6,8 +6,11 @@ const {test} = require('node:test');
 
 test('desktop selection before GTK startup only special-cases GNOME', t => {
     const script = `
-        import('./app/desktopBackend.js').then(({detectDesktopBackend}) => {
-            print(detectDesktopBackend(ARGV).name);
+        import('./app/desktopBackend.js').then(async ({getDesktopBackend}) => {
+            const backend = await getDesktopBackend([
+                ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
+            ]);
+            print(backend.name);
         });
     `;
     for (const [desktop, args, expected] of [

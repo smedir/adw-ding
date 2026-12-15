@@ -27,7 +27,7 @@ import {
     DBusUtils,
     DesktopIconsUtil,
     DesktopManager,
-    detectDesktopBackend,
+    getDesktopBackend,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
@@ -675,6 +675,17 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
-const backend = detectDesktopBackend(ARGV);
+let backend;
+try {
+    backend = await getDesktopBackend(ARGV);
+} catch (error) {
+    console.error(error);
+    System.exit(1);
+}
+
+// Leave the application ID free for the process launched by the extension.
+if (!backend)
+    System.exit(0);
+
 const app = new adWDingApp(backend);
 System.exit(await app.runAsync(ARGV));
