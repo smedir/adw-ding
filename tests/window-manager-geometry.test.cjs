@@ -502,9 +502,36 @@ test('layer-shell reconciles added, renumbered and removed outputs', async () =>
     await manager.updateGridAllocation(manager._desktops[1], {
         width: 2560, height: 1414,
     });
+    const dropTargets = (x, y) => Array.from(manager._desktopList)
+        .filter(grid => x >= grid.x && x < grid.x + grid.width &&
+            y >= grid.y && y < grid.y + grid.height)
+        .map(grid => grid.monitorIndex);
+    assert.deepEqual(dropTargets(1572, 100), [1]);
+    await manager.updateGridAllocation(manager._desktops[0], {
+        width: 1472, height: 920,
+    });
+    assert.deepEqual(dropTargets(1572, 100), [1]);
+
+    assert.deepEqual(dropTargets(1471, 100), [0]);
+    assert.deepEqual(dropTargets(1472, 100), [1]);
+    assert.deepEqual(dropTargets(1472, 1300), [1]);
     await inventory('eDP-1', 'DP-2');
-    assert.equal(manager._desktopList[1].height, 1414);
+    assert.deepEqual(dropTargets(1572, 100), [1]);
+    assert.deepEqual(Array.from(manager._desktopList, d => d.height), [920, 1414]);
+    origins[1] = {x: -2560, y: -200};
+    await inventory('eDP-1', 'DP-2');
+    assert.deepEqual(dropTargets(-2460, -100), [1]);
+    origins[1] = {x: 0, y: -1440};
+    await manager.updateGridAllocation(manager._desktops[1], {
+        width: 2560, height: 1400,
+    });
+    assert.deepEqual(dropTargets(100, -1440), [1]);
+    assert.deepEqual(dropTargets(100, -41), [1]);
+    assert.deepEqual(dropTargets(100, -40), []);
+    assert.deepEqual(dropTargets(100, 0), [0]);
+
     await inventory('DP-2');
+    assert.deepEqual(dropTargets(100, 100), [0]);
     assert.equal(manager._desktopList.length, 1);
     assert.equal(manager._desktopList[0].monitorIndex, 0);
     assert.equal(manager._desktopList[0].width, 2560);

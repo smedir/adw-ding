@@ -107,10 +107,14 @@ const WindowManager = class {
             description.monitorIndex === monitorIndex))
             return Promise.resolve();
 
-        const geometry = desktopList.map(description =>
-            new GLib.Variant('a{sd}', description.monitorIndex === monitorIndex
+        const descriptions = desktopList.map(description =>
+            description.monitorIndex === monitorIndex
                 ? {...description, width, height, zoom: 1, mutterLayoutMode: 1}
-                : description));
+                : description);
+        const positioned = this._asDesktop
+            ? this._positionMonitorGrids(descriptions) : descriptions;
+        const geometry = positioned.map(description =>
+            new GLib.Variant('a{sd}', description));
 
         const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
 
@@ -122,6 +126,28 @@ const WindowManager = class {
         ]);
 
         return this.updateGridWindows(payload, {requestWindowResize: false});
+    }
+
+    _positionMonitorGrids(descriptions) {
+        // Cross-window gestures need the logical output offsets. Keep the
+        // usable dimensions supplied by GTK, including reserved areas.
+        const origins = descriptions.map(({monitorIndex}) =>
+            this._desktopManager.monitorManager.getMonitor(monitorIndex)
+                ?.get_geometry());
+        const unique = new Set(origins.map(area => area && `${area.x},${area.y}`));
+        if (origins.every(Boolean) && unique.size === descriptions.length) {
+            return descriptions.map((description, index) => ({
+                ...description, x: origins[index].x, y: origins[index].y,
+            }));
+        }
+
+        // Missing or duplicate origins need a disjoint fallback layout.
+        let x = 0;
+        return descriptions.map(description => {
+            const positioned = {...description, x, y: 0};
+            x += description.width;
+            return positioned;
+        });
     }
 
     _reconcileMonitorGeometry(descriptions, members, previous = {}) {
@@ -167,10 +193,11 @@ const WindowManager = class {
             // Layer-shell needs one surface per output. Windowed mode keeps
             // its explicitly configured desktops independent of the outputs.
             if (this._asDesktop) {
-                descriptions = this._reconcileMonitorGeometry(
+                const reconciled = this._reconcileMonitorGeometry(
                     descriptions, members.recursiveUnpack(),
                     previous?.get_child_value(1).get_variant().recursiveUnpack()
                 );
+                descriptions = this._positionMonitorGrids(reconciled);
             }
 
             const geometry = descriptions.map(description =>
