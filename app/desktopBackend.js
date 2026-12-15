@@ -20,7 +20,7 @@ import {
     GnomeMonitorManager,
     GtkWindowMonitorManager,
     GnomeDesktopHost,
-    HyprlandWindowHost,
+    LayerShellWindowHost,
     TestWindowHost,
     ExplicitGridContent,
     AllocatedGridContent,
@@ -29,7 +29,7 @@ import {
 
 export {
     GnomeDesktopBackend,
-    HyprlandDesktopBackend,
+    LayerShellDesktopBackend,
     StandaloneWindowBackend,
     detectDesktopBackend
 };
@@ -58,8 +58,8 @@ const StandaloneWindowBackend = {
     },
 };
 
-const HyprlandDesktopBackend = {
-    name: 'hyprland-desktop',
+const LayerShellDesktopBackend = {
+    name: 'layer-shell-desktop',
     asDesktop: true,
     checkSupport() {
         try {
@@ -76,11 +76,11 @@ const HyprlandDesktopBackend = {
             if (!Gtk4LayerShell.is_supported())
                 throw new Error('Use app/adw-ding to preload GTK4 Layer Shell');
 
-            console.log('Hyprland layer shell is available');
+            console.log('GTK4 Layer Shell is available');
             return true;
         } catch (error) {
             console.error(
-                `Hyprland desktop mode is not available: ${error.message}`
+                `Layer shell desktop mode is not available: ${error.message}`
             );
 
             return false;
@@ -90,7 +90,7 @@ const HyprlandDesktopBackend = {
     get component() {
         return {
             MonitorManager: GtkWindowMonitorManager,
-            Host: HyprlandWindowHost,
+            Host: LayerShellWindowHost,
             Content: AllocatedGridContent,
             PinnedWidgetWindow: LayerShellPinnedWidgetWindow,
         };
@@ -101,9 +101,8 @@ function detectDesktopEnvironment() {
     const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
         GLib.getenv('XDG_SESSION_DESKTOP') || '').toLowerCase().split(':');
 
-    const desktop = desktopNames.find(name =>
-        name === 'hyprland' || name === 'gnome') ??
-        (desktopNames[0] || 'unknown');
+    const desktop = desktopNames.includes('gnome')
+        ? 'gnome' : desktopNames[0] || 'unknown';
 
     let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
     if (!sessionType) {
@@ -133,11 +132,10 @@ function detectDesktopBackend(argv = []) {
 
     const asdesktop = argv.includes('-E') || argv.includes('--asdesktop');
 
+    // GTK opens the display during startup, when checkSupport() runs.
     if (asdesktop) {
-        if (environment.desktop === 'hyprland')
-            backend = HyprlandDesktopBackend;
-        else if (environment.desktop === 'gnome')
-            backend = GnomeDesktopBackend;
+        backend = environment.desktop === 'gnome'
+            ? GnomeDesktopBackend : LayerShellDesktopBackend;
     }
 
     console.log(

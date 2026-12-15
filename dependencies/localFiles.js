@@ -25,7 +25,7 @@ export * as Preferences from '../app/preferences.js';
 export * as GnomeShellDragDrop from '../app/gnomeShellDragDrop.js';
 export {GnomeDesktopHost} from '../app/gnomeDesktopHost.js';
 export {
-    WindowHost, TestWindowHost, HyprlandWindowHost
+    WindowHost, TestWindowHost, LayerShellWindowHost
 } from '../app/windowHost.js';
 export * as GsConnect from '../app/utils/gsConnect.js';
 export * as ShowErrorPopup from '../app/showErrorPopup.js';
