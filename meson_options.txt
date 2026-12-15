@@ -1,0 +1,7 @@
+option(
+  'install_mode',
+  type: 'combo',
+  choices: ['extension', 'app'],
+  value: 'extension',
+  description: 'Install the bundled GNOME extension or standalone application'
+)

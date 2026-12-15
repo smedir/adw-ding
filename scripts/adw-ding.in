@@ -1,0 +1,13 @@
+#!/bin/sh
+
+script="@APP_SCRIPT@"
+layer_shell=$(ldconfig -p 2>/dev/null |
+    awk '$1 == "libgtk4-layer-shell.so.0" { print $NF; exit }')
+
+if [ -n "$layer_shell" ] && [ -r "$layer_shell" ]; then
+    export DING_LAYER_SHELL_PRELOAD="$layer_shell"
+    LD_PRELOAD="$layer_shell${LD_PRELOAD+:$LD_PRELOAD}"
+    export LD_PRELOAD
+fi
+
+exec gjs -m "$script" "$@"
