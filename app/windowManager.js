@@ -137,7 +137,15 @@ const WindowManager = class {
                     ? connector === priorConnector : index === monitorIndex;
             });
 
-            return {...(existing ?? placeholder), monitorIndex};
+            const grid = {...existing ?? placeholder, monitorIndex};
+            // Seed new outputs only. GTK owns the usable size after startup.
+            if (!existing || !previous[existing.monitorIndex]) {
+                const area = this._desktopManager.monitorManager
+                    .getMonitor(monitorIndex)?.get_geometry();
+                if (area?.width > 0 && area.height > 0)
+                    return {...grid, width: area.width, height: area.height};
+            }
+            return grid;
         });
     }
 

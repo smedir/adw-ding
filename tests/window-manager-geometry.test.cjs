@@ -479,6 +479,13 @@ test('reassigning a live grid invalidates its queued allocation report', async (
 test('layer-shell reconciles added, renumbered and removed outputs', async () => {
     const {manager} = allocationFixture();
     manager._asDesktop = true;
+    const origins = [
+        {x: 0, y: 0, width: 1472, height: 946},
+        {x: 0, y: 0, width: 2560, height: 1440},
+    ];
+    manager._desktopManager.monitorManager = {
+        getMonitor: index => ({get_geometry: () => origins[index]}),
+    };
     manager._component = {MonitorManager: {
         prepareDesktopList: () => [{width: 1280, height: 720, zoom: 1}],
     }};
@@ -490,14 +497,22 @@ test('layer-shell reconciles added, renumbered and removed outputs', async () =>
 
     await inventory('eDP-1');
     await inventory('eDP-1', 'DP-2');
-    assert.deepEqual(Array.from(manager._desktopList, d => d.width), [800, 1280]);
+    assert.deepEqual(Array.from(manager._desktopList, d => [d.width, d.height]),
+        [[1472, 946], [2560, 1440]]);
     await manager.updateGridAllocation(manager._desktops[1], {
-        width: 2560, height: 1440,
+        width: 2560, height: 1414,
     });
+    await inventory('eDP-1', 'DP-2');
+    assert.equal(manager._desktopList[1].height, 1414);
     await inventory('DP-2');
     assert.equal(manager._desktopList.length, 1);
     assert.equal(manager._desktopList[0].monitorIndex, 0);
     assert.equal(manager._desktopList[0].width, 2560);
     await inventory();
     assert.equal(manager._desktopList.length, 0);
+
+    origins[0] = {x: 0, y: 0, width: 0, height: 0};
+    await inventory('DP-2');
+    assert.equal(manager._desktopList[0].width, 1280);
+    assert.equal(manager._desktopList[0].height, 720);
 });
