@@ -12,7 +12,7 @@ po_autofill_script = proj_root / 'scripts' / 'po-autofill.mjs'
 
 node   = find_program('node', required: false)
 
-i18n.gettext (
+translations = i18n.gettext (
     meson.project_name (),
     preset: 'glib',
     install_dir: localedir

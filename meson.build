@@ -18,19 +18,20 @@ extensions_dir = join_paths(prefix, datadir, 'gnome-shell', 'extensions', extens
 
 package_dir = install_extension ? extensions_dir : join_paths(datadir, app_id)
 
+extension_files = files(
+  'dingManager.js',
+  'windowTypeManager.js',
+  'extension.js',
+  'metadata.json',
+  'prefs.js',
+  'visibleArea.js',
+  'gnomeShellOverride.js',
+)
+
 if install_extension
-  install_data([
-      'dingManager.js',
-      'windowTypeManager.js',
-      'extension.js',
-      'metadata.json',
-      'prefs.js',
-      'visibleArea.js',
-      'gnomeShellOverride.js'
-    ],
-    install_dir: extensions_dir
-  )
+  install_data(extension_files, install_dir: extensions_dir)
 else
+  install_data('metadata.json', install_dir: package_dir)
   configure_file(
     input: 'scripts/adw-ding.in',
     output: 'adw-ding',
@@ -77,4 +78,31 @@ if install_extension and prefix.startswith('/usr')
         'scripts/reload-apparmor.sh',
         skip_if_destdir: true
     )
+endif
+
+if not install_extension
+  custom_target(
+    'extension-zip',
+    input: [
+      extension_files,
+      files(
+        'utils/fileUtils.js',
+        'dependencies/gi.js',
+        'dependencies/localFiles.js',
+        'dependencies/gettext.js',
+        'dependencies/webcola.js',
+        'schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml',
+      ),
+      compiled_schemas,
+      translations[0],
+    ],
+    output: 'extension.zip',
+    command: [
+      find_program('python3'), files('scripts/bundle-extension.py'),
+      meson.project_source_root(), meson.project_build_root(),
+      join_paths(package_dir, app_dir), '@OUTPUT@', '@INPUT@',
+    ],
+    install: true,
+    install_dir: package_dir,
+  )
 endif
