@@ -1883,6 +1883,58 @@ const DBusUtils = class {
         this._connectScreenSaverActiveChangedSignal();
     }
 
+    moveDingToSlice() {
+        const appID = this.mainApp.get_application_id();
+        const pid = Gio.Credentials.new().get_unix_pid();
+
+        this.movePidToScope(
+            pid,
+            `app-${appID}-main-${pid}.scope`,
+            `${appID} main process`
+        );
+    }
+
+    movePidToScope(pid, unitName, description) {
+        const appID = this.mainApp.get_application_id();
+
+        const properties = [
+            ['Description', new GLib.Variant('s', description)],
+            ['Slice', new GLib.Variant('s', `app-${appID}.slice`)],
+            ['PIDs', new GLib.Variant('au', [pid])],
+            ['CollectMode', new GLib.Variant('s', 'inactive-or-failed')],
+            ['CPUAccounting', new GLib.Variant('b', true)],
+            ['MemoryAccounting', new GLib.Variant('b', true)],
+            ['TasksAccounting', new GLib.Variant('b', true)],
+        ];
+
+        const params = new GLib.Variant('(ssa(sv)a(sa(sv)))', [
+            unitName,
+            'replace',
+            properties,
+            [],
+        ]);
+
+        try {
+            const bus = this.mainApp.get_dbus_connection();
+            if (!bus)
+                return;
+
+            bus.call_sync(
+                'org.freedesktop.systemd1',
+                '/org/freedesktop/systemd1',
+                'org.freedesktop.systemd1.Manager',
+                'StartTransientUnit',
+                params,
+                null,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            );
+        } catch (e) {
+            console.warn(`Could not move ${description} to ${unitName}`, e);
+        }
+    }
+
     _connectScreenSaverActiveChangedSignal() {
         try {
             this._screenSaverActiveChangedSignalId =

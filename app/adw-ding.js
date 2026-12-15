@@ -217,6 +217,9 @@ const adWDingApp = GObject.registerClass(
             this.Utils.DBusUtils =
                 new DBusUtils.DBusUtils(app);
 
+            if (this.asDesktop)
+                this.Utils.DBusUtils.moveDingToSlice();
+
             this.Utils.ThumbnailLoader =
                 new Thumbnails.ThumbnailLoader(this.Utils.FileUtils);
 
