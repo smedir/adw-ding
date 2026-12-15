@@ -15,7 +15,13 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
         ['Hyprland', ['-E'], 'layer-shell-desktop'],
         ['sway', ['--asdesktop'], 'layer-shell-desktop'],
         ['', ['--asdesktop'], 'layer-shell-desktop'],
-        ['sway', [], 'standalone-window'],
+        ['ubuntu:GNOME', [], 'gnome-desktop'],
+        ['sway', [], 'layer-shell-desktop'],
+        ['', [], 'layer-shell-desktop'],
+        ['GNOME', ['--windowed'], 'standalone-window'],
+        ['sway', ['-W'], 'standalone-window'],
+        ['GNOME', ['-E', '--windowed'], 'standalone-window'],
+        ['GNOME', ['--help'], 'standalone-window'],
         ['sway', ['--asdesktop', '--help'], 'standalone-window'],
     ]) {
         const result = spawnSync('gjs', ['-c', script, ...args], {

@@ -130,10 +130,10 @@ function detectDesktopBackend(argv = []) {
     if (helpRequested)
         return backend;
 
-    const asdesktop = argv.includes('-E') || argv.includes('--asdesktop');
+    const windowed = argv.includes('-W') || argv.includes('--windowed');
 
     // GTK opens the display during startup, when checkSupport() runs.
-    if (asdesktop) {
+    if (!windowed) {
         backend = environment.desktop === 'gnome'
             ? GnomeDesktopBackend : LayerShellDesktopBackend;
     }

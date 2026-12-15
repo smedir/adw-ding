@@ -306,11 +306,10 @@ const adWDingApp = GObject.registerClass(
         _printUsage() {
             // OptionContext does not work in GJS, modifed version
             // const helptext = this.optionsContext.get_help(false, null);
-            let helpMessage = 'Usage: ./adw-ding [OPTIONS]\n\n' +
-                'Omit --asdesktop to open a resizable test window.\n' +
-                'On compositors with layer shell, use this launcher with --asdesktop to preload\n' +
-                'GTK4 Layer Shell and open a monitor-bound desktop window.\n' +
-                'The GNOME extension starts DING with --asdesktop.\n' +
+            let helpMessage = 'Usage: adw-ding [OPTIONS]\n\n' +
+                'DING starts in desktop mode on GNOME and Wayland ' +
+                'compositors with layer shell.\n' +
+                'Use --windowed to open a resizable test window.\n' +
                 '\nOptions:\n';
 
             this.options.forEach(entry => {
@@ -363,7 +362,15 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.NONE,
                     // Backend selection happens before application creation.
                     arg_data: () => {},
-                    description: 'Run in desktop mode on GNOME or a Wayland compositor with layer shell.',
+                    description: 'Run in desktop mode (default).',
+                },
+                {
+                    long_name: 'windowed',
+                    short_name: 'W',
+                    flags: 0,
+                    arg: GLib.OptionArg.NONE,
+                    arg_data: () => {},
+                    description: 'Open a resizable test window.',
                 },
                 {
                     long_name: 'help',
