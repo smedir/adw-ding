@@ -124,6 +124,23 @@ const WindowManager = class {
         return this.updateGridWindows(payload, {requestWindowResize: false});
     }
 
+    _reconcileMonitorGeometry(descriptions, members, previous = {}) {
+        // GDK renumbers surviving outputs when an earlier one disappears.
+        const [placeholder] = this._component.MonitorManager.prepareDesktopList([]);
+        return Object.keys(members).map(key => {
+            const monitorIndex = Number(key);
+            const connector = members[key][0]?.connector;
+            const existing = descriptions.find(description => {
+                const index = description.monitorIndex;
+                const priorConnector = previous[index]?.[0]?.connector;
+                return connector && priorConnector
+                    ? connector === priorConnector : index === monitorIndex;
+            });
+
+            return {...(existing ?? placeholder), monitorIndex};
+        });
+    }
+
     _queueGridWindowUpdate(updateData, requestWindowResize) {
         const pending = this._pendingGridWindowsUpdate;
 
@@ -134,15 +151,24 @@ const WindowManager = class {
         const latest = pending ?? this._activeGridWindowsUpdate;
 
         if (inventoryOnly) {
-            // Output inventory carries no GTK window geometry.
-            const geometry =
-                latest?.updateData.get_child_value(0).get_variant() ??
-                new GLib.Variant('av', this._desktopList.map(
-                    description => new GLib.Variant('a{sd}', description)
-                ));
+            const members = updateData.get_child_value(1).get_variant();
+            const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
+            let descriptions = latest?.updateData.get_child_value(0)
+                .get_variant().recursiveUnpack() ?? this._desktopList;
 
+            // Layer-shell needs one surface per output. Windowed mode keeps
+            // its explicitly configured desktops independent of the outputs.
+            if (this._asDesktop) {
+                descriptions = this._reconcileMonitorGeometry(
+                    descriptions, members.recursiveUnpack(),
+                    previous?.get_child_value(1).get_variant().recursiveUnpack()
+                );
+            }
+
+            const geometry = descriptions.map(description =>
+                new GLib.Variant('a{sd}', description));
             updateData = new GLib.Variant('av', [
-                geometry, updateData.get_child_value(1).get_variant(),
+                new GLib.Variant('av', geometry), members,
             ]);
         } else if (updateData.n_children() === 1) {
             // A geometry-only command leaves monitor membership unchanged.

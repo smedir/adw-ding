@@ -475,3 +475,29 @@ test('reassigning a live grid invalidates its queued allocation report', async (
     await pending;
     assert.equal(applied.length, 0);
 });
+
+test('layer-shell reconciles added, renumbered and removed outputs', async () => {
+    const {manager} = allocationFixture();
+    manager._asDesktop = true;
+    manager._component = {MonitorManager: {
+        prepareDesktopList: () => [{width: 1280, height: 720, zoom: 1}],
+    }};
+    manager._desktopList.pop();
+    const inventory = (...connectors) => manager.updateGridWindows(
+        snapshot([], Object.fromEntries(connectors.map((connector, index) =>
+            [index, [{connector}]]))), {requestWindowResize: false}
+    );
+
+    await inventory('eDP-1');
+    await inventory('eDP-1', 'DP-2');
+    assert.deepEqual(Array.from(manager._desktopList, d => d.width), [800, 1280]);
+    await manager.updateGridAllocation(manager._desktops[1], {
+        width: 2560, height: 1440,
+    });
+    await inventory('DP-2');
+    assert.equal(manager._desktopList.length, 1);
+    assert.equal(manager._desktopList[0].monitorIndex, 0);
+    assert.equal(manager._desktopList[0].width, 2560);
+    await inventory();
+    assert.equal(manager._desktopList.length, 0);
+});
