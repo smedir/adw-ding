@@ -866,3 +866,11 @@ test('picture/file creation rejects item destinations, MOVE-only offers and unkn
     assert.equal(fixture(['application/unknown'], {type: 'unsupported'}).emit('accept'), false);
     assert.equal(fixture(['application/octet-stream'], {type: 'unsupported'}).emit('accept'), false);
 });
+
+test('icon hover forwards global drag coordinates without snapping again', () => {
+    const grid = Object.create(Grid.prototype);
+    let motion;
+    grid._dragManager = {onDragMotion: (...point) => { motion = point; }};
+    grid.receiveMotion(120, -340, true);
+    assert.deepEqual(motion, [120, -340]);
+});

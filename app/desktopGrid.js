@@ -256,8 +256,8 @@ class ControlGrid extends DrawGrid {
     }
 
     receiveMotion(x, y, global) {
-        let X;
-        let Y;
+        let X = x;
+        let Y = y;
 
         if (!global) {
             [x, y] = this._desktopManager.layoutManager.snapDragPosition(
