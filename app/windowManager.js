@@ -373,10 +373,15 @@ class WindowManager {
     ) {
         const changes = this._computeDesktopChangeInfo(desktopList);
 
+        // Startup owns initial placement until it clears windowsPromiseResolve.
+        // After a period without outputs, the rebuild must place items itself.
+        const reattaching = changes.firstDesktop && desktopList.length > 0 &&
+            this._desktopManager.windowsPromiseResolve === null;
+        const rebuild = this._geometryNeedsRecovery || reattaching;
+
         // Rebuilding existing windows requires all placement work, even when
         // recovery found no new geometry difference.
-        if (this._geometryNeedsRecovery ||
-            (!changes.firstDesktop && changes.monitorCountChanged)) {
+        if (rebuild || (!changes.firstDesktop && changes.monitorCountChanged)) {
             changes.redisplay = true;
             changes.monitorschanged = true;
             changes.gridschanged = true;
@@ -403,7 +408,7 @@ class WindowManager {
             geometryTransition: this.geometryTransition,
         };
 
-        if (this._geometryNeedsRecovery) {
+        if (rebuild) {
             await this._desktopManager.rebuildDesktopAfterMonitorChange(layoutRequest);
             return;
         }
@@ -680,14 +685,14 @@ class WindowManager {
         // even if no desktops are defined when started by the extension
         // desktops can be defined later from updateGridWindows(), dbus
         // activation
-        if (!this._desktopList.length ||
-            this._desktopList.some(d => {
-                return typeof d !== 'object' || d == null;
-            }))
+        if (this._desktopList.some(d => typeof d !== 'object' || d == null))
             return;
 
         this._desktops.forEach(desktop => desktop.destroy());
         this._desktops = [];
+
+        if (!this._desktopList.length)
+            return;
 
         this._desktopList.forEach((desktop, desktopIndex) => {
             const desktopName = `DING ${desktopIndex}`;

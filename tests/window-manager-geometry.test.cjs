@@ -137,6 +137,48 @@ function realApplyFixture() {
     return {manager, area};
 }
 
+test('restore desktop contents after losing the last monitor', async () => {
+    const {manager, area} = realApplyFixture();
+    const desktop = manager._desktopManager;
+    manager._desktopList = [];
+    manager._desktops = [];
+    desktop.Prefs = {globalAnimations: false};
+    const events = [];
+    const create = manager.createGridWindows.bind(manager);
+    manager.createGridWindows = async () => {
+        if (!manager._desktopList.length)
+            return create();
+
+        manager._desktops = [{destroy: () => events.push('destroy')}];
+        events.push('create');
+        desktop.windowsPromiseResolve?.();
+    };
+    desktop.windowsPromiseResolve = () => events.push('ready');
+    desktop.clearAllLayersFromGrids = () => events.push('clear');
+    desktop.applyDesktopLayoutChange = ({operationFlags}) => {
+        assert.ok(operationFlags.redisplay);
+        assert.ok(operationFlags.monitorschanged);
+        assert.ok(operationFlags.gridschanged);
+        events.push('layout');
+    };
+    manager.queue_draw = () => events.push('draw');
+
+    await manager.updateGridWindows(snapshot([]));
+    assert.deepEqual(events, ['clear']);
+    events.length = 0;
+    await manager.updateGridWindows(snapshot([area]));
+    assert.deepEqual(events, ['clear', 'create', 'ready']);
+
+    desktop.windowsPromiseResolve = null;
+    events.length = 0;
+    await manager.updateGridWindows(snapshot([]));
+    assert.ok(events.includes('destroy'));
+    assert.equal(manager._desktops.length, 0);
+    events.length = 0;
+    await manager.updateGridWindows(snapshot([area]));
+    assert.deepEqual(events, ['clear', 'create', 'layout', 'draw']);
+});
+
 test('identical geometry rebuilds after a partial apply failure and retries failed recovery', async () => {
     const {manager, area} = realApplyFixture();
     const geometry = new Variant({...area, width: 1280});
