@@ -12,8 +12,6 @@ OUT_DIR="${OUT_DIR:-$PWD/archlinux/$PACKAGE_MODE}"
 MAKEPKG_FLAGS="${MAKEPKG_FLAGS:---force --cleanbuild --nodeps --nosign}"
 REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
-DEFAULT_AUR_REPO_DIR="$PWD/../gnome-shell-extension-gtk4-desktop-icons-ng"
-AUR_REPO_DIR="${AUR_REPO_DIR:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUR_TEMPLATE="${AUR_TEMPLATE:-$SCRIPT_DIR/PKGBUILD.archlinux.template}"
 
@@ -38,8 +36,10 @@ if [ "$build_source_repo" = "$source_repo" ] && [ -d "$REPO_ROOT/.git" ]; then
   build_source_repo="file://$REPO_ROOT"
 fi
 
-if [ "$PACKAGE_MODE" = extension ] && [ -z "$AUR_REPO_DIR" ] && [ -d "$DEFAULT_AUR_REPO_DIR" ] && [ -w "$DEFAULT_AUR_REPO_DIR" ]; then
-  AUR_REPO_DIR="$DEFAULT_AUR_REPO_DIR"
+if [ "$PACKAGE_MODE" = app ]; then
+  AUR_REPO_DIR="${AUR_APP_REPO_DIR:-${AUR_REPO_DIR:-$PWD/../app-adw-ding}}"
+else
+  AUR_REPO_DIR="${AUR_EXTENSION_REPO_DIR:-${AUR_REPO_DIR:-$PWD/../gnome-shell-extension-gtk4-desktop-icons-ng}}"
 fi
 
 mkdir -p "$OUT_DIR"
@@ -69,13 +69,6 @@ ARCH_PACKAGE_MODE="$PACKAGE_MODE" ARCH_PKGVER="$pkgver" ARCH_COMMIT_SHA="$COMMIT
 cp -f "$OUT_DIR/adw-ding.install" "$DIST_DIR/adw-ding.install"
 cp -f "$OUT_DIR/PKGBUILD" "$DIST_DIR/${pkgname}.PKGBUILD"
 cp -f "$OUT_DIR/.SRCINFO" "$DIST_DIR/${pkgname}.SRCINFO"
-if [ "$PACKAGE_MODE" = extension ] && [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ] && [ -w "$AUR_REPO_DIR" ]; then
-  cp -f "$OUT_DIR/adw-ding.install" "$AUR_REPO_DIR/adw-ding.install"
-  cp -f "$OUT_DIR/PKGBUILD" "$AUR_REPO_DIR/PKGBUILD"
-  cp -f "$OUT_DIR/.SRCINFO" "$AUR_REPO_DIR/.SRCINFO"
-elif [ "$PACKAGE_MODE" = extension ] && [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ]; then
-  echo "Skipping copy to $AUR_REPO_DIR because it is not writable"
-fi
 
 pkgdest="$OUT_DIR/packages"
 srcdest="$OUT_DIR/sources"
@@ -108,6 +101,16 @@ arch_packages=( "$pkgdest"/*.pkg.tar.* )
 shopt -u nullglob
 if [ ${#arch_packages[@]} -gt 0 ]; then
   cp -f "${arch_packages[@]}" "$DIST_DIR"/
+fi
+
+# Update publishing files only after the package build succeeds.
+if [ -d "$AUR_REPO_DIR" ] && [ -w "$AUR_REPO_DIR" ]; then
+  cp -f "$OUT_DIR/adw-ding.install" "$AUR_REPO_DIR/adw-ding.install"
+  cp -f "$OUT_DIR/PKGBUILD" "$AUR_REPO_DIR/PKGBUILD"
+  cp -f "$OUT_DIR/.SRCINFO" "$AUR_REPO_DIR/.SRCINFO"
+  echo "Copied $pkgname publishing files to $AUR_REPO_DIR (commit and push manually)"
+else
+  echo "Skipping AUR copy: $AUR_REPO_DIR is missing or not writable; metadata is in $DIST_DIR"
 fi
 
 echo "Built Arch packaging metadata and package in $OUT_DIR"

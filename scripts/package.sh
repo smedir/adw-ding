@@ -11,6 +11,19 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
+# Each variant needs its own publishing checkout.
+if [ -n "${AUR_REPO_DIR:-}" ]; then
+  echo "Use AUR_EXTENSION_REPO_DIR and AUR_APP_REPO_DIR with package.sh, not AUR_REPO_DIR" >&2
+  exit 1
+fi
+AUR_EXTENSION_REPO_DIR="${AUR_EXTENSION_REPO_DIR:-$PWD/../gnome-shell-extension-gtk4-desktop-icons-ng}"
+AUR_APP_REPO_DIR="${AUR_APP_REPO_DIR:-$PWD/../app-adw-ding}"
+if [ "$(realpath -m "$AUR_EXTENSION_REPO_DIR")" = "$(realpath -m "$AUR_APP_REPO_DIR")" ]; then
+  echo "Extension and app AUR directories must be different" >&2
+  exit 1
+fi
+export AUR_EXTENSION_REPO_DIR AUR_APP_REPO_DIR
+
 mkdir -p "$DIST_DIR"
 find "$DIST_DIR" -maxdepth 1 -type f -delete
 
