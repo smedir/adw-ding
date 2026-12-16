@@ -9,10 +9,12 @@ pkgname="${_shellextension}-${_extname}"
 pkgver=100.23
 pkgrel=1
 _pkgver="Gtk4-${pkgver}"
-pkgdesc="GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support"
+pkgdesc="GTK4 desktop icons extension fork for GNOME Shell 50, 51, with Desktop Widget support"
 arch=('any')
 url="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding"
 license=('GPL3')
+backup=('etc/apparmor.d/adw-desktop-icons')
+install=adw-ding.install
 depends=('gnome-shell' 'file-roller' 'nautilus')
 makedepends=('git' 'meson' 'glib2')
 optdepends=(
@@ -33,7 +35,7 @@ pkgver() {
 }
 
 build() {
-  arch-meson desktop-icons-ng build
+  arch-meson desktop-icons-ng build -Dinstall_mode=extension
   meson compile -C build
 }
 

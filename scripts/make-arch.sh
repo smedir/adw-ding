@@ -22,7 +22,7 @@ fi
 
 pkgname="gnome-shell-extension-gtk4-desktop-icons-ng"
 pkgrel="${PKGREL:-1}"
-pkgdesc="${PKGDESC:-GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support}"
+pkgdesc="${PKGDESC:-GTK4 desktop icons extension fork for GNOME Shell 50, 51, with Desktop Widget support}"
 pkgurl="${PKGURL:-https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding}"
 source_repo="${SOURCE_REPO:-https://gitlab.com/smedius/desktop-icons-ng.git}"
 build_source_repo="${BUILD_SOURCE_REPO:-$source_repo}"
@@ -42,6 +42,8 @@ if [ ! -f "$AUR_TEMPLATE" ]; then
   exit 1
 fi
 
+cp -f "$SCRIPT_DIR/adw-ding.install" "$OUT_DIR/adw-ding.install"
+
 template_file="$OUT_DIR/PKGBUILD.template"
 cp -f "$AUR_TEMPLATE" "$template_file"
 
@@ -55,9 +57,11 @@ ARCH_PKGVER="$pkgver" ARCH_COMMIT_SHA="$COMMIT_SHA" ARCH_TAG_VERSION="$tag_versi
   makepkg --printsrcinfo > .SRCINFO
 )
 
+cp -f "$OUT_DIR/adw-ding.install" "$DIST_DIR/adw-ding.install"
 cp -f "$OUT_DIR/PKGBUILD" "$DIST_DIR/${pkgname}.PKGBUILD"
 cp -f "$OUT_DIR/.SRCINFO" "$DIST_DIR/${pkgname}.SRCINFO"
 if [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ] && [ -w "$AUR_REPO_DIR" ]; then
+  cp -f "$OUT_DIR/adw-ding.install" "$AUR_REPO_DIR/adw-ding.install"
   cp -f "$OUT_DIR/PKGBUILD" "$AUR_REPO_DIR/PKGBUILD"
   cp -f "$OUT_DIR/.SRCINFO" "$AUR_REPO_DIR/.SRCINFO"
 elif [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ]; then
@@ -69,6 +73,7 @@ srcdest="$OUT_DIR/sources"
 logdest="$OUT_DIR/logs"
 builddir="$OUT_DIR/build"
 mkdir -p "$pkgdest" "$srcdest" "$logdest" "$builddir"
+cp -f "$OUT_DIR/adw-ding.install" "$builddir/adw-ding.install"
 
 find "$DIST_DIR" -maxdepth 1 -type f -name "${pkgname}-*.pkg.tar.*" -delete
 find "$pkgdest" -maxdepth 1 -type f -name "${pkgname}-*.pkg.tar.*" -delete

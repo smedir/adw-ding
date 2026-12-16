@@ -5,7 +5,7 @@ PKG_NAME="${PKG_NAME:-gnome-shell-extension-adw-desktop-icons}"
 VERSION="${VERSION:-100.23}"
 # RPM macro to set dist
 RELEASE="${RELEASE:-1%{?dist}}"
-SUMMARY="${SUMMARY:-Adw/Gtk4 Fork of Desktop Icons NG Extension that displays icons on the Desktop in Gnome}"
+SUMMARY="${SUMMARY:-Adw/Gtk4 Fork of Desktop Icons NG Extension that displays icons on the Desktop in GNOME Shell 50, 51}"
 LICENSE_TEXT="${LICENSE_TEXT:-GPL-3.0-or-later}"
 URL="${URL:-https://gitlab.com/smedius/desktop-icons-ng}"
 PREFIX="${PREFIX:-/usr}"
@@ -13,8 +13,8 @@ NOARCH="${NOARCH:-1}"
 LOCALE_DOMAIN="${LOCALE_DOMAIN:-gtk4-ding}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
 
-REQUIRES="${REQUIRES:-gnome-shell >= 49, \
-         gnome-shell < 51, \
+REQUIRES="${REQUIRES:-gnome-shell >= 50, \
+         gnome-shell < 52, \
          gjs, \
          nautilus >= 3.38, \
          gsettings-desktop-schemas}"
@@ -38,7 +38,9 @@ rpmdb --dbpath "$RPMDBDIR" --initdb >/dev/null 2>&1 || :
 BUILD_DIR="${BUILD_DIR:-build}"
 
 if [ ! -d "$BUILD_DIR" ]; then
-  meson setup "$BUILD_DIR" --prefix="$PREFIX" --buildtype=release
+  meson setup "$BUILD_DIR" --prefix="$PREFIX" --buildtype=release -Dinstall_mode=extension
+else
+  meson configure "$BUILD_DIR" -Dinstall_mode=extension
 fi
 
 meson dist -C "$BUILD_DIR" --allow-dirty
@@ -78,7 +80,7 @@ ${SUMMARY}
 %setup -q -n ${EXTRACT_DIR}
 
 %build
-meson setup _build --prefix=%{_prefix} --buildtype=release
+meson setup _build --prefix=%{_prefix} --buildtype=release -Dinstall_mode=extension
 meson compile -C _build
 
 %install
