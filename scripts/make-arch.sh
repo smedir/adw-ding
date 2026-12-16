@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PACKAGE_MODE="${PACKAGE_MODE:-extension}"
+case "$PACKAGE_MODE" in
+  extension|app) ;;
+  *) echo "Invalid PACKAGE_MODE: $PACKAGE_MODE" >&2; exit 1 ;;
+esac
 VERSION="${VERSION:-100.23}"
 COMMIT_SHA="${COMMIT_SHA:-$(git rev-parse HEAD)}"
-OUT_DIR="${OUT_DIR:-$PWD/archlinux}"
+OUT_DIR="${OUT_DIR:-$PWD/archlinux/$PACKAGE_MODE}"
 MAKEPKG_FLAGS="${MAKEPKG_FLAGS:---force --cleanbuild --nodeps --nosign}"
 REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
@@ -21,6 +26,9 @@ if [ -z "$pkgver" ]; then
 fi
 
 pkgname="gnome-shell-extension-gtk4-desktop-icons-ng"
+if [ "$PACKAGE_MODE" = app ]; then
+  pkgname=app-adw-ding
+fi
 pkgrel="${PKGREL:-1}"
 pkgdesc="${PKGDESC:-GTK4 desktop icons extension fork for GNOME Shell 50, 51, with Desktop Widget support}"
 pkgurl="${PKGURL:-https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding}"
@@ -30,7 +38,7 @@ if [ "$build_source_repo" = "$source_repo" ] && [ -d "$REPO_ROOT/.git" ]; then
   build_source_repo="file://$REPO_ROOT"
 fi
 
-if [ -z "$AUR_REPO_DIR" ] && [ -d "$DEFAULT_AUR_REPO_DIR" ] && [ -w "$DEFAULT_AUR_REPO_DIR" ]; then
+if [ "$PACKAGE_MODE" = extension ] && [ -z "$AUR_REPO_DIR" ] && [ -d "$DEFAULT_AUR_REPO_DIR" ] && [ -w "$DEFAULT_AUR_REPO_DIR" ]; then
   AUR_REPO_DIR="$DEFAULT_AUR_REPO_DIR"
 fi
 
@@ -47,7 +55,8 @@ cp -f "$SCRIPT_DIR/adw-ding.install" "$OUT_DIR/adw-ding.install"
 template_file="$OUT_DIR/PKGBUILD.template"
 cp -f "$AUR_TEMPLATE" "$template_file"
 
-ARCH_PKGVER="$pkgver" ARCH_COMMIT_SHA="$COMMIT_SHA" ARCH_TAG_VERSION="$tag_version" perl -0pe '
+ARCH_PACKAGE_MODE="$PACKAGE_MODE" ARCH_PKGVER="$pkgver" ARCH_COMMIT_SHA="$COMMIT_SHA" ARCH_TAG_VERSION="$tag_version" perl -0pe '
+  s/^_package_mode=.*/_package_mode=$ENV{ARCH_PACKAGE_MODE}/m;
   s/^pkgver=.*/pkgver=$ENV{ARCH_PKGVER}/m;
   s/^_commit=.*$/_commit=$ENV{ARCH_COMMIT_SHA} # tags\/$ENV{ARCH_TAG_VERSION}/m;
 ' "$template_file" > "$OUT_DIR/PKGBUILD"
@@ -60,11 +69,11 @@ ARCH_PKGVER="$pkgver" ARCH_COMMIT_SHA="$COMMIT_SHA" ARCH_TAG_VERSION="$tag_versi
 cp -f "$OUT_DIR/adw-ding.install" "$DIST_DIR/adw-ding.install"
 cp -f "$OUT_DIR/PKGBUILD" "$DIST_DIR/${pkgname}.PKGBUILD"
 cp -f "$OUT_DIR/.SRCINFO" "$DIST_DIR/${pkgname}.SRCINFO"
-if [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ] && [ -w "$AUR_REPO_DIR" ]; then
+if [ "$PACKAGE_MODE" = extension ] && [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ] && [ -w "$AUR_REPO_DIR" ]; then
   cp -f "$OUT_DIR/adw-ding.install" "$AUR_REPO_DIR/adw-ding.install"
   cp -f "$OUT_DIR/PKGBUILD" "$AUR_REPO_DIR/PKGBUILD"
   cp -f "$OUT_DIR/.SRCINFO" "$AUR_REPO_DIR/.SRCINFO"
-elif [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ]; then
+elif [ "$PACKAGE_MODE" = extension ] && [ -n "$AUR_REPO_DIR" ] && [ -d "$AUR_REPO_DIR" ]; then
   echo "Skipping copy to $AUR_REPO_DIR because it is not writable"
 fi
 

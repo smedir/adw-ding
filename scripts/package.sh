@@ -16,7 +16,9 @@ find "$DIST_DIR" -maxdepth 1 -type f -delete
 
 export VERSION COMMIT_SHA DIST_DIR
 
-"$PWD/scripts/make-rpm.sh"
-"$PWD/scripts/make-deb.sh"
-"$PWD/scripts/make-arch.sh"
+for mode in extension app; do
+  PACKAGE_MODE="$mode" "$PWD/scripts/make-rpm.sh"
+  PACKAGE_MODE="$mode" "$PWD/scripts/make-deb.sh"
+  PACKAGE_MODE="$mode" "$PWD/scripts/make-arch.sh"
+done
 "$PWD/scripts/export-zip.sh"
