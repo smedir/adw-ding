@@ -19,7 +19,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {GnomeShellDrag};
 
-const GnomeShellDrag = class {
+class GnomeShellDrag {
     constructor(desktopManager) {
         this._DBusUtils = desktopManager.DBusUtils;
         this._destroyed = false;
@@ -420,4 +420,4 @@ const GnomeShellDrag = class {
     get _desktopDir() {
         return this._desktopManager.desktopDir;
     }
-};
+}

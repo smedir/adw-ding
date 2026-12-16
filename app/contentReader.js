@@ -55,7 +55,7 @@ export {ContentReader};
  * After web links are identified, an offered image may separately provide
  * their optional custom icon.
  */
-const ContentReader = class {
+class ContentReader {
     constructor(source, context, thumbnailLoader) {
         this._source = source;
         this._context = context;
@@ -546,5 +546,5 @@ const ContentReader = class {
     _offersAnyMime(mimeTypes) {
         return mimeTypes.some(mime => this._offersMime(mime));
     }
-};
+}
 

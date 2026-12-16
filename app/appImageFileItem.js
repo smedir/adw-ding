@@ -22,7 +22,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {AppImageFileIcon};
 
-const AppImageFileIcon = class extends FileItemIcon {
+class AppImageFileIcon extends FileItemIcon {
     _updateMetadataFromFileInfo(fileInfo) {
         super._updateMetadataFromFileInfo(fileInfo);
 
@@ -260,4 +260,4 @@ const AppImageFileIcon = class extends FileItemIcon {
         !this._desktopManager.writableByOthers &&
         !this._writableByOthers;
     }
-};
+}

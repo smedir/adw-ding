@@ -137,7 +137,7 @@ const DesktopDropOperations = vm.runInNewContext(
 const dragManager = new DragManager({Enums});
 const dropOperations = new DesktopDropOperations({Enums});
 const gridSource = readSource('desktopGrid.js');
-const controlSource = gridSource.slice(gridSource.indexOf('const ControlGrid ='), gridSource.indexOf('const OffsetPicture ='));
+const controlSource = gridSource.slice(gridSource.indexOf('class ControlGrid'), gridSource.indexOf('const OffsetPicture ='));
 const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
     DrawGrid: class {},
     console: {log() {}, error() {}},

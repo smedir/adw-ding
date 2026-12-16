@@ -72,7 +72,7 @@ const ENTIRE_STRING_LENGTH = -1;
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
-const WidgetManager = class {
+class WidgetManager {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this.Enums = desktopManager.Enums;
@@ -3771,4 +3771,4 @@ const WidgetManager = class {
 
         return answer;
     }
-};
+}

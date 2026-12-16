@@ -24,7 +24,7 @@ import * as DesktopIconItem from './desktopIconItem.js';
 
 export {StackItem};
 
-const StackItem = class extends DesktopIconItem.DesktopIconItem {
+class StackItem extends DesktopIconItem.DesktopIconItem {
     constructor(desktopManager, file, attributeContentType, fileTypeEnum) {
         super(desktopManager, fileTypeEnum);
         this._isSpecial = false;
@@ -240,4 +240,4 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
     set time(time) {
         this._modifiedTime = time;
     }
-};
+}

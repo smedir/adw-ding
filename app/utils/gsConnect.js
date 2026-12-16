@@ -24,7 +24,7 @@ import {Gio, GLib} from '../../dependencies/gi.js';
 
 export {GsConnectSendFileOperationsManager};
 
-var GsConnectSendFileOperationsManager =  class {
+class GsConnectSendFileOperationsManager {
     constructor(GsConnectManager, mainApp) {
         this._mainApp = mainApp;
         this.gsConnectDevices = {};
@@ -227,4 +227,4 @@ var GsConnectSendFileOperationsManager =  class {
             return null;
         }
     }
-};
+}

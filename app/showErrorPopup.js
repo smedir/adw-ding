@@ -21,7 +21,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {ShowErrorPopup};
 
-const ShowErrorPopup = class {
+class ShowErrorPopup {
     constructor(text, secondaryText, waitDelayMs, helpURL = null,
         parentWindow = null) {
         this._waitDelayMs = waitDelayMs; // async function
@@ -113,4 +113,4 @@ const ShowErrorPopup = class {
         context.set_timestamp(Gdk.CURRENT_TIME);
         Gio.AppInfo.launch_default_for_uri(uri, context);
     }
-};
+}

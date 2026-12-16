@@ -39,7 +39,7 @@ class Variant {
 
 function fixture() {
     const source = fs.readFileSync(path.join(__dirname, '..', 'app/windowManager.js'), 'utf8');
-    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('const WindowManager = class'))}\nWindowManager`, {
+    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('class WindowManager'))}\nWindowManager`, {
         GLib: {Variant},
     });
     const manager = Object.create(Manager.prototype);
@@ -119,7 +119,7 @@ test('different variants are applied and replace the cached geometry', async () 
 function realApplyFixture() {
     const {manager} = fixture();
     const source = fs.readFileSync(path.join(__dirname, '..', 'app/desktopManager.js'), 'utf8');
-    const start = source.indexOf('const DesktopManager = class');
+    const start = source.indexOf('class DesktopManager');
     const Desktop = vm.runInNewContext(`${source.slice(start)}\nDesktopManager`);
     Object.setPrototypeOf(manager._desktopManager, Desktop.prototype);
     manager._desktopManager.windowManager = manager;

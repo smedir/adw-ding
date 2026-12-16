@@ -45,7 +45,7 @@ GdkPixbuf.Pixbuf
 .get_formats()
 .forEach(f => PIXBUF_CONTENT_TYPES.add(...f.get_mime_types()));
 
-const DesktopIconItem = class {
+class DesktopIconItem {
     constructor(desktopManager, fileTypeEnum) {
         this._desktopManager = desktopManager;
         this._dragManager = desktopManager.dragManager;
@@ -1177,4 +1177,4 @@ const DesktopIconItem = class {
     set temporaryMonitorIndex(index) {
         this._monitorIndex = index;
     }
-};
+}

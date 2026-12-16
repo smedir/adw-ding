@@ -21,7 +21,7 @@ import {Gdk, Gtk, Graphene, Gsk, Pango} from '../dependencies/gi.js';
 export {DragManager};
 
 
-const DragManager = class {
+class DragManager {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._Prefs = desktopManager.Prefs;
@@ -621,4 +621,4 @@ const DragManager = class {
     get _localDrag() {
         return this._desktops.some(grid => grid.dragIsOverGrid);
     }
-};
+}

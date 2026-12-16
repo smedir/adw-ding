@@ -42,7 +42,7 @@ import {LayoutManager} from './layoutManager.js';
 
 export {DesktopManager};
 
-const DesktopManager = class {
+class DesktopManager {
     constructor(
         Data, Utils, desktopList, codePath, asDesktop, primaryIndex, component
     ) {
@@ -2034,4 +2034,4 @@ const DesktopManager = class {
             alt: (this._lastModifierState & Gdk.ModifierType.ALT_MASK) !== 0,
         };
     }
-};
+}

@@ -31,7 +31,7 @@ import {
 
 export {IconCreator};
 
-const IconCreator = class {
+class IconCreator {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         const isSymLink = fileInfo.get_attribute_boolean(
             Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK);
@@ -78,4 +78,4 @@ const IconCreator = class {
             );
         }
     }
-};
+}

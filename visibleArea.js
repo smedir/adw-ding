@@ -21,7 +21,7 @@ export {VisibleArea};
 
 const Signals = imports.signals;
 
-var VisibleArea = class {
+class VisibleArea {
     constructor() {
         this._usableAreas = {};
         this._marginsList = {};
@@ -143,5 +143,5 @@ var VisibleArea = class {
     get uuid() {
         return this._extensionUUID;
     }
-};
+}
 Signals.addSignalMethods(VisibleArea.prototype);

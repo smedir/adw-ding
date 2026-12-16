@@ -24,7 +24,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {FileItemIcon};
 
-const FileItemIcon = class extends DesktopIconItem {
+class FileItemIcon extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         super(desktopManager, fileTypeEnum);
         // Collapsed stack members may first become visible after initial draw.
@@ -866,4 +866,4 @@ const FileItemIcon = class extends DesktopIconItem {
         else
             return false;
     }
-};
+}

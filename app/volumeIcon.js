@@ -23,7 +23,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {VolumeIcon};
 
-const VolumeIcon = class extends FileItemIcon {
+class VolumeIcon extends FileItemIcon {
     constructor(desktopManager, file, fileInfo, fileExtra, gioMount) {
         super(desktopManager, file, fileInfo, fileExtra, gioMount);
         this._ejectCancellable = null;
@@ -168,4 +168,4 @@ const VolumeIcon = class extends FileItemIcon {
         else
             return false;
     }
-};
+}

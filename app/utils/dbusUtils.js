@@ -1765,7 +1765,7 @@ class GlobalShortcutsPortal {
 }
 
 // eslint-disable-next-line no-unused-vars
-const DBusUtils = class {
+class DBusUtils {
     constructor(mainApp) {
         this.mainApp = mainApp;
         this.discreteGpuAvailable = false;
@@ -1979,7 +1979,7 @@ const DBusUtils = class {
         portal.start();
         return portal;
     }
-};
+}
 Signals.addSignalMethods(DBusUtils.prototype);
 
 class GnomeShellExtensions {

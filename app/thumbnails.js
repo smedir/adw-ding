@@ -46,7 +46,7 @@ const MAX_FILE_SIZE = 5242880;
 const WIDTH = 130;
 const HEIGHT = 130;
 
-const ThumbnailLoader = class {
+class ThumbnailLoader {
     constructor(FileUtils) {
         this.FileUtils = FileUtils;
         this._timeoutValue = 5000;
@@ -593,4 +593,4 @@ const ThumbnailLoader = class {
 
         return null;
     }
-};
+}

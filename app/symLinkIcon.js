@@ -21,7 +21,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {SymLinkIcon};
 
-const SymLinkIcon = class {
+class SymLinkIcon {
     constructor(
         Basetype,
         ddesktopManager,
@@ -30,172 +30,7 @@ const SymLinkIcon = class {
         ffileTypeEnum,
         ggioMount
     ) {
-        const SymLinkSuperClass = class extends Basetype {
-            constructor(
-                desktopManager,
-                file,
-                fileInfo,
-                fileTypeEnum,
-                gioMount
-            ) {
-                super(desktopManager, file, fileInfo, fileTypeEnum, gioMount);
-
-                this._isSymlink = fileInfo.get_attribute_boolean(
-                    Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
-                );
-
-                /*
-                * This is a glib trick to detect broken symlinks. If a file is a
-                * symlink, the filetype points to the final file, unless it is broken;
-                * thus if the file type is SYMBOLIC_LINK, it must be a broken link.
-                * https://developer.gnome.org/gio/stable/GFile.html#g-file-query-info
-                */
-                this._isBrokenSymlink =
-                    this._isSymlink &&
-                    this._fileType === Gio.FileType.SYMBOLIC_LINK;
-
-                if (this._isSymlink && !this._symlinkFileMonitor)
-                    this._monitorSymlink();
-            }
-
-            _updateMetadataFromFileInfo(fileInfo) {
-                super._updateMetadataFromFileInfo(fileInfo);
-
-                this._isSymlink = fileInfo.get_attribute_boolean(
-                    Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
-                );
-
-                /*
-                * This is a glib trick to detect broken symlinks. If a file is a
-                * symlink, the filetype points to the final file, unless it is broken;
-                * thus if the file type is SYMBOLIC_LINK, it must be a broken link.
-                * https://developer.gnome.org/gio/stable/GFile.html#g-file-query-info
-                */
-                this._isBrokenSymlink =
-                    this._isSymlink &&
-                    this._fileType === Gio.FileType.SYMBOLIC_LINK;
-            }
-
-            _destroy() {
-                this._destroying = true;
-
-                if (this._symlinkFileMonitor) {
-                    if (this._symlinkFileMonitorId) {
-                        this._symlinkFileMonitor.disconnect(
-                            this._symlinkFileMonitorId
-                        );
-                        this._symlinkFileMonitorId = 0;
-                    }
-
-                    this._symlinkFileMonitor.cancel();
-                    this._symlinkFileMonitor = null;
-                }
-
-                super._destroy();
-            }
-
-            async _doOpenContext(context, fileList) {
-                if (!fileList)
-                    fileList = [];
-
-                if (this._isBrokenSymlink) {
-                    try {
-                        console.log(
-                            `Error: Can’t open ${this.file.get_uri()}` +
-                        ' because it is a broken symlink.'
-                        );
-
-                        const title = _('Broken Link');
-                        const error =
-                        _('Can not open this File because it is a Broken Symlink');
-
-                        this._showerrorpopup(title, error);
-                    } catch (e) {}
-
-                    return;
-                }
-
-                await super._doOpenContext(context, fileList);
-            }
-
-            _monitorSymlink() {
-                let symlinkTarget = this._fileInfo.get_symlink_target();
-                let symlinkTargetGioFile = Gio.File.new_for_path(symlinkTarget);
-
-                this._symlinkFileMonitor = symlinkTargetGioFile.monitor(
-                    Gio.FileMonitorFlags.WATCH_MOVES,
-                    null
-                );
-
-                this._symlinkFileMonitor.set_rate_limit(1000);
-
-                this._symlinkFileMonitorId = this._symlinkFileMonitor.connect(
-                    'changed',
-                    this._updateSymlinkIcon.bind(this)
-                );
-            }
-
-            async _queryFileInfoForRefresh(cancellable) {
-                try {
-                    return await super._queryFileInfoForRefresh(cancellable);
-                } catch (error) {
-                    if (!error.matches(
-                        Gio.IOErrorEnum,
-                        Gio.IOErrorEnum.NOT_FOUND
-                    ))
-                        throw error;
-
-                    // A followed query fails when the target disappears. Read
-                    // the link itself so its icon becomes a broken-link icon.
-                    try {
-                        return await this._file.query_info_async(
-                            this.Enums.DEFAULT_ATTRIBUTES,
-                            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                            GLib.PRIORITY_DEFAULT,
-                            cancellable
-                        );
-                    } catch (linkError) {
-                        if (linkError.matches(
-                            Gio.IOErrorEnum,
-                            Gio.IOErrorEnum.NOT_FOUND
-                        ))
-                            return null;
-
-                        throw linkError;
-                    }
-                }
-            }
-
-            async _updateSymlinkIcon() {
-                await this.reloadIcon();
-            }
-
-            _addEmblemsToIconIfNeeded(iconPaintable, position = 0) {
-                let emblem = null;
-                let newIconPaintable = iconPaintable;
-
-                if (this._isSymlink && this.Prefs.showLinkEmblem) {
-                    emblem = Gio.ThemedIcon.new('ding-icon-emblem-symbolic-link');
-
-                    newIconPaintable =
-                    this._addEmblem(newIconPaintable, emblem, position);
-
-                    position += 1;
-                }
-
-                if (this._isBrokenSymlink) {
-                    emblem = Gio.ThemedIcon.new('ding-icon-emblem-unreadable');
-
-                    newIconPaintable =
-                    this._addEmblem(newIconPaintable, emblem, position);
-
-                    position += 1;
-                }
-
-                return super._addEmblemsToIconIfNeeded(newIconPaintable, position);
-            }
-        };
-
+        const SymLinkSuperClass = createSymlinkClass(Basetype);
         return new SymLinkSuperClass(
             ddesktopManager,
             ffile,
@@ -204,4 +39,174 @@ const SymLinkIcon = class {
             ggioMount
         );
     }
-};
+}
+
+function createSymlinkClass(Basetype) {
+    class SymLinkSuperClass extends Basetype {
+        constructor(
+            desktopManager,
+            file,
+            fileInfo,
+            fileTypeEnum,
+            gioMount
+        ) {
+            super(desktopManager, file, fileInfo, fileTypeEnum, gioMount);
+
+            this._isSymlink = fileInfo.get_attribute_boolean(
+                Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
+            );
+
+            /*
+            * This is a glib trick to detect broken symlinks. If a file is a
+            * symlink, the filetype points to the final file, unless it is broken;
+            * thus if the file type is SYMBOLIC_LINK, it must be a broken link.
+            * https://developer.gnome.org/gio/stable/GFile.html#g-file-query-info
+            */
+            this._isBrokenSymlink =
+                this._isSymlink &&
+                this._fileType === Gio.FileType.SYMBOLIC_LINK;
+
+            if (this._isSymlink && !this._symlinkFileMonitor)
+                this._monitorSymlink();
+        }
+
+        _updateMetadataFromFileInfo(fileInfo) {
+            super._updateMetadataFromFileInfo(fileInfo);
+
+            this._isSymlink = fileInfo.get_attribute_boolean(
+                Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
+            );
+
+            /*
+            * This is a glib trick to detect broken symlinks. If a file is a
+            * symlink, the filetype points to the final file, unless it is broken;
+            * thus if the file type is SYMBOLIC_LINK, it must be a broken link.
+            * https://developer.gnome.org/gio/stable/GFile.html#g-file-query-info
+            */
+            this._isBrokenSymlink =
+                this._isSymlink &&
+                this._fileType === Gio.FileType.SYMBOLIC_LINK;
+        }
+
+        _destroy() {
+            this._destroying = true;
+
+            if (this._symlinkFileMonitor) {
+                if (this._symlinkFileMonitorId) {
+                    this._symlinkFileMonitor.disconnect(
+                        this._symlinkFileMonitorId
+                    );
+                    this._symlinkFileMonitorId = 0;
+                }
+
+                this._symlinkFileMonitor.cancel();
+                this._symlinkFileMonitor = null;
+            }
+
+            super._destroy();
+        }
+
+        async _doOpenContext(context, fileList) {
+            if (!fileList)
+                fileList = [];
+
+            if (this._isBrokenSymlink) {
+                try {
+                    console.log(
+                        `Error: Can’t open ${this.file.get_uri()}` +
+                    ' because it is a broken symlink.'
+                    );
+
+                    const title = _('Broken Link');
+                    const error =
+                    _('Can not open this File because it is a Broken Symlink');
+
+                    this._showerrorpopup(title, error);
+                } catch (e) {}
+
+                return;
+            }
+
+            await super._doOpenContext(context, fileList);
+        }
+
+        _monitorSymlink() {
+            let symlinkTarget = this._fileInfo.get_symlink_target();
+            let symlinkTargetGioFile = Gio.File.new_for_path(symlinkTarget);
+
+            this._symlinkFileMonitor = symlinkTargetGioFile.monitor(
+                Gio.FileMonitorFlags.WATCH_MOVES,
+                null
+            );
+
+            this._symlinkFileMonitor.set_rate_limit(1000);
+
+            this._symlinkFileMonitorId = this._symlinkFileMonitor.connect(
+                'changed',
+                this._updateSymlinkIcon.bind(this)
+            );
+        }
+
+        async _queryFileInfoForRefresh(cancellable) {
+            try {
+                return await super._queryFileInfoForRefresh(cancellable);
+            } catch (error) {
+                if (!error.matches(
+                    Gio.IOErrorEnum,
+                    Gio.IOErrorEnum.NOT_FOUND
+                ))
+                    throw error;
+
+                // A followed query fails when the target disappears. Read
+                // the link itself so its icon becomes a broken-link icon.
+                try {
+                    return await this._file.query_info_async(
+                        this.Enums.DEFAULT_ATTRIBUTES,
+                        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable
+                    );
+                } catch (linkError) {
+                    if (linkError.matches(
+                        Gio.IOErrorEnum,
+                        Gio.IOErrorEnum.NOT_FOUND
+                    ))
+                        return null;
+
+                    throw linkError;
+                }
+            }
+        }
+
+        async _updateSymlinkIcon() {
+            await this.reloadIcon();
+        }
+
+        _addEmblemsToIconIfNeeded(iconPaintable, position = 0) {
+            let emblem = null;
+            let newIconPaintable = iconPaintable;
+
+            if (this._isSymlink && this.Prefs.showLinkEmblem) {
+                emblem = Gio.ThemedIcon.new('ding-icon-emblem-symbolic-link');
+
+                newIconPaintable =
+                this._addEmblem(newIconPaintable, emblem, position);
+
+                position += 1;
+            }
+
+            if (this._isBrokenSymlink) {
+                emblem = Gio.ThemedIcon.new('ding-icon-emblem-unreadable');
+
+                newIconPaintable =
+                this._addEmblem(newIconPaintable, emblem, position);
+
+                position += 1;
+            }
+
+            return super._addEmblemsToIconIfNeeded(newIconPaintable, position);
+        }
+    }
+
+    return SymLinkSuperClass;
+}

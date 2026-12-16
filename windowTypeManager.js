@@ -821,7 +821,7 @@ class ManageWindow {
     }
 }
 
-var WindowTypeManager = class {
+class WindowTypeManager {
     /*
      This class handles DING window registration and window-type management.
      Just make one instance of it, call enable(), and whenever a window
@@ -1067,7 +1067,7 @@ var WindowTypeManager = class {
             return;
         }
     }
-};
+}
 
 class HandleDragActors {
     /* This class is added to each managed windowActor, and it's used to

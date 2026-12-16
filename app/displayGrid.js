@@ -20,7 +20,7 @@ import {Gtk, Gdk, Graphene} from '../dependencies/gi.js';
 
 export {DisplayGrid};
 
-const DisplayGrid = class {
+class DisplayGrid {
     constructor(params) {
         const {
             desktopManager,
@@ -807,5 +807,5 @@ const DisplayGrid = class {
     get name() {
         return this._desktopName;
     }
-};
+}
 

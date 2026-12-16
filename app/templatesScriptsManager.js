@@ -23,7 +23,7 @@ const MAX_DIRS = 100;
 const MAX_MENUENTRIES = 50;
 const MAX_MENU_DEPTH = 10;
 
-const TemplatesScriptsManager = class {
+class TemplatesScriptsManager {
     constructor(baseFolder, selectionfilter, Data) {
         this._selectionFilter = selectionfilter;
         this._actionName = Data.appName;
@@ -295,4 +295,4 @@ const TemplatesScriptsManager = class {
     getGioMenu() {
         return this.gioMenu;
     }
-};
+}

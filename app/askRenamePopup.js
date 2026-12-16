@@ -21,7 +21,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {AskRenamePopup};
 
-const AskRenamePopup = class {
+class AskRenamePopup {
     constructor(
         fileItem,
         allowReturnOnSameName,
@@ -214,4 +214,4 @@ const AskRenamePopup = class {
         this._popover = null;
         this._closeCB();
     }
-};
+}

@@ -37,7 +37,7 @@ import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 
 export {GnomeShellOverride};
 
-var GnomeShellOverride = class {
+class GnomeShellOverride {
     constructor() {
         this._injectionManager = new InjectionManager();
     }
@@ -150,7 +150,7 @@ var GnomeShellOverride = class {
             }
         };
     }
-};
+}
 
 class DesktopLayout extends Clutter.LayoutManager {
     static {

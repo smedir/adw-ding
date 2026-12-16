@@ -223,8 +223,8 @@ class Grid extends DisplayGrid {
 
 const DrawingGrid = vm.runInNewContext(
     `${source('gridActorLayers.js').slice(source('gridActorLayers.js').indexOf('const GridOverlay ='))}
-${gridSource.slice(gridSource.indexOf('const DrawGrid ='),
-        gridSource.indexOf('const ControlGrid ='))}\nDrawGrid`, {
+${gridSource.slice(gridSource.indexOf('class DrawGrid'),
+        gridSource.indexOf('class ControlGrid'))}\nDrawGrid`, {
         DisplayGrid: Grid, Gtk, GObject: {registerClass: klass => klass},
     });
 

@@ -64,7 +64,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const IDENTIFIER_UUID = '130cbc66-235c-4bd6-8571-98d2d8bba5e2';
 
-export var DesktopIconsUsableAreaClass = class {
+export class DesktopIconsUsableAreaClass {
     constructor(myuuid = null) {
         if (myuuid) {
             this._myUUID = myuuid;
@@ -169,4 +169,4 @@ export var DesktopIconsUsableAreaClass = class {
         if (usableArea?.uuid === IDENTIFIER_UUID)
             usableArea.setMarginsForExtension(this._myUUID, this._margins);
     }
-};
+}

@@ -39,7 +39,7 @@ export {DropSession};
  * The hover-time URI-list result is retained so accepted-drop processing
  * does not transfer the same representation again.
  */
-const DropSession = class {
+class DropSession {
     constructor(gtkDropController, desktopManager) {
         this._gtkDropController = gtkDropController;
         this._desktopManager = desktopManager;
@@ -465,4 +465,4 @@ const DropSession = class {
     get route() {
         return this._route;
     }
-};
+}

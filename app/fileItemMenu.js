@@ -21,7 +21,7 @@ import {_, Gettext} from '../dependencies/gettext.js';
 export {FileItemMenu};
 export {FileItemActions};
 
-const FileItemMenu = class {
+class FileItemMenu {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._codePath = this._desktopManager.codePath;
@@ -503,10 +503,10 @@ const FileItemMenu = class {
     get activeFileItem() {
         return this._activeFileItem;
     }
-};
+}
 
 
-const FileItemActions = class {
+class FileItemActions {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._mainApp = this._desktopManager.mainApp;
@@ -1465,4 +1465,4 @@ const FileItemActions = class {
     get activeFileItem() {
         return this._desktopManager.activeFileItem;
     }
-};
+}

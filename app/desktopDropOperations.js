@@ -24,7 +24,7 @@ export {DesktopDropOperations};
  * Performs the desktop and filesystem effects selected for an accepted drop.
  * DropSession owns negotiation; DragManager owns active local-drag movement.
  */
-const DesktopDropOperations = class {
+class DesktopDropOperations {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._mainApp = desktopManager.mainApp;
@@ -519,4 +519,4 @@ const DesktopDropOperations = class {
     get _desktopDir() {
         return this._desktopManager.desktopDir;
     }
-};
+}

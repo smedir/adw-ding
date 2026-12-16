@@ -64,7 +64,7 @@ const CONFIG_UPDATE_MAX_BURST = 12;
  *  - Created lazily by WidgetManager when the first HTML widget is created.
  *  - Destroyed explicitly by WidgetManager when the last HTML widget is removed.
  */
-const WebWidgetContext = class {
+class WebWidgetContext {
     constructor(desktopManager, widgetManager) {
         this._desktopManager = desktopManager;
         this._widgetManager = widgetManager;
@@ -1568,4 +1568,4 @@ const WebWidgetContext = class {
             );
         }
     }
-};
+}
