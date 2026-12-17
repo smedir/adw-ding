@@ -23,7 +23,7 @@ import {DisplayGrid, GridOverlay} from '../dependencies/localFiles.js';
 
 export {DesktopGrid};
 
-const DrawGrid =  class extends DisplayGrid {
+class DrawGrid extends DisplayGrid {
     constructor(params) {
         super(params);
 
@@ -199,10 +199,10 @@ const DrawGrid =  class extends DisplayGrid {
             [outlineColor, outlineColor, outlineColor, outlineColor]
         );
     }
-};
+}
 
 
-const ControlGrid = class extends DrawGrid {
+class ControlGrid extends DrawGrid {
     constructor(params) {
         super(params);
         this.dragIsOverGrid = false;
@@ -855,7 +855,7 @@ const ControlGrid = class extends DrawGrid {
 
         widget.add_controller(widgetDragController);
     }
-};
+}
 
 /* A Picture that can translate itself at paint time (render-only) */
 const OffsetPicture = GObject.registerClass({
@@ -1012,7 +1012,7 @@ const TopWidgetContainer = GObject.registerClass(
 );
 
 // Adds an auxiliary fixed layer that can sit above/below the icon grid.
-const WidgetGrid = class extends ControlGrid {
+class WidgetGrid extends ControlGrid {
     constructor(params) {
         super(params);
         this._selectedWidget = null;   // instanceId
@@ -1720,7 +1720,7 @@ const WidgetGrid = class extends ControlGrid {
 
         this._widgetContainerControllers = [];
     }
-};
+}
 
 const DesktopRelayoutOverlay = GObject.registerClass(
 class DesktopRelayoutOverlay extends Gtk.Widget {
@@ -1802,7 +1802,7 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
     }
 });
 
-const DesktopGrid = class extends WidgetGrid {
+class DesktopGrid extends WidgetGrid {
     constructor(params) {
         super(params);
         this._snapshotPic = new OffsetPicture();
@@ -2531,4 +2531,4 @@ const DesktopGrid = class extends WidgetGrid {
     get animationsEnabled() {
         return this.Prefs.globalAnimations;
     }
-};
+}

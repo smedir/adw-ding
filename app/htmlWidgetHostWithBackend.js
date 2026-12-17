@@ -20,7 +20,7 @@ import {HtmlWidgetHost} from '../dependencies/localFiles.js';
 
 export {HtmlWidgetHostWithBackend};
 
-const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
+class HtmlWidgetHostWithBackend extends HtmlWidgetHost {
     constructor(params) {
         super(params);
         this._backendProc = null;
@@ -621,4 +621,4 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             code
         );
     }
-};
+}

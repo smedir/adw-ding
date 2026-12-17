@@ -24,7 +24,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {SpecialFolderIcon};
 
-const SpecialFolderIcon = class extends FileItemIcon {
+class SpecialFolderIcon extends FileItemIcon {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         super(desktopManager, file, fileInfo, fileTypeEnum, gioMount);
 
@@ -166,4 +166,4 @@ const SpecialFolderIcon = class extends FileItemIcon {
     get isTrash() {
         return this._isTrash;
     }
-};
+}

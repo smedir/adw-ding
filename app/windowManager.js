@@ -22,7 +22,7 @@ import {Gio, GLib, DesktopWidgetCapability} from '../dependencies/gi.js';
 
 export {WindowManager};
 
-const WindowManager = class {
+class WindowManager {
     constructor(
         desktopManager, desktopList, asDesktop, primaryIndex, component
     ) {
@@ -949,4 +949,4 @@ const WindowManager = class {
     get preferredDisplayDesktop() {
         return this._getPreferredDisplayDesktop();
     }
-};
+}

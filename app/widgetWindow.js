@@ -21,7 +21,7 @@ import {SnapshotBox} from '../dependencies/localFiles.js';
 
 export {WidgetWindow, LayerShellPinnedWidgetWindow};
 
-const WidgetWindow = class {
+class WidgetWindow {
     /**
      * Runtime adapter for one pinned widget window.
      *
@@ -594,7 +594,7 @@ const WidgetWindow = class {
 
         return false;
     }
-};
+}
 
 class LayerShellPinnedWidgetWindow extends WidgetWindow {
     static #USE_AVAILABLE_AREA = 0;

@@ -21,7 +21,7 @@ import {Enums} from '../../dependencies/localFiles.js';
 
 export {DesktopFolderUtils};
 
-const DesktopFolderUtils = class {
+class DesktopFolderUtils {
     constructor(window) {
         this._activeWindow = window;
         this.Enums = Enums;
@@ -352,4 +352,4 @@ const DesktopFolderUtils = class {
     get isDefaultDesktop() {
         return this._isDefaultDesktopFolder();
     }
-};
+}

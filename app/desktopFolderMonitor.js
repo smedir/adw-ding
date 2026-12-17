@@ -23,7 +23,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopMonitor};
 
-const DesktopMonitor = class extends DesktopFolderUtils {
+class DesktopMonitor extends DesktopFolderUtils {
     constructor(desktopManager) {
         super();
         this.desktopManager = desktopManager;
@@ -671,4 +671,4 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     get desktopDir() {
         return this._desktopDir;
     }
-};
+}

@@ -23,7 +23,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopFileIcon};
 
-const DesktopFileIcon = class extends FileItemIcon {
+class DesktopFileIcon extends FileItemIcon {
     _updateMetadataFromFileInfo(fileInfo) {
         super._updateMetadataFromFileInfo(fileInfo);
 
@@ -319,4 +319,4 @@ const DesktopFileIcon = class extends FileItemIcon {
         return this.trustedDesktopFile &&
             Boolean(this.actionMap?.size);
     }
-};
+}

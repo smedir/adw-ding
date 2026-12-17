@@ -19,7 +19,7 @@ import {WidgetWindow} from '../dependencies/localFiles.js';
 
 export {PinnedWindowManager};
 
-const PinnedWindowManager = class {
+class PinnedWindowManager {
     /**
      * Runtime owner for pinned widget host windows.
      *
@@ -140,4 +140,4 @@ const PinnedWindowManager = class {
         this._windows.set(inst.instanceId, widgetWindow);
         return widgetWindow;
     }
-};
+}

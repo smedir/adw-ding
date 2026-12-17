@@ -13,7 +13,7 @@ function loadClass(file, name, globals = {}) {
 
 test('a drop read finishing after shutdown cannot create files or update feedback', async () => {
     const source = fs.readFileSync(path.join(__dirname, '../app/desktopGrid.js'), 'utf8');
-    const controlSource = source.slice(source.indexOf('const ControlGrid ='),
+    const controlSource = source.slice(source.indexOf('class ControlGrid'),
         source.indexOf('const OffsetPicture ='));
     const Grid = vm.runInNewContext(`${controlSource}\nControlGrid`, {
         DrawGrid: class {},

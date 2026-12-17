@@ -27,7 +27,7 @@ const Signals = imports.signals;
 
 export {AutoAr};
 
-var AutoAr = class {
+class AutoAr {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this.FileUtils = desktopManager.FileUtils;
@@ -270,11 +270,11 @@ var AutoAr = class {
         this._progressWindow.present();
         this.emit('progress-elements-changed', this._progressElements);
     }
-};
+}
 
 Signals.addSignalMethods(AutoAr.prototype);
 
-const progressDialog = class {
+class progressDialog {
     constructor(autoArClass, message) {
         this._autoAr = autoArClass;
         this.FileUtils = autoArClass.FileUtils;
@@ -544,10 +544,10 @@ const progressDialog = class {
         this._cancellable.cancel();
         this._autoAr.removeProgressDialog(this._container);
     }
-};
+}
 
 
-const CompressDialog = class {
+class CompressDialog {
     constructor(desktopManager, fileList, destinationFolder) {
         this.Enums = desktopManager.Enums;
         this.Prefs = desktopManager.Prefs;
@@ -776,4 +776,4 @@ const CompressDialog = class {
             this._updateStatus();
         });
     }
-};
+}

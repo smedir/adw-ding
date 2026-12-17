@@ -5,7 +5,7 @@ import {ContentReader, WebUtils} from '../dependencies/localFiles.js';
 
 export {ClipboardManager};
 
-const ClipboardManager = class {
+class ClipboardManager {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._DBusUtils = desktopManager.DBusUtils;
@@ -382,4 +382,4 @@ const ClipboardManager = class {
     get canPaste() {
         return this._canPaste;
     }
-};
+}

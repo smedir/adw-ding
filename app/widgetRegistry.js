@@ -37,7 +37,7 @@ function cloneJsonObject(value, fallback = {}) {
     }
 }
 
-const WidgetRegistry = class  {
+class WidgetRegistry {
     constructor(desktopIconsUtil) {
         this._util = desktopIconsUtil;
 
@@ -652,4 +652,4 @@ const WidgetRegistry = class  {
             : dirFile.get_child(cwdRel);
         return cwdFile?.get_path?.() ?? fallbackDirPath;
     }
-};
+}

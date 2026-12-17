@@ -20,7 +20,7 @@ import {WidgetApi} from '../dependencies/localFiles.js';
 
 export {HtmlWidgetHost};
 
-const HtmlWidgetHost = class {
+class HtmlWidgetHost {
     /**
      * @param {object} params
      *   {
@@ -517,7 +517,7 @@ const HtmlWidgetHost = class {
             );
         }
     }
-};
+}
 
 /**
  * DingRoundedClip

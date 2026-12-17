@@ -510,7 +510,7 @@ const PortalShortcutEditor = GObject.registerClass(
     }
 );
 
-const ShortcutManager = class {
+class ShortcutManager {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._desktopSettings = desktopManager.Prefs.desktopSettings;
@@ -921,4 +921,4 @@ const ShortcutManager = class {
 
         shortcutsWindow.show();
     }
-};
+}

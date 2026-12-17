@@ -19,7 +19,7 @@ import {_} from '../dependencies/gettext.js';
 
 export {AppChooserDialog};
 
-const AppChooserDialog = class {
+class AppChooserDialog {
     constructor(
         fileItems,
         activeFileItem = null,
@@ -255,4 +255,4 @@ const AppChooserDialog = class {
             this.applicationSelectionComplete = resolve;
         });
     }
-};
+}

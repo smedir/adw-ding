@@ -24,7 +24,7 @@ import {WebUtils} from '../../dependencies/localFiles.js';
 
 export {DesktopIconsUtil};
 
-const DesktopIconsUtil = class {
+class DesktopIconsUtil {
     constructor(Data, Utils) {
         this.mainApp = Data.mainApp;
         this.Enums = Data.Enums;
@@ -1206,4 +1206,4 @@ const DesktopIconsUtil = class {
         }
         return file;
     }
-};
+}

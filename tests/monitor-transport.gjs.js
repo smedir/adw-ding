@@ -16,14 +16,14 @@ function getRegisteredProfile(manager) {
 const source = read('app/windowManager.js');
 const profileErrors = [];
 const Manager = new Function('GLib', 'console',
-    `return (${source.slice(source.indexOf('const WindowManager = class'))
-        .replace('const WindowManager = ', '').trim().replace(/;$/, '')});`)(
+    `return (${source.slice(source.indexOf('class WindowManager'))
+        .trim()});`)(
     GLib, {error: (...args) => profileErrors.push(args)}
 );
 const desktopSource = read('app/desktopManager.js');
 const Desktop = new Function(
-    `return (${desktopSource.slice(desktopSource.indexOf('const DesktopManager = class'))
-        .replace('const DesktopManager = ', '').trim().replace(/;$/, '')});`
+    `return (${desktopSource.slice(desktopSource.indexOf('class DesktopManager'))
+        .trim()});`
 )();
 const shellSource = read('dingManager.js');
 const methodStart = shellSource.indexOf('    _getDesktopGeometry() {');

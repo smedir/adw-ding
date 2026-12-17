@@ -77,7 +77,7 @@ const ifaceXml = `
 
 export {DingManager};
 
-const DingManager = class {
+class DingManager {
     constructor(extensionObject) {
         this._getSettings = extensionObject.getSettings.bind(extensionObject);
         this.path = extensionObject.path;
@@ -754,7 +754,7 @@ const DingManager = class {
 
         this._doRelaunch(reloadTime, client);
     }
-};
+}
 
 /**
  * This class encapsulates the code to launch a subprocess and detect whether
@@ -766,7 +766,7 @@ const DingManager = class {
  * @param {int} flags Flags for the SubprocessLauncher class
  * @param {string} process_id An string id for the debug output
  */
-var LaunchSubprocess = class {
+class LaunchSubprocess {
     constructor(flags, processId) {
         this._processID = processId;
 
@@ -942,12 +942,12 @@ var LaunchSubprocess = class {
         else
             this._waylandClient?.hide_from_window_list(window);
     }
-};
+}
 
 /**
  * This class implements the Dbus Services Provided for the extension
  */
-var DingExtensionService = class {
+class DingExtensionService {
     constructor(updateDesktopGeometryCB, setWidgetLayerRaisedCB) {
         this.geometryUpdate = updateDesktopGeometryCB;
         this.setWidgetLayerRaisedCB = setWidgetLayerRaisedCB;
@@ -1074,12 +1074,12 @@ var DingExtensionService = class {
 
         return x;
     }
-};
+}
 
 /** This class simulates a hover on the Dock so that the dock app items
  * can be visible and scroll automatically on drops.
  */
-var SynthesizeHover = class {
+class SynthesizeHover {
     constructor() {
         this._hoveredActor = null;
         this._hoverTimeoutID = 0;
@@ -1139,4 +1139,4 @@ var SynthesizeHover = class {
                 }
             );
     }
-};
+}

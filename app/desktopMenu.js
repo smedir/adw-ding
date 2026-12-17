@@ -21,7 +21,7 @@ import {_} from '../dependencies/gettext.js';
 export {DesktopActions};
 export {DesktopBackgroundMenu};
 
-const DesktopActions = class {
+class DesktopActions {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._Prefs = desktopManager.Prefs;
@@ -927,10 +927,10 @@ const DesktopActions = class {
     get _desktops() {
         return this._desktopManager._desktops;
     }
-};
+}
 
 
-const DesktopBackgroundMenu = class {
+class DesktopBackgroundMenu {
     constructor(desktopManager) {
         this._desktopManager = desktopManager;
         this._mainApp = desktopManager.mainApp;
@@ -1138,4 +1138,4 @@ const DesktopBackgroundMenu = class {
             });
         });
     }
-};
+}

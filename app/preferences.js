@@ -24,7 +24,7 @@ export {Preferences};
 
 const GioSSS = Gio.SettingsSchemaSource;
 
-const Preferences = class {
+class Preferences {
     constructor(Data, AdwPreferencesWindow) {
         this._extensionPath = Data.extensionPath;
         this._programVersion = Data.programversion;
@@ -1072,4 +1072,4 @@ const Preferences = class {
     get keepPinnedWidgetsBelowApps() {
         return this.desktopSettings.get_boolean('keep-pinned-widgets-below-apps');
     }
-};
+}

@@ -63,7 +63,7 @@ function fixture(startingUp = false) {
         setRemoteActionGroup() {}
     }
     const source = fs.readFileSync(path.join(__dirname, '..', 'dingManager.js'), 'utf8');
-    const code = source.slice(source.indexOf('const DingManager = class'), source.indexOf('var LaunchSubprocess'));
+    const code = source.slice(source.indexOf('class DingManager'), source.indexOf('class LaunchSubprocess'));
     const layoutManager = {_startingUp: startingUp, connect, disconnect};
     const Manager = vm.runInNewContext(`${code}\nDingManager`, {
         LaunchSubprocess: class {

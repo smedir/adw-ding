@@ -278,7 +278,7 @@ class ShortcutGroup extends Adw.PreferencesGroup {
     }
 });
 
-const aboutApp = class AboutDialog {
+class AboutDialog {
     constructor(params = {}) {
         this.version = params.version;
         this.appID = appID;
@@ -480,10 +480,10 @@ Change Name to Adw. Desktop Icons :)
 <li> .desktop files on the desktop now show their actions in the right click context menus. All these actions are shown and can be activated if the file is trusted.</li></ul>`
         );
     }
-};
+}
 
 
-const DingPreferencesWindow = class extends DesktopFolderUtils {
+class DingPreferencesWindow extends DesktopFolderUtils {
     constructor(params) {
         super(params);
         this.iconTheme =
@@ -561,9 +561,9 @@ const DingPreferencesWindow = class extends DesktopFolderUtils {
 
         Gio.AppInfo.launch_default_for_uri(uri, context);
     }
-};
+}
 
-const AdwPreferencesWindow = class extends DingPreferencesWindow {
+class AdwPreferencesWindow extends DingPreferencesWindow {
     constructor(
         desktopSettings,
         nautilusSettings,
@@ -880,7 +880,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         aboutButton.set_activatable_widget(icon);
 
         aboutButton.connect('activated', () => {
-            const aboutDialog = new aboutApp({version: this.version});
+            const aboutDialog = new AboutDialog({version: this.version});
             aboutDialog.present(prefsWindow);
         });
 
@@ -965,4 +965,4 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         'https://hosted.weblate.org/engage/gtk4-desktop-icons-ng';
         this.launchUri(translationUri);
     }
-};
+}
