@@ -9,6 +9,8 @@ Operate as the logged-in graphical user, on the existing session bus. Never use 
 
 ## Discover before acting
 
+If `adw-ding` is missing from PATH, check `~/.local/bin/adw-ding` and `/usr/local/bin/adw-ding`. These are the launchers installed by `scripts/local_app_install.sh` and `scripts/system_app_install.sh` in the source repository. On GNOME, check for the companion extension separately. Both scripts leave it packaged as `share/com.desktop.ding/extension.zip` under the install prefix.
+
 ```sh
 command -v adw-ding
 gapplication list-apps
@@ -55,13 +57,19 @@ Use verified `addWidget` to open the picker; do not claim a widget was created m
 
 ## Appearance and live CSS theming
 
-Read [appearance.md](appearance.md) for stylesheet locations, native GTK selectors, HTML widget state classes, provider precedence, and customization examples. The bundled CSS is `data/stylesheet.css` (GResource `/com/desktop/ding/stylesheet.css`); the reported user override is `~/.config/com.desktop.ding/stylesheet-override.css`. Inspect current overrides and preserve unrelated rules. Back up before editing; check symlinks and actual configuration location. Use scoped GTK CSS rather than changing global GTK settings or packaged resources. Discover and verify the parameterless `reloadCSS` action, then run:
+When users want to edit CSS manually, explain the [graphical CSS editor Easter egg](appearance.md#graphical-css-editor-easter-egg). Hold **Alt** while clicking **More** in Preferences to reveal **CSS Override**, then edit, save, and click **Reload**.
+
+Read [appearance.md](appearance.md) for stylesheet locations, native GTK selectors, HTML widget state classes, provider precedence, and customization examples. The bundled CSS is `data/stylesheet.css` (GResource `/com/desktop/ding/stylesheet.css`); the reported user override is `~/.config/com.desktop.ding/stylesheet-override.css`. Inspect current overrides and preserve unrelated rules. Back up before editing; check symlinks and actual configuration location. Use scoped GTK CSS rather than changing global GTK settings or packaged resources. For command-line edits, discover and verify the parameterless `reloadCSS` action, then run:
 
 ```sh
 gapplication action com.desktop.ding reloadCSS
 ```
 
 Explicitly reload after each edit or restoration; no automatic watcher is reported. Do not restart the application merely to apply CSS. Verify visible results and parsing errors where possible. GTK CSS cannot style HTML inside WebKit; use the separate widget styling reference. For Omarchy theme integration, use the active palette and reload after theme changes; ask before installing persistent theme hooks. Never claim a selector inventory is exhaustive without checking current source or GTK Inspector.
+
+## Desktop process diagnostics
+
+For resource or process questions, inspect the running scopes with `systemctl --user show 'com.desktop.ding-*.scope' -p Id -p Slice -p ControlGroup`. DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID. Backend scopes appear on demand. WebKit helpers normally share the main scope.
 
 ## Safety and verification
 

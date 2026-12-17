@@ -323,6 +323,16 @@ test('disable before initialization and late relaunch cleanup tolerate absent ma
     assert.equal(manager.launchDesktop, 0);
 });
 
+test('disable after subprocess exit but before launch resumes prevents relaunch', async () => {
+    const f = await startActiveManager();
+    const client = f.clients[0];
+    client.cancellable = null;
+    client.resolve();
+    f.manager.disable();
+    await client.promise;
+    assert.equal(f.manager.waylandClient, null);
+    assert.equal(f.sources.size, 0);
+});
 
 for (const outcome of ['resolve', 'reject']) {
     for (const replaced of [false, true]) {

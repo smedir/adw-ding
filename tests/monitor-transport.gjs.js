@@ -125,6 +125,7 @@ const {GtkWindowMonitorManager} = new Function(
 const commandProducer = new Function(
     'GLib', `return ({
     ${extractMethod('_initializeDesktopOptions')},
+    ${extractMethod('_handleLaunch')},
     ${extractMethod('_onCommandLine')}
 });`)(GLib);
 commandProducer.backend = {
@@ -132,7 +133,7 @@ commandProducer.backend = {
     component: {MonitorManager: GtkWindowMonitorManager},
 };
 let commandSnapshot;
-commandProducer.newdesktops = [{...desktopList[0]}];
+commandProducer.newdesktops = [];
 commandProducer.primaryIndex = 0;
 commandProducer._parseOptions = () => {};
 commandProducer.desktopManager = {
@@ -143,9 +144,19 @@ commandProducer.desktopManager = {
         },
     },
 };
-commandProducer._onCommandLine({}, {
-    get_arguments: () => [], get_is_remote: () => true, set_exit_status: () => {},
-});
+const forwarded = [];
+const remoteCommand = {
+    get_arguments: () => [],
+    get_is_remote: () => true,
+    set_exit_status: status => forwarded.push(status),
+    done: () => forwarded.push('done'),
+};
+commandProducer._onCommandLine({}, remoteCommand);
+assert(forwarded.join(',') === '0,done', 'forwarding process left waiting');
+assert(!commandSnapshot, 'plain relaunch replaced the live monitor layout');
+
+commandProducer.newdesktops = [{...desktopList[0]}];
+commandProducer._onCommandLine({}, remoteCommand);
 const commandGeometry = commandSnapshot.get_child_value(0).get_variant();
 
 assert(commandGeometry.recursiveUnpack()[0].width === 1920,

@@ -73,6 +73,12 @@ Preserve file identity, metadata, selection, sorting and launch trust semantics.
 
 Keep negotiation separate from reading content and performing filesystem operations. Preserve the stable accepted-drop context across asynchronous reads. Read only the representations needed for the selected route. Preserve distinctions among file references, web links, text, file bytes and unsupported content. Verify cancellation, shutdown, action negotiation, copy/move semantics and cross-monitor coordinates. Do not assume Shell drag facilities are present on other compositors.
 
+## Desktop process placement
+
+DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID.
+
+Keep slice discovery lazy in `DBusUtils.movePidToScope()`. The application starts `moveDingToSlice()` asynchronously and owns `dingScopePromise`, which resolves immediately in non-desktop mode. Await it in `newViewForInstance()` before initializing WebKit. The promise tracks the scope request, so verify actual placement with `systemctl --user show 'com.desktop.ding-*.scope' -p Id -p Slice -p ControlGroup`. Keep the `app-` prefix off scope names to avoid matching `app-.scope.d/` overrides.
+
 ## Widgets
 
 - `app/widgetManager.js`: canonical widget lifecycle, configuration, placement and pinning state.
@@ -105,6 +111,19 @@ meson compile -C build
 ```
 
 Use the repository's ESLint configuration and CI lint invocation. For an existing build directory, use the appropriate Meson reconfiguration rather than wiping it unnecessarily.
+
+### Source installation
+
+Meson defaults to extension mode. From the repository root, choose the shortcut for the requested layout.
+
+| Layout | User (`~/.local`) | System (`/usr/local` by default) |
+| --- | --- | --- |
+| Standalone app (`-Dinstall_mode=app`) | `./scripts/local_app_install.sh` | `./scripts/system_app_install.sh` |
+| Bundled GNOME extension | `./scripts/local_install.sh` | `./scripts/system_install.sh` |
+
+Both app scripts use temporary builds. Run them as the regular user. The system app script uses `sudo` for the live install, which installs `/etc/apparmor.d/adw-desktop-icons` and restarts AppArmor if active. The local app script skips AppArmor. For packaging checks, set `DESTDIR` to an absolute staging directory to avoid privilege escalation and live post-install hooks.
+
+Check `<prefix>/bin/adw-ding` and `<prefix>/share/com.desktop.ding/extension.zip`. The app scripts leave the GNOME companion ZIP packed. See `Install.md` for GNOME setup and dependencies.
 
 The application ID is `com.desktop.ding`. The project supports extension-bundled and standalone application packaging; inspect current UUIDs and staging rules rather than hardcoding assumptions. Preserve resource paths, schema installation, launcher behavior, companion extension integration and AppArmor policy. Distribution scripts cover Arch, Debian, RPM and extension bundles. Do not publish packages as part of a routine code change.
 

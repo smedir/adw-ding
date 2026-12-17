@@ -514,7 +514,9 @@ The host (WebWidgetContext) recognizes these message types from widgets:
 
 ## HtmlWidgetHostWithBackend JSON protocol
 
-Some widgets declare a backend helper via `backendSpec`. When present, `HtmlWidgetHostWithBackend` launches that helper in its own systemd scope and exchanges newline-delimited JSON objects over stdin/stdout.
+When a widget requests its native backend, `HtmlWidgetHostWithBackend` launches the helper described by `backendSpec` and exchanges newline-delimited JSON objects over stdin/stdout.
+
+In desktop mode, the host requests `com.desktop.ding-backend-<widgetId>-<instance8>.scope` using the first eight characters of the instance ID. DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`.
 
 ### Host → backend messages
 

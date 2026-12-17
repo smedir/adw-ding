@@ -94,17 +94,23 @@ The WebKit subprocesses are owned by the ding application, not by GNOME Shell, a
 
 WebKit’s multi-process architecture, combined with the platform’s sandboxing and resource confinement, allows widgets to take advantage of modern web technologies while keeping failures contained. If a widget crashes or becomes unresponsive, it affects only that widget, instead of the desktop environment.
 
-Looking ahead, this systemd-backed layout opens up even more powerful possibilities.
+### Desktop and widget process accounting
 
-Update June 2026
+DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The following example shows the graphical-session layout.
 
-The desktop app now lives in its own slice under the user.app slice, the webkit processes and the main app has its own scope under this slice, and helper backends now run in their own scopes under the main app slice, so the widget system can evolve toward tighter lifecycle control without tying everything to GNOME Shell. All process, CPU, Memory, task accounting is now independent of the Gnome Shell. Futher hard limits can now be imposed if necessary.
+```text
+app.slice
+└── app-graphical.slice
+    └── app-graphical-com.desktop.ding.slice
+        ├── com.desktop.ding-main-12345.scope
+        │   ├── DING
+        │   └── WebKit helpers
+        └── com.desktop.ding-backend-metrics-small-12345678.scope
+```
 
-<p align="center">
-  <img src="media/systemd-slice.png" alt="Desktop widgets and main application running its own scope and slice under the user.app slice, backends running in their own scopes under this main slice " width="900">
-  <br>
-  <span>Demonstrates Application, Webkit subprocesses, and backends running in their own scopes under the main application slice</span>
-</p>
+Without an active graphical slice, both scopes sit directly in `app-com.desktop.ding.slice`. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID.
+
+DING waits for the main scope request before creating the first widget WebView so WebKit helpers can inherit the main process’s cgroup. Native backends start on demand. The slice aggregates resource use separately from GNOME Shell while retaining parent resource limits. See [Debugging](DEBUGGING.md#desktop-widgets-and-processes) to verify placement.
 
 This layout makes it possible to:
 
@@ -798,7 +804,7 @@ The `prefs` key is optional; when set, it should point to a preferences HTML fil
 
 HTML widgets may opt into a helper backend started by `HtmlWidgetHostWithBackend` in its own systemd scope. Add a `backend` object to `widget.json` when you need a native companion that talks to system services, performs heavy computation, or reaches resources that WebKit cannot access directly.
 
-The backend is now launched in its own systemd scope under the main application slice.
+See [Desktop and widget process accounting](#desktop-and-widget-process-accounting) for the backend scope name and parent slice.
 
 ```json
 {

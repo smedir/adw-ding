@@ -138,6 +138,15 @@ Both `/usr` and `/usr/local` installs with the standard `share` data directory i
 
 This mode installs `adw-ding` into `<prefix>/bin` and the application into `<prefix>/share/com.desktop.ding`. It also builds `extension.zip`, a small GNOME companion extension linked to that installed application. This ZIP is different from the full extension ZIP published for extensions.gnome.org and depends on the app remaining at its configured install path.
 
+From the repository root, choose one shortcut. Both scripts build in a temporary directory and remove it on exit. They leave existing GNOME extensions in place. For GNOME desktop integration, follow [Starting on GNOME](#starting-on-gnome) after installation.
+
+| Run as your regular user | Launcher | Application directory | AppArmor |
+| --- | --- | --- | --- |
+| `./scripts/local_app_install.sh` | `~/.local/bin/adw-ding` | `~/.local/share/com.desktop.ding/` | No profile installed |
+| `./scripts/system_app_install.sh` | `/usr/local/bin/adw-ding` | `/usr/local/share/com.desktop.ding/` | Installs `/etc/apparmor.d/adw-desktop-icons` and restarts AppArmor if active |
+
+The system shortcut uses `sudo` only for installation. Neither script installs dependencies. To keep the build directory or customize the prefix, use the manual commands below instead.
+
 ### From source, for your user
 
 ```bash

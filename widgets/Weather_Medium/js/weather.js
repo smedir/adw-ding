@@ -157,20 +157,27 @@ class WeatherApp {
             this._applyAppearance();
             this._renderFromCache();
 
+            const onVisibilityChange = () => {
+                if (this._destroyed)
+                    return;
+                this._renderFromCache();
+                if (document.hidden)
+                    return;
+                // WebKit resumes paused SVGs when the view becomes visible.
+                if (this._host.reducedMotion || !this._cfg.animationsEnabled)
+                    this._els.nowIcon.querySelector('svg')?.pauseAnimations?.();
+                for (const col of this._els.fc)
+                    col.icon.querySelector('svg')?.pauseAnimations?.();
+            };
+            document.addEventListener('visibilitychange', onVisibilityChange);
+            this._teardowns.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+
             if (!this._cfg.location?.lat || !this._cfg.location?.lon) {
                 this._setStatus('Set a location in preferences.');
                 return;
             }
 
             this._restartTimer();
-
-            const onVisibilityChange = () => {
-                if (this._destroyed)
-                    return;
-                this._renderFromCache();
-            };
-            document.addEventListener('visibilitychange', onVisibilityChange);
-            this._teardowns.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));
 
             if (this._hasFreshCache()) {
                 this._setStatus(`Updated ${new Date(Number(this._cfg.cache.fetchedAt) * 1000).toLocaleTimeString()}`);
