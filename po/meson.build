@@ -1,14 +1,18 @@
 system_localedir = join_paths(datadir, 'locale')
 user_localedir = join_paths(extensions_dir, 'locale')
 
-localedir = prefix.startswith('/usr') ? system_localedir : user_localedir
+localedir = (install_extension and not prefix.startswith('/usr')) ? user_localedir : system_localedir
+
+if not install_extension
+    install_symlink('locale', install_dir: package_dir, pointing_to: localedir)
+endif
 
 proj_root = meson.project_source_root()
 po_autofill_script = proj_root / 'scripts' / 'po-autofill.mjs'
 
 node   = find_program('node', required: false)
 
-i18n.gettext (
+translations = i18n.gettext (
     meson.project_name (),
     preset: 'glib',
     install_dir: localedir

@@ -5,13 +5,13 @@ desktop_merged = i18n.merge_file(
   output: 'com.desktop.ding.desktop',
   po_dir: join_paths(meson.project_source_root(), 'po'),
   type: 'desktop',
-  install: true,
+  install: install_extension,
   install_dir: desktop_file_dir,
 )
 
-gnome.post_install(
-  update_desktop_database: true,
-)
+if install_extension
+  gnome.post_install(update_desktop_database: true)
+endif
 
 gnome.compile_resources(
   app_id + '.data',
@@ -21,7 +21,7 @@ gnome.compile_resources(
   dependencies: [ desktop_merged ],
   gresource_bundle: true,
   install: true,
-  install_dir: join_paths(extensions_dir, app_dir),
+  install_dir: join_paths(package_dir, app_dir),
 )
 
 subdir('icons')

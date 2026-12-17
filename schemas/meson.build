@@ -1,6 +1,6 @@
 schema_dir = join_paths(datadir, 'glib-2.0', 'schemas')
 
-gnome.compile_schemas()
+compiled_schemas = gnome.compile_schemas()
 
 install_data(
   'org.gnome.shell.extensions.gtk4-ding.gschema.xml',

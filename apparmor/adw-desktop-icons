@@ -1,0 +1,14 @@
+# Allow DING to create user namespaces for its sandboxed helpers.
+abi <abi/4.0>,
+include <tunables/global>
+
+@{DING_SHARE} = /usr/share /usr/local/share
+@{DING_DIR} = @{DING_SHARE}/com.desktop.ding
+@{DING_DIR} += @{DING_SHARE}/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com
+@{DING_DIR} += @{DING_SHARE}/gnome-shell/extensions/adw-ding@smedius.gitlab.com
+
+profile adw-ding @{DING_DIR}/app/adw-ding.js flags=(unconfined) {
+  userns,
+
+  include if exists <local/adw-ding>
+}
