@@ -163,7 +163,7 @@ class CssOverrideGroup extends Adw.PreferencesGroup {
         const warningLabel = new Gtk.Label();
         warningLabel.set_markup(
             `<span style="italic" foreground="red">${
-                _('Warning: This can break the extension if done incorrectly')
+                _('Warning: This can break the application if done incorrectly')
             }</span>`
         );
         this.add(warningLabel);
@@ -378,7 +378,11 @@ class AboutDialog {
         );
 
         aboutDialog.set_release_notes(
-            `<p>* Adw version 100.33 for Gnome 50, 51</p>
+            `<p>* Adw version 100.34 for Wayland and GNOME 50, 51</p>
+<ul><li>Adw-DING now runs without GNOME on Hyprland, Sway and other Wayland desktops that support Layer Shell.</li>
+<li>The launcher detects your desktop automatically. On GNOME, a lightweight companion extension connects the app to GNOME Shell.</li>
+<li>Drag and edit floating pinned widgets on Layer Shell desktops and manage global shortcuts through the desktop portal.</li></ul>
+            <p>* Adw version 100.33 for Gnome 50, 51</p>
 <ul><li>Animate icon rearrangement, margin changes, stacking and unstacking, including stack expansion and collapse and movement across monitors.</li>
 <li>Improve monitor geometry and dock updates, and prune missing files from saved layouts to prevent unbounded growth.</li>
 <li>Fix desktop refreshes, missing unstacked icons, file drops, stale folder settings and media widget artwork and counters.</li></ul>

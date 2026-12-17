@@ -2,9 +2,11 @@ Adw. Desktop Icons
 
 Libadwaita/Gtk4 port of Desktop Icons NG with multiple fixes and new features.
 
-Latest update (100.33): Icons now animate when rearranged, when margins change, and when stacking, unstacking, expanding or collapsing stacks, including moves across monitors. Improved monitor geometry and dock updates, and prevented unbounded growth of saved layouts. Fixed desktop refreshes, missing unstacked icons, file drops, stale folder settings, and media widget artwork and counters. Updated translations.
+Latest update (100.34): The standalone Adw-DING app now runs without GNOME on Hyprland, Sway and other Wayland desktops that support Layer Shell. On GNOME, the app still comes bundled with this extension.
 
-Previous update (100.32): Fixed progressive icon layout distortion during repeated dock, margin, and icon-size changes while preserving deliberate moves and arrangements. Improved icon placement across monitor and resolution changes and on crowded desktops.
+Previous update (100.33): Icons now animate when rearranged, when margins change, and when stacking, unstacking, expanding or collapsing stacks, including moves across monitors. Improved monitor geometry and dock updates, and prevented unbounded growth of saved layouts. Fixed desktop refreshes, missing unstacked icons, file drops, stale folder settings, and media widget artwork and counters. Updated translations.
+
+Earlier update (100.32): Fixed progressive icon layout distortion during repeated dock, margin, and icon-size changes while preserving deliberate moves and arrangements. Improved icon placement across monitor and resolution changes and on crowded desktops.
 
 Earlier update (100.31): The new Layout Manager remembers icon and widget positions for each monitor configuration and restores them when that configuration returns. It adapts arrangements when monitors, resolutions, grid sizes, or margins change, preserving spatial relationships where possible. Individual icon positions are retained in stacks, and pinned widget positions are preserved. Weather preferences and translations have also been updated.
 

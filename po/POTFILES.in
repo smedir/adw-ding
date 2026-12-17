@@ -6,6 +6,7 @@ app/askRenamePopup.js
 app/autoAr.js
 app/clipboardManager.js
 app/contentReader.js
+app/desktopBackend.js
 app/desktopDropOperations.js
 app/desktopFileIcon.js
 app/desktopFolderMonitor.js
@@ -14,12 +15,18 @@ app/desktopIconFactory.js
 app/desktopIconItem.js
 app/desktopManager.js
 app/desktopMenu.js
+app/displayGrid.js
 app/dragManager.js
 app/dropSession.js
 app/enums.js
 app/fileItemIcon.js
 app/fileItemMenu.js
+app/gnomeDesktopHost.js
 app/gnomeShellDragDrop.js
+app/gridActorLayers.js
+app/gridContent.js
+app/gridContentModes.js
+app/monitorManager.js
 app/pinnedWindowManager.js
 app/preferences.js
 app/layoutManager.js
@@ -32,6 +39,7 @@ app/symLinkIcon.js
 app/templatesScriptsManager.js
 app/thumbnails.js
 app/volumeIcon.js
+app/windowHost.js
 app/windowManager.js
 app/widgetApi.js
 app/widgetManager.js

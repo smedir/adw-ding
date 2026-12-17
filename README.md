@@ -1,11 +1,23 @@
 #  adw-ding Desktop Icons application
 
-
-<p style="text-align: center;">
-    <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/" style="margin-left: 20px">
-        <img src="media/Screenshot7.png" width="800px"/>
-    </a>
-</p>
+<table>
+  <tr>
+    <th width="50%">GNOME Desktop</th>
+    <th width="50%">Hyprland Desktop</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/">
+        <img src="media/Screenshot7.png" alt="GNOME Desktop" width="100%" style="aspect-ratio: 16/10; object-fit: contain;">
+      </a>
+    </td>
+    <td width="50%">
+      <a href="media/HyprlandDesktop.png">
+        <img src="media/HyprlandDesktop.png" alt="Hyprland Desktop" width="100%" style="aspect-ratio: 16/10; object-fit: contain;">
+      </a>
+    </td>
+  </tr>
+</table>
 
 ## What is it?
 
