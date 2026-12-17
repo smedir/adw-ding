@@ -2,7 +2,7 @@
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
-const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
+const [, sourceBytes] = Gio.File.new_for_path('app/displayGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const methodSource = ['applyIconPlacement'].map(name => {
@@ -24,7 +24,7 @@ const desktop = {
     ...gridMethods, index: 0, _desktopIndex: 0,
     _monitor: 5, elementSpacing: 2,
     _fileItems: new Map(), gridGlobalRectangle: {x: 500, y: 300},
-    _container: {
+    iconContainer: {
         put(item, x, y) {
             renderedPositions.set(item, [x, y]);
         },

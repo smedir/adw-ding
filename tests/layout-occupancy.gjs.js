@@ -20,7 +20,7 @@ for (const gridIndex of [0, 1]) {
     manager.resetGridOccupancy(gridIndex);
 }
 
-const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
+const [, sourceBytes] = Gio.File.new_for_path('app/displayGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const methodNames = [
@@ -81,7 +81,7 @@ for (const [localX, localY] of [[0, 0], [50, 0], [0, 50], [50, 50]]) {
 
     let removedActor = false;
     grid._fileItems.set(firstItem, [localX, localY]);
-    grid._container = {
+    grid.iconContainer = {
         remove: actor => {
             assert(actor === firstItem.container, 'Wrong actor removed');
             assert(manager.isCellEmpty(0, 0, 0),

@@ -1119,7 +1119,7 @@ const DesktopBackgroundMenu = class {
         this._createDesktopBackgroundGioMenu();
         this.popupmenu =
             Gtk.PopoverMenu.new_from_model(this.desktopBackgroundGioMenu);
-        this.popupmenu.set_parent(grid._container);
+        this.popupmenu.set_parent(grid.iconContainer);
         const menuLocation = new Gdk.Rectangle({x, y, width: 1, height: 1});
         this.popupmenu.set_pointing_to(menuLocation);
         const menuGtkPosition = grid.getIntelligentPosition(menuLocation);
