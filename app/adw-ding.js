@@ -207,13 +207,26 @@ const adWDingApp = GObject.registerClass(
             return 0;
         }
 
+        _getProgramVersion() {
+            try {
+                const path = GLib.build_filenamev([this.extensionDir, 'metadata.json']);
+                const [, contents] = GLib.file_get_contents(path);
+                const version = JSON.parse(new TextDecoder().decode(contents))['version-name'];
+                if (typeof version === 'string' && version.trim())
+                    return version;
+            } catch (e) {
+                logError(e);
+            }
+            return 'Testing';
+        }
+
         _finishStartUp(app) {
             this.Data = {
                 'codePath': this.codePath,
                 'extensionPath': this.extensionDir,
                 Enums,
                 'gnomeversion': this.gnomeversion,
-                'programversion': this.programversion,
+                'programversion': this._getProgramVersion(),
                 'uuid': this.uuid,
                 'mainApp': app,
             };
@@ -322,7 +335,6 @@ const adWDingApp = GObject.registerClass(
             this.showHelp = false;
             this.gnomeversion = 40;
             this.primaryIndex = 0;
-            this.programversion = 'Testing';
             this.uuid = 'testing@gtk4-ding';
             this.desktops = [];
             this.desktopVariants = [];
@@ -384,8 +396,8 @@ const adWDingApp = GObject.registerClass(
                     short_name: 'v',
                     flags: 0,
                     arg: GLib.OptionArg.STRING,
-                    arg_data: value => (this.programversion = value),
-                    description: 'Set the version shown in DING preferences.',
+                    arg_data: () => {},
+                    description: 'Ignored. Accepted for compatibility with the GNOME extension.',
                     arg_description: 'VERSION',
                 },
                 {

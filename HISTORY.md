@@ -1,4 +1,20 @@
 # History of versions #
+* Adw Version 100.34 for Wayland, Gnome 50, 51
+  * Complete refactor into several components that support-
+  * Runing Adw-DING as a standalone desktop on Wayland compositors that support GTK4 Layer Shell. The `adw-ding` launcher detects the desktop environment automatically. This allows running the application with graphical desktop on hyprland and sway. (Sundeep Mediratta)
+  * Move all possible functionality from extension to application, the extension remain a thin shim to integrate with gnome.
+  * On GNOME, launch the installed application from the extension when available. Starting the application directly can offer install instructions to enable the bundled extension. On gnome it simply enables the extension to start the app. (Sundeep Mediratta)
+  * Add separate application and extension packages for Debian, RPM-based distributions and Arch Linux, along with local and system-wide application install scripts. (Sundeep Mediratta)
+  * Support floating pinned widgets on layer-shell desktops, with drag previews, HTML drag handles and editing above application windows. (Sundeep Mediratta)
+  * Manage global keyboard shortcuts through the desktop portal to support all wayland desktops including Gnome and hide GNOME-specific menu items on other desktops. (Sundeep Mediratta)
+  * Group the application and widget backends in a updated dedicated systemd slice respecting app-graphical Cgroup namespace on newer distributions.
+  * Refactor class definitions so codebase-mcp-bin can index missing classes completely.
+  * Write skills.md files and include with app offering instructions for starting application, extension, control, changing appearance with CSS of the running applicaton and troubleshooting for AI agents.
+  * Write comprehensive skill.md files for AI agents to help debug, extend and help developers imporve the application and expand widget ecosystem.
+  * Prevent the application from relaunching after extension shutdown. (Sundeep Mediratta)
+  * Fix- keep paused weather icons from reanimating when widgets become visible again. (Sundeep Mediratta)
+  * Update translations through Weblate. (Weblate authors)
+
 * Adw Version 100.33 for Gnome 50, 51
  * Animation improvements, including icon animation on margin changes, re-arrangement, stacking, unstacking and stack expansion/contraction. (Sundeep Mediratta)
  * Cross monitor icon animation. (Sundeep Mediratta)
