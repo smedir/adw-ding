@@ -15,66 +15,38 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {GObject, Gtk, GLib} from '../dependencies/gi.js';
+import {Gtk, GLib} from '../dependencies/gi.js';
+import {DesktopActorLayer} from '../dependencies/localFiles.js';
 
 export {GridContent};
-
-const DesktopActorLayer = GObject.registerClass(
-class DesktopActorLayer extends Gtk.Fixed {
-    setDrawingSuppressed(suppressed) {
-        this._drawingSuppressed = suppressed;
-        this.queue_draw();
-    }
-
-    vfunc_snapshot(snapshot) {
-        // Let GTK snapshot the live children without drawing them on screen.
-        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
-
-        super.vfunc_snapshot(target);
-    }
-});
 
 // Shared GTK content tree. Geometry calculations and placement stay with
 // DesktopGrid; window configuration and presentation stay with the host.
 class GridContent {
-    constructor(width, height) {
-        this.actorLayer = new DesktopActorLayer();
-        this.actorLayer.set_size_request(width, height);
+    constructor(actorLayer = new DesktopActorLayer()) {
+        this.actorLayer = actorLayer;
 
         this.iconContainer = new Gtk.Fixed();
         this.iconContext = this.iconContainer.get_style_context();
-        this.iconContainer.set_size_request(width, height);
         this.iconContext.add_class('unhighlightdroptarget');
-        this.actorLayer.put(this.iconContainer, 0, 0);
+        this.actorLayer.addLayer(this.iconContainer);
 
         this.overlay = new Gtk.Overlay();
         this.overlay.set_hexpand(true);
         this.overlay.set_vexpand(true);
-        this.overlay.set_size_request(width, height);
         this.overlay.set_child(this.actorLayer);
     }
 
-    applyGeometry({windowWidth, windowHeight, gridWidth, gridHeight, margins}) {
-        // Apply one completed geometry to every registered layer. The overlay
-        // retains its initial size request, matching the existing behavior.
-        this.iconContainer.set_size_request(windowWidth, windowHeight);
-        this.actorLayer.set_size_request(windowWidth, windowHeight);
+    applyGeometry({margins}) {
         this.setMargins(this.iconContainer, margins);
-
-        if (this._drawingLayer) {
-            this._drawingLayer.set_size_request(windowWidth, windowHeight);
+        if (this._drawingLayer)
             this.setMargins(this._drawingLayer, margins);
-        }
-
-        if (this.widgetContainer) {
-            this.widgetContainer.set_size_request(gridWidth, gridHeight);
+        if (this.widgetContainer)
             this.setMargins(this.widgetContainer, margins);
-        }
     }
 
-    addDrawingLayer(layer, width, height, margins) {
+    addDrawingLayer(layer, {margins}) {
         this._drawingLayer = layer;
-        layer.set_size_request(width, height);
         this.setMargins(layer, margins);
         this.overlay.add_overlay(layer);
         layer.set_can_target(false);
@@ -83,7 +55,7 @@ class GridContent {
 
     createWidgetLayer() {
         this.widgetContainer = new Gtk.Fixed();
-        this.actorLayer.put(this.widgetContainer, 0, 0);
+        this.actorLayer.addLayer(this.widgetContainer);
         this.widgetContainer.set_name('widget-container');
         this.widgetContainer.set_focusable(true);
         return this.widgetContainer;

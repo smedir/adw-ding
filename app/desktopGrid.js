@@ -18,86 +18,29 @@
  */
 import {GObject, Gtk, Gdk, GLib, Gio, Graphene, Gsk, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
-import {DisplayGrid} from '../dependencies/localFiles.js';
+
+import {DisplayGrid, GridOverlay} from '../dependencies/localFiles.js';
 
 export {DesktopGrid};
-
-const GridOverlay = GObject.registerClass(
-class GridOverlay extends Gtk.Widget {
-    constructor(grid) {
-        super({can_target: false});
-        this._grid = grid;
-
-        this.connect('unmap', () => {
-            this._snapshotReadyPromiseResolve?.(false);
-        });
-    }
-
-    waitForNextSnapshot() {
-        if (!this.get_mapped())
-            return Promise.resolve(false);
-
-        if (this._snapshotReadyPromiseResolve)
-            return this._snapshotReadyPromise;
-
-        // A covered window may miss the frame. Let the relayout continue.
-        const timeout = GLib.timeout_source_new(250);
-
-        this._snapshotReadyPromise = new Promise(resolve => {
-            this._snapshotReadyPromiseResolve = resolve;
-        }).finally(() => {
-            this._snapshotReadyPromiseResolve = null;
-            timeout.destroy();
-        });
-
-        timeout.set_callback(() => {
-            this._snapshotReadyPromiseResolve?.(false);
-            return GLib.SOURCE_REMOVE;
-        });
-
-        timeout.attach(null);
-
-        this.queue_draw();
-        return this._snapshotReadyPromise;
-    }
-
-    vfunc_snapshot(snapshot) {
-        const width = this.get_allocated_width();
-        const height = this.get_allocated_height();
-
-        if (width <= 0 || height <= 0)
-            return;
-
-        this._grid._doDrawOnGrid(snapshot);
-
-        // Ensure this widget contributes a node so the frame overwrites stale content.
-        const rect = new Graphene.Rect();
-        rect.init(0, 0, 1, 1);
-        snapshot.append_color(
-            new Gdk.RGBA({red: 0, green: 0, blue: 0, alpha: 0.001}),
-            rect
-        );
-
-        this._snapshotReadyPromiseResolve?.(true);
-    }
-});
 
 const DrawGrid =  class extends DisplayGrid {
     constructor(params) {
         super(params);
 
         this._drawArea = new GridOverlay(this);
-        this._content.addDrawingLayer(
-            this._drawArea, this._windowWidth, this._windowHeight,
-            this._getGridMargins()
-        );
+        this._content.addDrawingLayer(this._drawArea, {
+            windowWidth: this._windowWidth,
+            windowHeight: this._windowHeight,
+            margins: this._getGridMargins(),
+        });
     }
 
     // Functions for drawing on the grid
 
     highLightGridAt(x, y) {
         const globalCoordinates = false;
-        const selected = this.getCoordinatesOfGridContaining(x, y, globalCoordinates);
+        const selected = this
+            .getCoordinatesOfGridContaining(x, y, globalCoordinates);
         this._selectedList = [selected];
         this.updateOverlay();
     }
@@ -1657,9 +1600,9 @@ const DesktopGrid = class extends WidgetGrid {
         super.destroy();
     }
 
-    resizeWindow() {
+    resizeWindow(options) {
         this._cancelPendingWindowRelayout();
-        super.resizeWindow();
+        super.resizeWindow(options);
     }
 
     _setWidgetContainerLayer(onTop) {
@@ -2099,7 +2042,9 @@ const DesktopGrid = class extends WidgetGrid {
         if (this._freezeDesktop || !this._content.overlay.get_mapped())
             return;
 
-        const snapshot = await this._captureSnapshotPaintable(this._window);
+        const snapshot = await this._captureSnapshotPaintable(
+            this._content.actorLayer
+        );
 
         this._freezeDesktop = true;
         this._resetSnapshotTransform();

@@ -17,7 +17,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 import {Gtk, Gdk, Graphene} from '../dependencies/gi.js';
-import {GnomeDesktopHost, TestWindowHost, GridContent} from '../dependencies/localFiles.js';
 
 export {DisplayGrid};
 
@@ -27,7 +26,8 @@ const DisplayGrid = class {
             desktopManager,
             desktopName,
             desktopDescription,
-            asDesktop,
+            gridMode,
+            onGeometryChanged,
             hidden = false,
             desktopIndex = 0,
         } = params;
@@ -52,24 +52,27 @@ const DisplayGrid = class {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
 
-        if (asDesktop) {
-            this._host = new GnomeDesktopHost({
-                application: desktopManager.mainApp,
-                x: this._x,
-                y: this._y,
-                width: this._windowWidth,
-                height: this._windowHeight,
-            });
-        } else {
-            this._host = new TestWindowHost({
-                application: desktopManager.mainApp,
-                title: desktopName,
-                onClose: () => desktopManager.terminateProgram(),
-            });
-        }
-        this._window = this._host.window;
+        const {Host, Content} = gridMode;
 
-        this._content = new GridContent(this._windowWidth, this._windowHeight);
+        this._host = new Host({
+            application: desktopManager.mainApp,
+            title: desktopName,
+            x: this._x,
+            y: this._y,
+            width: this._windowWidth,
+            height: this._windowHeight,
+            onClose: () => desktopManager.terminateProgram(),
+        });
+
+        this._window = this._host.window;
+        this._content = new Content({
+            width: this._windowWidth,
+            height: this._windowHeight,
+            onGeometryChanged: allocation => {
+                if (!this._destroying)
+                    onGeometryChanged?.(this, allocation);
+            },
+        });
         this._window.set_child(this._content.overlay);
 
         this.gridGlobalRectangle = new Gdk.Rectangle();
@@ -147,14 +150,16 @@ const DisplayGrid = class {
         this.windowGlobalRectangle.height = this._windowHeight;
     }
 
-    resizeWindow() {
+    resizeWindow({requestWindowResize = true} = {}) {
         this._updateWindowGeometry();
-        this._host.resize({
-            x: this._x,
-            y: this._y,
-            width: this._windowWidth,
-            height: this._windowHeight,
-        });
+        if (requestWindowResize) {
+            this._host.resize({
+                x: this._x,
+                y: this._y,
+                width: this._windowWidth,
+                height: this._windowHeight,
+            });
+        }
         this.scale = this._window.get_scale_factor();
     }
 
@@ -272,6 +277,7 @@ const DisplayGrid = class {
 
     destroy() {
         this._destroying = true;
+        this._content.destroy?.();
         this._host.destroy();
         this._desktopManager.layoutManager
             .removeGridGeometry(this._desktopIndex);

@@ -44,6 +44,10 @@ class Widget {
         this.name = value;
     }
 
+    get_name() {
+        return this.name ?? 'GtkApplicationWindow';
+    }
+
     set_title(value) {
         this.title = value;
     }
@@ -185,25 +189,26 @@ const GnomeDesktopHost = vm.runInNewContext(
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nGnomeDesktopHost`,
     {Gtk, _: text => text});
-const TestWindowHost = vm.runInNewContext(
-    `${source('testWindowHost.js')
+const {WindowHost, TestWindowHost} = vm.runInNewContext(
+    `${source('windowHost.js')
     .replace(/^import .*;$/gm, '')
-    .replace(/^export .*;$/gm, '')}\nTestWindowHost`,
+    .replace(/^export .*;$/gm, '')}\n({WindowHost, TestWindowHost})`,
     {Gtk, _: text => text});
-const GridContent = vm.runInNewContext(
-    `${source('gridContent.js')
+const gridSource = source('desktopGrid.js');
+const contentSource = source('gridContent.js');
+const {GridContent, ExplicitGridContent} = vm.runInNewContext(
+    `${(source('gridActorLayers.js').split('// A viewport')[0] + contentSource + source('gridContentModes.js'))
     .replace(/^import .*;$/gm, '')
-    .replace(/^export .*;$/gm, '')}\nGridContent`,
+    .replace(/^export .*;$/gm, '')}\n({GridContent, ExplicitGridContent})`,
     {
         Gtk, GObject: {registerClass: klass => klass},
         GLib: {SOURCE_REMOVE: false, SOURCE_CONTINUE: true},
     });
-const gridSource = source('desktopGrid.js');
 const DisplayGrid = vm.runInNewContext(
     `${source('displayGrid.js')
     .replace(/^import .*;$/gm, '')
     .replace(/^export .*;$/gm, '')}\nDisplayGrid`, {
-        Gtk, GnomeDesktopHost, TestWindowHost, GridContent,
+        Gtk,
         Gdk: {Rectangle: class {}}, _: text => text,
     });
 
@@ -215,7 +220,8 @@ class Grid extends DisplayGrid {
 }
 
 const DrawingGrid = vm.runInNewContext(
-    `${gridSource.slice(gridSource.indexOf('const GridOverlay ='),
+    `${source('gridActorLayers.js').slice(source('gridActorLayers.js').indexOf('const GridOverlay ='))}
+${gridSource.slice(gridSource.indexOf('const DrawGrid ='),
         gridSource.indexOf('const ControlGrid ='))}\nDrawGrid`, {
         DisplayGrid: Grid, Gtk, GObject: {registerClass: klass => klass},
     });
@@ -241,7 +247,11 @@ function fixture(asDesktop, hidden = false, GridClass = Grid) {
     };
     const grid = new GridClass({
         desktopManager, desktopName: 'Initial title',
-        desktopDescription: geometry, asDesktop, hidden, desktopIndex: 1,
+        desktopDescription: geometry, hidden, desktopIndex: 1,
+        gridMode: {
+            Host: asDesktop ? GnomeDesktopHost : TestWindowHost,
+            Content: ExplicitGridContent,
+        },
     });
     return {
         grid, window: grid.getWindow(), geometry, removed,
@@ -293,7 +303,8 @@ for (const asDesktop of [true, false]) {
         });
         grid.resizeWindow();
         assert.deepEqual(window.defaultSize, [1800, 1000]);
-        assert.deepEqual(window.minimumSize, [1800, 1000]);
+        assert.deepEqual(window.minimumSize,
+            asDesktop ? [1800, 1000] : undefined);
         assert.equal(window.title, asDesktop
             ? '@!-900,200;BDHF' : 'Initial title');
         assert.equal(grid.name, 'Initial title');
@@ -311,9 +322,9 @@ for (const asDesktop of [true, false]) {
     });
 }
 
-test('test window retains its original unconfigured initial size and mapping result', () => {
+test('test window requests an initial size without a minimum', () => {
     const {grid, window} = fixture(false);
-    assert.equal(window.defaultSize, undefined);
+    assert.deepEqual(window.defaultSize, [1280, 720]);
     assert.equal(window.minimumSize, undefined);
     assert.equal(window.maximized, undefined);
     assert.equal(window.name, 'testwindow');
@@ -408,7 +419,7 @@ test('drawing layer attaches once above icons and does not intercept input', () 
 });
 
 test('drawing size and margins update together after grid geometry is computed', () => {
-    const {grid, window, geometry} = fixture(false, false, DrawingGrid);
+    const {grid, window, geometry} = fixture(true, false, DrawingGrid);
     grid._drawArea.direction = Gtk.TextDirection.RTL;
     grid.updateGridDescription({
         ...geometry, width: 1800, height: 1000, mutterLayoutMode: 1,
@@ -543,4 +554,41 @@ test('widget layer toggles preserve stacking, input policy, focus, and notificat
     assert.deepEqual(events, ['clear-widget-selection',
         ['app.lowerWidgetLayer'], [1, false]]);
     assert.equal(window.presentCount, 1);
+});
+
+
+test('normal and test hosts restore their own appearance after repeated errors', () => {
+    for (const Host of [WindowHost, TestWindowHost]) {
+        const host = new Host({application: {}, title: 'Window', onClose() {}});
+        const initialName = host.window.get_name();
+        assert.equal(initialName, Host === TestWindowHost
+            ? 'testwindow' : 'GtkApplicationWindow');
+        host.setErrorState();
+        host.setErrorState();
+        assert.equal(host.window.get_name(), 'errorstate');
+        host.unsetErrorState();
+        assert.equal(host.window.get_name(), initialName);
+        host.unsetErrorState();
+        assert.equal(host.window.get_name(), initialName);
+    }
+});
+
+
+test('shared content does not impose externally supplied minimum dimensions', () => {
+    const content = new GridContent();
+    const drawing = new Widget();
+    const widgets = content.createWidgetLayer();
+    const geometry = {
+        windowWidth: 1280, windowHeight: 720, gridWidth: 1200, gridHeight: 600,
+        margins: {top: 10, bottom: 20, left: 30, right: 40},
+    };
+    content.addDrawingLayer(drawing, geometry);
+    content.applyGeometry(geometry);
+    for (const layer of [content.actorLayer, content.iconContainer,
+        content.overlay, drawing, widgets])
+        assert.equal(layer.minimumSize, undefined);
+    for (const layer of [content.iconContainer, drawing, widgets]) {
+        assert.equal(layer.margin_top, 10);
+        assert.equal(layer.margin_end, 40);
+    }
 });

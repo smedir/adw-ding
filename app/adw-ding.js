@@ -27,6 +27,10 @@ import {
     DBusUtils,
     DesktopIconsUtil,
     DesktopManager,
+    GnomeDesktopHost,
+    TestWindowHost,
+    ExplicitGridContent,
+    AllocatedGridContent,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
@@ -220,13 +224,20 @@ const adWDingApp = GObject.registerClass(
         _onActivate() {
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
+                const gridMode = {
+                    Host: this.asDesktop ? GnomeDesktopHost : TestWindowHost,
+                    Content: this.asDesktop
+                        ? ExplicitGridContent : AllocatedGridContent,
+                };
+
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,
                     this.Utils,
                     this.desktops,
                     this.codePath,
                     this.asDesktop,
-                    this.primaryIndex
+                    this.primaryIndex,
+                    gridMode
                 );
             }
         }
@@ -445,8 +456,11 @@ const adWDingApp = GObject.registerClass(
                 this._parseDesktopData(data);
             }
 
-            this.newdesktops.forEach(d =>
-                (d.primaryMonitor = this.primaryIndex));
+            this.newdesktops.forEach(d => {
+                d.primaryMonitor = this.primaryIndex;
+                if (!this.asDesktop)
+                    d.mutterLayoutMode ??= 1;
+            });
 
             this.newDesktopsVariants = this.newdesktops.map(d => {
                 return new GLib.Variant('a{sd}', {

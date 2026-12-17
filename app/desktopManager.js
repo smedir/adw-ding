@@ -43,7 +43,9 @@ import {LayoutManager} from './layoutManager.js';
 export {DesktopManager};
 
 const DesktopManager = class {
-    constructor(Data, Utils, desktopList, codePath, asDesktop, primaryIndex) {
+    constructor(
+        Data, Utils, desktopList, codePath, asDesktop, primaryIndex, gridMode
+    ) {
         // Inherit
         this.mainApp = Data.mainApp;
         this.codePath = codePath;
@@ -81,7 +83,8 @@ const DesktopManager = class {
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
             asDesktop,
-            primaryIndex
+            primaryIndex,
+            gridMode
         );
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
 
@@ -198,8 +201,10 @@ const DesktopManager = class {
         const windowscreated = new Promise(resolve => {
             this.windowsPromiseResolve = resolve;
             this.windowManager.createGridWindows().catch(e => logError(e));
-            // If this desktop List is null, ask for a new one
-            this.windowManager.requestGeometryUpdate();
+            // GNOME supplies geometry through the extension. Ordinary
+            // windows report their own allocation after mapping.
+            if (this._asDesktop)
+                this.windowManager.requestGeometryUpdate();
         });
 
         // Monitor is attached, windows are created with proper geometry
@@ -596,6 +601,14 @@ const DesktopManager = class {
     }
 
     async redisplayDesktop(layoutRequest) {
+        // This reference stays set until startup placement is ready, even
+        // after the window-mapping promise resolves. Apply initial content
+        // size corrections without a resize animation; startup owns the fade.
+        if (this.windowsPromiseResolve) {
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            return;
+        }
+
         const {marginsChanged, monitorschanged} = layoutRequest.operationFlags;
         const {changes} = layoutRequest.geometryTransition;
 
@@ -640,7 +653,8 @@ const DesktopManager = class {
         this.clearAllLayersFromGrids(layoutRequest);
 
         this.windowManager.resizeExistingGrids(
-            layoutRequest.geometryTransition.changes
+            layoutRequest.geometryTransition.changes,
+            layoutRequest.operationFlags
         );
 
         return this.applyDesktopLayoutChange(layoutRequest);

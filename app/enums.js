@@ -214,7 +214,7 @@ export const DESKTOP_BOUNCE_DURATION_MS = 600;
 // From 0 (snappiest) to 1 (softest). Higher values lower spring stiffness.
 export const DESKTOP_BOUNCE_SOFTNESS = 0.915;
 // Give the monitor time to show a picture again after switching modes.
-export const DESKTOP_RESOLUTION_BOUNCE_DELAY_MS = 3000;
+export const DESKTOP_RESOLUTION_BOUNCE_DELAY_MS = 500;
 export const DESKTOP_FADE_IN_DURATION_MS = 400;
 export const DESKTOP_FADE_OUT_DURATION_MS = 160;
 export const DESKTOP_MARGIN_COALESCE_MS = 450;
