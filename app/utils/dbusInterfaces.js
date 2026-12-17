@@ -17,6 +17,33 @@
 export {DBusInterfaces};
 
 const DBusInterfaces = {
+    'org.freedesktop.portal.GlobalShortcuts': `<node>
+      <interface name="org.freedesktop.portal.GlobalShortcuts">
+        <property name="version" type="u" access="read"/>
+        <method name="CreateSession">
+          <arg type="a{sv}" direction="in"/>
+          <arg type="o" direction="out"/>
+        </method>
+        <method name="BindShortcuts">
+          <arg type="o" direction="in"/>
+          <arg type="a(sa{sv})" direction="in"/>
+          <arg type="s" direction="in"/>
+          <arg type="a{sv}" direction="in"/>
+          <arg type="o" direction="out"/>
+        </method>
+        <method name="ListShortcuts">
+          <arg type="o" direction="in"/>
+          <arg type="a{sv}" direction="in"/>
+          <arg type="o" direction="out"/>
+        </method>
+        <method name="ConfigureShortcuts">
+          <arg type="o" direction="in"/>
+          <arg type="s" direction="in"/>
+          <arg type="a{sv}" direction="in"/>
+        </method>
+      </interface>
+    </node>`,
+
     // net.haddes.SwitcherooControl
     'net.hadess.SwitcherooControl': `<node>
     <interface name="net.hadess.SwitcherooControl">

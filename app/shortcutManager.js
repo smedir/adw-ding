@@ -18,7 +18,6 @@
 import {Adw, Gdk, Gio, GLib, GObject, Gtk, Pango} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {DefaultShortcuts} from '../dependencies/localFiles.js';
-import {GlobalShortcuts} from '../dependencies/localFiles.js';
 
 export {ShortcutManager};
 
@@ -357,65 +356,156 @@ class LocalShortcutEditor extends Adw.PreferencesGroup {
     }
 });
 
-const GlobalShortcutEditor = GObject.registerClass(
-    class GlobalShortcutEditor extends Adw.PreferencesGroup {
-        constructor(params = {}) {
-            super({});
-            this._shortcutManager = params.manager;
-            this._actionMap = this._shortcutManager._mainApp;
-            this._globalShortcuts = this._shortcutManager._globalShortcuts;
+const PortalShortcutEditor = GObject.registerClass(
+    class PortalShortcutEditor extends Adw.PreferencesGroup {
+        constructor(manager) {
+            super({title: _('Global Shortcuts')});
+            this._manager = manager;
+
+            const appId = manager._mainApp.get_application_id();
             this._rows = [];
-
-            this.readaccel =
-                this._shortcutManager.readGlobalActionShortcut
-                .bind(this._shortcutManager);
-
-            this.writeaccel =
-                this._shortcutManager.writeGlobalActionShortcut
-                .bind(this._shortcutManager);
-
-            this.set_title(_('Global Shortcuts'));
-            this.set_description(_('System Keyboard Shortcuts'));
-            this._addGlobalShortcuts();
-        }
-
-        _addGlobalShortcuts() {
-            if (!this._actionMap)
-                return;
-
-            const actions =
-                this._actionMap.list_actions()
-                .sort((a, b) => {
-                    return a
-                    .localeCompare(
-                        b,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    );
-                });
-
-            for (const action of actions) {
-                if (!this._globalShortcuts[action]?.Global)
+            for (const [id, info] of Object.entries(DefaultShortcuts)) {
+                if (!info.Global)
                     continue;
 
-                const actionRow =
-                    new EditableShortcutRow({
-                        'actionname': action,
-                        'actionmap': this._actionMap,
-                        'readaccel': this.readaccel.bind(this),
-                        'writeaccel': this.writeaccel.bind(this),
-                    });
+                const row = new Adw.ActionRow({
+                    title: info.Hint, use_markup: false,
+                });
 
-                this.add(actionRow);
-                this._rows.push(actionRow);
+                row.set_tooltip_text(`${appId}:${id}`);
+                this.add(row);
+                this._rows.push([id, row]);
             }
+
+            this._configure = new Adw.ActionRow({activatable: true});
+
+            this._infoIcon = Gtk.Image.new_from_icon_name(
+                'dialog-information-symbolic'
+            );
+
+            this._configure.add_suffix(this._infoIcon);
+
+            this._configure.connect('activated', () => {
+                const portal = this._manager.portal;
+                if (portal.status === 'ready' && !portal.canConfigure)
+                    this._showConfigurationInformation();
+                else
+                    this._manager.configurePortalShortcuts();
+            });
+
+            this.add(this._configure);
+            this.update();
+        }
+
+        _showConfigurationInformation() {
+            const appId = this._manager._mainApp.get_application_id();
+
+            const instructions = _(
+                'Use your desktop’s keyboard shortcut settings to find ' +
+                'these shortcuts by name or application ID. If your desktop ' +
+                'uses a configuration file, use the application and action ' +
+                'IDs below.'
+            );
+
+            const content = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 12,
+            });
+
+            content.append(new Gtk.Label({
+                label: instructions, wrap: true, max_width_chars: 48,
+                xalign: 0,
+            }));
+
+            const application = new Gtk.Label({
+                label: appId, selectable: true, xalign: 0,
+            });
+
+            application.add_css_class('monospace');
+            content.append(application);
+
+            const actions = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 8,
+            });
+
+            for (const [id, row] of this._rows) {
+                const action = new Gtk.Label({
+                    label: row.get_title(), wrap: true, xalign: 0,
+                });
+
+                const actionId = new Gtk.Label({
+                    label: id, selectable: true, xalign: 0,
+                });
+
+                actionId.add_css_class('monospace');
+
+                const entry = new Gtk.Box({
+                    orientation: Gtk.Orientation.VERTICAL,
+                });
+
+                entry.append(action);
+                entry.append(actionId);
+                actions.append(entry);
+            }
+
+            content.append(new Gtk.ScrolledWindow({
+                hscrollbar_policy: Gtk.PolicyType.NEVER,
+                max_content_height: 240,
+                propagate_natural_height: true,
+                child: actions,
+            }));
+
+            const popover = new Gtk.Popover({child: content});
+            popover.set_parent(this._configure);
+            popover.connect('closed', () => popover.unparent());
+            popover.popup();
         }
 
         update() {
-            this._rows.forEach(row => row.updateRow());
+            const portal = this._manager.portal;
+            const status = portal?.status;
+            const registered = status === 'ready';
+            const registering = status === 'waiting' || status === 'starting';
+            let description = _('Global shortcuts unavailable');
+            if (registered)
+                description = _('Registered with the desktop portal');
+            else if (registering)
+                description = _('Registering global shortcuts…');
+
+            this.set_description(description);
+            for (const [id, row] of this._rows) {
+                let subtitle = '';
+                if (registered) {
+                    const assignment = portal.assignments.get(id);
+
+                    subtitle = assignment?.trigger_description ||
+                        _('No keybinding reported');
+                } else if (!registering) {
+                    subtitle = _('Not registered');
+                }
+
+                row.set_subtitle(subtitle);
+            }
+
+            if (!portal) {
+                this._configure.set_visible(false);
+                return;
+            }
+
+            const showInformation = registered && !portal.canConfigure;
+            let title = _('Retry Setup');
+            if (portal.canConfigure)
+                title = _('Configure Global Shortcuts');
+            else if (showInformation)
+                title = _('Configuration Information');
+
+            this._configure.set_title(title);
+            this._infoIcon.set_visible(showInformation);
+
+            this._configure.set_visible(
+                showInformation || portal.canConfigure || portal.canRetry
+            );
         }
     }
 );
@@ -425,7 +515,6 @@ const ShortcutManager = class {
         this._desktopManager = desktopManager;
         this._desktopSettings = desktopManager.Prefs.desktopSettings;
         this._mainApp = desktopManager.mainApp;
-        this._globalShortcuts = GlobalShortcuts;
         this._localShortcuts = DefaultShortcuts;
         this._overRideMap = new Map();
         this._initializeOurShortcuts();
@@ -439,8 +528,140 @@ const ShortcutManager = class {
             'action-enabled-changed',
             (_app, name, _enabled) => this._setAccel(name)
         );
-        // Global shortcuts are automatically monitored and set by the
-        // extension from settings
+        this._migrateGlobalShortcutOverrides();
+        this._startPortalShortcuts();
+        if (this.portal)
+            this._mainApp.connect('shutdown', () => this.portal.stop());
+    }
+
+    _startPortalShortcuts() {
+        const getPreferredShortcuts = () => this._portalShortcutDefinitions();
+
+        const activateGlobalShortcut = action => {
+            if (!DefaultShortcuts[action]?.Global)
+                return;
+
+            const shortcut = this._mainApp.lookup_action(action);
+            if (shortcut?.get_enabled())
+                shortcut.activate(null);
+        };
+
+        const updateGlobalShortcutAssignments = assignments => {
+            if (assignments)
+                this._savePortalAssignments(assignments);
+
+            this._portalShortcutGroup?.update();
+        };
+
+        this.portal = this._desktopManager.DBusUtils.startGlobalShortcutsRemote(
+            getPreferredShortcuts,
+            activateGlobalShortcut,
+            updateGlobalShortcutAssignments
+        );
+    }
+
+    _portalShortcutDefinitions() {
+        const definitions = [];
+
+        const overrides = this._desktopSettings
+            .get_value('globalshortcutoverrides').deepUnpack();
+
+        for (const [id, info] of Object.entries(DefaultShortcuts)) {
+            if (!info.Global)
+                continue;
+
+            const accelerator = overrides[id] || (info.GlobalAccel ?? '');
+            definitions.push([id, info.Hint, accelerator]);
+        }
+
+        return definitions;
+    }
+
+    _savePortalAssignments(assignments) {
+        const overrides = this._desktopSettings
+            .get_value('globalshortcutoverrides').deepUnpack();
+
+        let changed = false;
+
+        for (const [id, info] of assignments) {
+            if (!DefaultShortcuts[id]?.Global)
+                continue;
+
+            const accelerator = this._parsePortalTrigger(
+                info.trigger_description
+            );
+
+            if (accelerator && overrides[id] !== accelerator) {
+                overrides[id] = accelerator;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            this._desktopSettings.set_value(
+                'globalshortcutoverrides', new GLib.Variant('a{ss}', overrides)
+            );
+        }
+    }
+
+    _migrateGlobalShortcutOverrides() {
+        const overrides = this._desktopSettings
+            .get_value('globalshortcutoverrides').deepUnpack();
+
+        if (Object.hasOwn(overrides, 'toggleVisibility'))
+            return;
+
+        const legacy = this._desktopSettings.get_user_value('togglevisibility');
+        const accelerator = legacy?.deepUnpack()[0];
+        if (!accelerator)
+            return;
+
+        overrides.toggleVisibility = accelerator;
+
+        this._desktopSettings.set_value(
+            'globalshortcutoverrides', new GLib.Variant('a{ss}', overrides)
+        );
+    }
+
+    _parsePortalTrigger(description) {
+        if (typeof description !== 'string')
+            return '';
+
+        // A portal description is display text. Only accept clear key chords.
+        const modifiers = {
+            ctrl: '<Control>', control: '<Control>', shift: '<Shift>',
+            alt: '<Alt>', logo: '<Super>', super: '<Super>',
+        };
+
+        const parts = description.trim().split('+');
+        const key = parts.pop().trim();
+
+        const prefixes = parts.map(part =>
+            modifiers[part.trim().toLowerCase()]);
+
+        if (!/^\w+$/.test(key) ||
+            prefixes.some(prefix => typeof prefix !== 'string') ||
+            new Set(prefixes).size !== prefixes.length)
+            return '';
+
+        const [valid, keyval, mask] = Gtk.accelerator_parse(
+            prefixes.join('') + key
+        );
+
+        return valid && Gtk.accelerator_valid(keyval, mask)
+            ? Gtk.accelerator_name(keyval, mask) : '';
+    }
+
+    async configurePortalShortcuts() {
+        if (this.portal.canConfigure) {
+            if (!await this.portal.configure()) {
+                this._shortCutsWindow?.add_toast(new Adw.Toast({
+                    title: _('The desktop could not open shortcut settings'),
+                }));
+            }
+        } else {
+            this.portal.retry();
+        }
     }
 
     // this function is not used, but is another way of setting action
@@ -563,21 +784,6 @@ const ShortcutManager = class {
         this._desktopSettings.unblock_signal_handler(this._userShortcutMonitor);
     }
 
-    readGlobalActionShortcut(actionName) {
-        return this._desktopSettings.get_strv(actionName.toLowerCase());
-    }
-
-    writeGlobalActionShortcut(actionName, accel) {
-        let accelArray = [];
-
-        if (Array.isArray(accel))
-            accelArray = accel;
-        else if (accel.length)
-            accelArray = accel.split(',');
-
-        this._desktopSettings.set_strv(actionName.toLowerCase(), accelArray);
-    }
-
     _initializeOurShortcuts() {
         const showShortcutViewer =
             Gio.SimpleAction.new('showShortcutViewer', null);
@@ -640,25 +846,11 @@ const ShortcutManager = class {
         }
     }
 
-    _resetGlobalShortcuts() {
-        Object.keys(this._globalShortcuts).forEach(actionKey => {
-            const defaultAccel = this._globalShortcuts[actionKey]?.Accel;
-            this.writeGlobalActionShortcut(actionKey, defaultAccel);
-        });
-        this.globalShortcutGroup?.update();
-    }
-
     _resetLocalShortcuts() {
         this._overRideMap = new Map();
         this._writeUserShortcuts();
         this._refreshUserShortcuts();
         this.localShortcutGroup?.update();
-    }
-
-    _resetAllShortcuts() {
-        this._resetGlobalShortcuts();
-        this._resetLocalShortcuts();
-        console.log('All Shortcuts reset to Defaults!');
     }
 
     closeShortcutViewer() {
@@ -696,23 +888,23 @@ const ShortcutManager = class {
         const systemShortcutGroup = new ShortcutViewer({manager: this});
         shortcutsFrame.add(systemShortcutGroup);
 
-        this.globalShortcutGroup = new GlobalShortcutEditor({manager: this});
-        shortcutsFrame.add(this.globalShortcutGroup);
+        this._portalShortcutGroup = new PortalShortcutEditor(this);
+        shortcutsFrame.add(this._portalShortcutGroup);
 
         this.localShortcutGroup = new LocalShortcutEditor({manager: this});
         shortcutsFrame.add(this.localShortcutGroup);
 
         const resetGroup = new Adw.PreferencesGroup({
             title: _('Reset Shortcuts'),
-            description: _('Reset all shortcuts to Defaults'),
+            description: _('Restore default application shortcut assignments'),
         });
         const resetButton = new Adw.ActionRow({
-            title: _('Reset All...'),
+            title: _('Reset Application Shortcuts'),
         });
         const icon = Gtk.Image.new_from_icon_name('ding-edit-undo-symbolic');
         resetButton.add_suffix(icon);
         resetButton.set_activatable_widget(icon);
-        resetButton.connect('activated', this._resetAllShortcuts.bind(this));
+        resetButton.connect('activated', this._resetLocalShortcuts.bind(this));
         resetButton.get_style_context().add_class('destructive-action');
         resetGroup.add(resetButton);
         shortcutsFrame.add(resetGroup);
@@ -723,7 +915,7 @@ const ShortcutManager = class {
 
         shortcutsWindow.connect('close-request', () => {
             this._shortCutsWindow = null;
-            this.globalShortcutGroup = null;
+            this._portalShortcutGroup = null;
             this.localShortcutGroup = null;
         });
 

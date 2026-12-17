@@ -130,7 +130,6 @@ function fixture(startingUp = false) {
         GnomeShellOverride: {GnomeShellOverride: Resource},
         WindowTypeManager: {WindowTypeManager: Resource},
         VisibleArea: {VisibleArea: Resource},
-        ShortcutManager: Resource,
         console: {log() {}, error() {}},
     });
     const manager = new Manager({getSettings: () => ({}), metadata: {}, path: ''});
@@ -228,7 +227,6 @@ for (const startingUp of [true, false]) {
     test(`disable during ${startingUp ? 'startup signal' : 'process cleanup'} wait`, async () => {
         const f = fixture(startingUp);
         f.manager.enable();
-        assert.equal(f.manager.ShortcutManager, null);
         assert.equal(f.sources.size + f.signals.size, 1);
         f.manager.disable();
         assert.equal(f.sources.size + f.signals.size, 0);
@@ -240,7 +238,6 @@ for (const startingUp of [true, false]) {
         assert.equal(f.manager.killingProcess, false);
         assert.equal(f.sources.size + f.signals.size, 0);
         assert.equal(f.launchCalls, 0);
-        assert.equal(f.manager.ShortcutManager, null);
         assert.equal(f.manager.windowTypeManager, null);
     });
 
@@ -256,7 +253,6 @@ for (const startingUp of [true, false]) {
         assert.ok(f.sources.has(idleId), 'keep waiting while cleanup is pending');
         assert.equal(f.launchCalls, 0);
         assert.equal(f.manager.windowTypeManager.enableCount, undefined);
-        assert.equal(f.manager.ShortcutManager, null);
 
         await f.finishCleanup();
         f.runSource(idleId);
@@ -265,7 +261,6 @@ for (const startingUp of [true, false]) {
         assert.ok(!f.signals.has(startupId));
         assert.equal(f.launchCalls, 1);
         assert.equal(f.manager.windowTypeManager.enableCount, 1);
-        assert.ok(f.manager.ShortcutManager);
         f.manager.disable();
         assert.equal(f.signals.size, 0);
     });
@@ -280,7 +275,6 @@ test('disable after startup completes while cleanup is pending prevents late act
     await f.finishCleanup();
     assert.equal(f.sources.size + f.signals.size, 0);
     assert.equal(f.launchCalls, 0);
-    assert.equal(f.manager.ShortcutManager, null);
     assert.equal(f.manager.windowTypeManager, null);
 });
 
@@ -305,16 +299,16 @@ test('completed activation disconnects startup and releases managers before re-e
     const startupId = f.manager.startupPreparedId;
     f.signals.get(startupId)();
     assert.ok(!f.signals.has(startupId));
-    const shortcuts = f.manager.ShortcutManager;
+    const windows = f.manager.windowTypeManager;
     const area = f.manager.visibleArea;
     f.manager.disable();
-    assert.equal(f.events.length, 3);
-    assert.equal(f.manager.ShortcutManager, null);
+    assert.equal(f.events.length, 2);
+    assert.equal(f.manager.windowTypeManager, null);
     f.manager.disable();
     f.manager.enable();
     f.manager.killingProcess = false;
     f.signals.get(f.manager.startupPreparedId)();
-    assert.notEqual(f.manager.ShortcutManager, shortcuts);
+    assert.notEqual(f.manager.windowTypeManager, windows);
     assert.notEqual(f.manager.visibleArea, area);
     f.manager.disable();
 });

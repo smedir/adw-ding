@@ -38,9 +38,11 @@ export const DefaultShortcuts = {
     },
     toggleWidgetLayer: {Hint: _('Toggle Widget Layer'), Accel: '<Control><Shift>L', Edit: true},
     togglePinnedWidgetsBelowApps: {
-        Hint: _('Toggle Pinned Widgets Below Applications'),
-        Accel: '',
+        Hint: _('Switch Pinned Widgets Above or Below Applications'),
+        Accel: '<Control><Shift>W',
         Edit: true,
+        Global: true,
+        GlobalAccel: '<Super><Shift>W',
     },
     addWidget: {Hint: _('Add Widget'), Accel: '<Shift><Control>plus', Edit: true},
     // Allow navigation while holding Shift/Ctrl/Alt (and their shift combos)
@@ -72,7 +74,11 @@ export const DefaultShortcuts = {
     newDocument: {Hint: _('New Document'), Accel: ''},
     showShortcutViewer: {Hint: _('Show Shortcut Viewer'), Accel: '', Edit: true},
     forceGC: {Hint: _('Force Garbage Collection'), Accel: '', Edit: true},
-    toggleVisibility: {Hint: _('Show Or Hide Desktop Icons'), Accel: '', Global: true},
+    toggleVisibility: {
+        Hint: _('Show Or Hide Desktop Icons'),
+        Global: true,
+        GlobalAccel: '<Super><Shift>D',
+    },
     // FileItem Menu Actions
     openMultipleFileAction: {Hint: 'Open All', Accel: '<Control>Return', Edit: true},
     openOneFileAction: {Hint: 'Open Item', Accel: 'Return', Edit: true},
@@ -120,15 +126,4 @@ export const DefaultShortcuts = {
     restoreDefaultDesktop: {Hint: 'Restore Default Desktop', Accel: ''},
     arrangeaction: {Hint: 'Arrange Action', Accel: ''},
     reloadCSS: {Hint: 'Reload CSS', Accel: ''},
-};
-
-// Following Global shortcuts will be added for editing and are editable
-// However we need to add the key - the actioinName in lowercase to schemas
-// for this to work, whithout the key added, it will not work.
-// For example, for the one below, togglevisibility key added as {as} gvariant
-// The program will automatically look for the lowercase key in schemas by
-// converting the actionName.toLowerCase().
-
-export const GlobalShortcuts = {
-    toggleVisibility: DefaultShortcuts.toggleVisibility,
 };

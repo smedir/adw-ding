@@ -1333,6 +1333,436 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
 }
 
 
+class GlobalShortcutsPortal {
+    constructor(
+        appId, proxyManager, definitions, onActivated, onChanged
+    ) {
+        this._appId = appId;
+        this._bus = Gio.DBus.session;
+        this._proxyManager = proxyManager;
+        this._definitions = definitions;
+        this._onActivated = onActivated;
+        this._onChanged = onChanged;
+        this.status = 'waiting';
+        this.assignments = new Map();
+    }
+
+    start() {
+        this._proxyStatusId = this._proxyManager.connect(
+            'changed-status', () => this._updateProxy()
+        );
+
+        this._updateProxy();
+    }
+
+    stop() {
+        this._proxyManager.disconnect(this._proxyStatusId);
+        this._disconnectProxyOwner();
+        this._owner = null;
+        this._retireSession(true).finally(() => this._releaseRegistration());
+    }
+
+    retry() {
+        if (this.canRetry)
+            this._claimRegistration();
+    }
+
+    async configure() {
+        const session = this._session;
+        if (!this.canConfigure)
+            return false;
+
+        try {
+            await this._callShortcut(
+                session, 'ConfigureShortcuts', [session.path, '', {}]
+            );
+
+            return true;
+        } catch (error) {
+            if (this._session === session)
+                console.warn(`Could not configure global shortcuts: ${error}`);
+
+            return false;
+        }
+    }
+
+    _updateProxy() {
+        this._disconnectProxyOwner();
+        this._proxy = this._proxyManager.proxyNoCheck;
+
+        if (this._proxy) {
+            this._proxyOwnerId = this._proxy.connect(
+                'notify::g-name-owner', () => this._updatePortalOwner()
+            );
+        }
+
+        this._updatePortalOwner();
+    }
+
+    _disconnectProxyOwner() {
+        if (this._proxyOwnerId) {
+            this._proxy.disconnect(this._proxyOwnerId);
+            this._proxyOwnerId = 0;
+        }
+    }
+
+    _updatePortalOwner() {
+        const owner = this._proxy?.get_name_owner() ?? null;
+        if (this._owner === owner)
+            return;
+
+        this._owner = owner;
+        this._retireSession(false);
+        this._releaseRegistration();
+        if (owner)
+            this._claimRegistration();
+        else
+            this._setStatus('unavailable');
+    }
+
+    _claimRegistration() {
+        if (this._registrationId)
+            return;
+
+        const appId = this._appId.replace(/test$/, '');
+
+        this._registrationId = Gio.bus_own_name_on_connection(
+            this._bus, `${appId}.Shortcuts`,
+            Gio.BusNameOwnerFlags.NONE,
+            () => {
+                if (this._owner)
+                    this._openSession(this._owner, true);
+            },
+            () => {
+                this._retireSession(true);
+                this._setStatus('waiting');
+            }
+        );
+
+        this._setStatus('waiting');
+    }
+
+    _releaseRegistration() {
+        if (!this._registrationId)
+            return;
+
+        Gio.bus_unown_name(this._registrationId);
+        this._registrationId = 0;
+    }
+
+    async _openSession(owner, canRecover) {
+        const session = {
+            owner, proxy: this._proxy, cancel: new Gio.Cancellable(),
+            requests: new Set(), path: null, revision: 0,
+        };
+
+        this._session = session;
+        this._setStatus('starting');
+
+        try {
+            const version = this._proxy.get_cached_property('version');
+            session.version = version?.unpack() ?? 0;
+            if (session.version < 1)
+                throw new Error('GlobalShortcuts version is unavailable');
+
+            // GTK handles the first portal owner during application startup.
+            this._firstPortalOwner ??= owner;
+            if (owner !== this._firstPortalOwner) {
+                await this._registerPortalAppId(owner);
+                if (this._session !== session)
+                    return;
+            }
+
+            const sessionToken = this._token();
+            session.path = this._handle('session', sessionToken);
+
+            session.closedId = this._bus.signal_subscribe(
+                owner, 'org.freedesktop.portal.Session', 'Closed',
+                null, null, Gio.DBusSignalFlags.NONE, (_bus, _owner, path) => {
+                    if (path !== session.path)
+                        return;
+
+                    this._retireSession(false);
+                    if (canRecover)
+                        this._openSession(owner, false);
+                    else
+                        this._registrationFailed('closed');
+                }
+            );
+
+            const created = await this._request(session, 'CreateSession', [], {
+                session_handle_token: new GLib.Variant('s', sessionToken),
+            });
+
+            if (this._session !== session)
+                return;
+
+            session.path = created.session_handle.recursiveUnpack();
+            this._watchShortcuts(session);
+
+            const shortcuts = this._definitions().map(
+                ([id, description, accelerator]) => {
+                    const options = {
+                        description: new GLib.Variant('s', description),
+                    };
+
+                    const trigger = this._toPreferredTrigger(accelerator);
+                    if (trigger) {
+                        options.preferred_trigger =
+                            new GLib.Variant('s', trigger);
+                    }
+
+                    return [id, options];
+                }
+            );
+
+            await this._request(
+                session, 'BindShortcuts', [session.path, shortcuts, '']
+            );
+
+            await this._refreshAssignments(session);
+            if (this._session === session)
+                this._setStatus('ready');
+        } catch (error) {
+            if (this._session !== session)
+                return;
+
+            await this._retireSession(true);
+            if (this._owner !== owner || this._session)
+                return;
+
+            if (!error.portalStatus)
+                console.info(`Global shortcuts unavailable: ${error.message}`);
+
+            this._registrationFailed(error.portalStatus ?? 'unavailable');
+        }
+    }
+
+    _registrationFailed(status) {
+        this._releaseRegistration();
+        this._setStatus(status);
+    }
+
+    _toPreferredTrigger(accelerator) {
+        const modifiers = {
+            primary: 'CTRL', control: 'CTRL', ctrl: 'CTRL',
+            alt: 'ALT', shift: 'SHIFT', super: 'LOGO',
+            mod1: 'ALT', mod4: 'LOGO',
+        };
+
+        const parts = accelerator.trim().split('>');
+        const key = parts.pop();
+
+        const flags = parts.map(part => part.startsWith('<') &&
+            modifiers[part.slice(1).toLowerCase()]);
+
+        if (!/^\w+$/.test(key) || flags.some(flag => !flag))
+            return '';
+
+        return [...new Set(flags), key.length === 1 ? key.toLowerCase() : key]
+            .join('+');
+    }
+
+    _watchShortcuts(session) {
+        session.signalId = session.proxy.connect(
+            'g-signal', (_proxy, sender, signal, parameters) => {
+                const [path, action] = parameters.recursiveUnpack();
+                if (sender !== session.owner || path !== session.path)
+                    return;
+
+                if (signal === 'Activated') {
+                    this._onActivated(action);
+                } else if (signal === 'ShortcutsChanged') {
+                    this._refreshAssignments(session).catch(error => {
+                        if (this._session === session)
+                            console.warn(`Shortcut refresh failed: ${error}`);
+                    });
+                }
+            }
+        );
+    }
+
+    async _listShortcuts(session) {
+        const results = await this._request(
+            session, 'ListShortcuts', [session.path]
+        );
+
+        return new Map(results.shortcuts.recursiveUnpack());
+    }
+
+    async _refreshAssignments(session) {
+        const revision = ++session.revision;
+        const assignments = await this._listShortcuts(session);
+
+        if (this._session === session && revision === session.revision) {
+            this.assignments = assignments;
+            this._onChanged(this.status === 'ready' ? assignments : null);
+        }
+    }
+
+    async _request(session, method, args, options = {}) {
+        session.cancel.set_error_if_cancelled();
+        const token = this._token();
+        let path = this._handle('request', token);
+        let waitingForReply = true;
+        const early = new Map();
+        let respond;
+
+        const response = new Promise(resolve => {
+            respond = resolve;
+        });
+
+        // The portal can emit Response before returning the request path.
+        const signalId = this._bus.signal_subscribe(
+            session.owner, 'org.freedesktop.portal.Request', 'Response',
+            null, null, Gio.DBusSignalFlags.NONE,
+            (_bus, _sender, signalPath, _iface, _signal, result) => {
+                if (waitingForReply)
+                    early.set(signalPath, result);
+                else if (signalPath === path)
+                    respond(result);
+            }
+        );
+
+        const cancel = () => {
+            this._close(session.owner, path, 'org.freedesktop.portal.Request');
+            respond(null);
+        };
+
+        session.requests.add(cancel);
+
+        try {
+            [path] = await this._callShortcut(session, method, [...args, {
+                ...options, handle_token: new GLib.Variant('s', token),
+            }]);
+
+            waitingForReply = false;
+            const result = early.get(path) ?? await response;
+            session.cancel.set_error_if_cancelled();
+            const [code, values] = result.deepUnpack();
+
+            if (code === 0)
+                return values;
+
+            const error = new Error(`Portal request returned ${code}`);
+            error.portalStatus = code === 1 ? 'cancelled' : 'denied';
+            throw error;
+        } finally {
+            this._bus.signal_unsubscribe(signalId);
+            session.requests.delete(cancel);
+        }
+    }
+
+    _retireSession(close) {
+        const session = this._session;
+        this._session = null;
+        this.assignments = new Map();
+        if (!session)
+            return Promise.resolve();
+
+        session.cancel.cancel();
+        for (const cancel of session.requests)
+            cancel();
+
+        if (session.closedId)
+            this._bus.signal_unsubscribe(session.closedId);
+        if (session.signalId)
+            session.proxy.disconnect(session.signalId);
+
+        return close && session.path
+            ? this._close(
+                session.owner, session.path, 'org.freedesktop.portal.Session'
+            )
+            : Promise.resolve();
+    }
+
+    _close(owner, path, iface) {
+        return this._call(owner, path, iface, 'Close', null, null)
+            .catch(() => {});
+    }
+
+    _callShortcut(session, method, parameters) {
+        return new Promise((resolve, reject) => {
+            if (session.proxy.get_name_owner() !== session.owner) {
+                reject(new Error('Global shortcut portal changed owner'));
+                return;
+            }
+
+            session.proxy[`${method}Remote`](
+                ...parameters, (result, error) => {
+                    if (error)
+                        reject(error);
+                    else
+                        resolve(result);
+                }, session.cancel
+            );
+        });
+    }
+
+    _call(owner, path, iface, method, parameters, cancellable) {
+        return new Promise((resolve, reject) => {
+            this._bus.call(
+                owner, path, iface, method, parameters, null,
+                Gio.DBusCallFlags.NO_AUTO_START, 5000, cancellable,
+                (bus, result) => {
+                    try {
+                        resolve(bus.call_finish(result));
+                    } catch (error) {
+                        reject(error);
+                    }
+                }
+            );
+        });
+    }
+
+    async _registerPortalAppId(owner) {
+        if (owner === this._registeredPortalOwner)
+            return;
+
+        try {
+            await this._call(
+                owner, this._proxy.get_object_path(),
+                'org.freedesktop.host.portal.Registry', 'Register',
+                new GLib.Variant('(sa{sv})', [this._appId, {}]), null
+            );
+
+            this._registeredPortalOwner = owner;
+        } catch (error) {
+            const name = error instanceof GLib.Error
+                ? Gio.DBusError.get_remote_error(error) : null;
+
+            if (name !== 'org.freedesktop.DBus.Error.UnknownMethod' &&
+                name !== 'org.freedesktop.DBus.Error.UnknownInterface' &&
+                name !== 'org.freedesktop.DBus.Error.ServiceUnknown')
+                console.warn(`DING portal registration failed: ${error}`);
+        }
+    }
+
+    _handle(kind, token) {
+        const name = this._bus.get_unique_name();
+        const sender = name.slice(1).replaceAll('.', '_');
+        const path = this._proxy.get_object_path();
+        return `${path}/${kind}/${sender}/${token}`;
+    }
+
+    _token() {
+        return `ding_${GLib.uuid_string_random().replaceAll('-', '_')}`;
+    }
+
+    _setStatus(status) {
+        this.status = status;
+        this._onChanged(status === 'ready' ? this.assignments : null);
+    }
+
+    get canRetry() {
+        return Boolean(this._owner && !this._registrationId);
+    }
+
+    get canConfigure() {
+        return this.status === 'ready' && this._session?.version >= 2;
+    }
+}
+
 // eslint-disable-next-line no-unused-vars
 const DBusUtils = class {
     constructor(mainApp) {
@@ -1474,6 +1904,27 @@ const DBusUtils = class {
                 e
             );
         }
+    }
+
+    startGlobalShortcutsRemote(definitions, onActivated, onChanged) {
+        if (!Gio.DBus.session)
+            return null;
+
+        this._globalShortcutsProxy ??= new ProxyManager(
+            this.dbusManagerObject,
+            'org.freedesktop.portal.Desktop',
+            '/org/freedesktop/portal/desktop',
+            'org.freedesktop.portal.GlobalShortcuts',
+            false, 'Global Shortcuts', true, true
+        );
+
+        const portal = new GlobalShortcutsPortal(
+            this.mainApp.get_application_id(), this._globalShortcutsProxy,
+            definitions, onActivated, onChanged
+        );
+
+        portal.start();
+        return portal;
     }
 };
 Signals.addSignalMethods(DBusUtils.prototype);
