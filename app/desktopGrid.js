@@ -134,7 +134,7 @@ class DrawGrid extends DisplayGrid {
         });
 
         for (const [x, y] of this._selectedList) {
-            this._rectangleDraw(
+            this._roundedRectangleDraw(
                 x, y,
                 this._elementWidth,
                 this._elementHeight,
