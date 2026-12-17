@@ -149,7 +149,8 @@ class WebWidgetContext {
      * @param {Gio.File} rootDir  - widget bundle root directory
      */
     async newViewForInstance(widgetId, instanceId) {
-        // Ensure runtime is set up before constructing a view.
+        // WebKit launches helpers that inherit the main process cgroup.
+        await this._mainApp.dingScopePromise;
         this._initWebKitRuntime();
 
         const webViewOptions = {

@@ -1768,6 +1768,8 @@ class GlobalShortcutsPortal {
 class DBusUtils {
     constructor(mainApp) {
         this.mainApp = mainApp;
+        this._appID = mainApp.get_application_id();
+        this._dingSlice = null;
         this.discreteGpuAvailable = false;
         this.dbusManagerObject = new DBusManager(mainApp);
         this._screenSaverActiveChangedSignalId = 0;
@@ -1884,53 +1886,72 @@ class DBusUtils {
         this._connectScreenSaverActiveChangedSignal();
     }
 
-    moveDingToSlice() {
-        const appID = this.mainApp.get_application_id();
-        const pid = Gio.Credentials.new().get_unix_pid();
-
-        this.movePidToScope(
-            pid,
-            `app-${appID}-main-${pid}.scope`,
-            `${appID} main process`
+    _callSystemd(method, params, timeout = -1) {
+        return this.mainApp.get_dbus_connection().call(
+            'org.freedesktop.systemd1',
+            '/org/freedesktop/systemd1',
+            'org.freedesktop.systemd1.Manager',
+            method,
+            params,
+            null,
+            Gio.DBusCallFlags.NONE,
+            timeout,
+            null
         );
     }
 
-    movePidToScope(pid, unitName, description) {
-        const appID = this.mainApp.get_application_id();
+    async _getDingSlice() {
+        try {
+            const reply = await this._callSystemd(
+                'ListUnitsByPatterns',
+                new GLib.Variant('(asas)', [['active'], ['app-graphical.slice']]),
+                500
+            );
+            const [units] = reply.deepUnpack();
+            if (units.length)
+                return `app-graphical-${this._appID}.slice`;
+        } catch {
+            // Use the standard application hierarchy if discovery fails.
+        }
+        return `app-${this._appID}.slice`;
+    }
 
-        const properties = [
-            ['Description', new GLib.Variant('s', description)],
-            ['Slice', new GLib.Variant('s', `app-${appID}.slice`)],
-            ['PIDs', new GLib.Variant('au', [pid])],
-            ['CollectMode', new GLib.Variant('s', 'inactive-or-failed')],
-            ['CPUAccounting', new GLib.Variant('b', true)],
-            ['MemoryAccounting', new GLib.Variant('b', true)],
-            ['TasksAccounting', new GLib.Variant('b', true)],
-        ];
+    async moveDingToSlice() {
+        const pid = Gio.Credentials.new().get_unix_pid();
 
-        const params = new GLib.Variant('(ssa(sv)a(sa(sv)))', [
-            unitName,
-            'replace',
-            properties,
-            [],
-        ]);
+        await this.movePidToScope(
+            pid,
+            `${this._appID}-main-${pid}.scope`,
+            `${this._appID} main process`
+        );
+    }
+
+    async movePidToScope(pid, unitName, description) {
+        if (!this.mainApp.get_dbus_connection())
+            return;
 
         try {
-            const bus = this.mainApp.get_dbus_connection();
-            if (!bus)
-                return;
+            if (!this._dingSlice)
+                this._dingSlice = await this._getDingSlice();
 
-            bus.call_sync(
-                'org.freedesktop.systemd1',
-                '/org/freedesktop/systemd1',
-                'org.freedesktop.systemd1.Manager',
-                'StartTransientUnit',
-                params,
-                null,
-                Gio.DBusCallFlags.NONE,
-                -1,
-                null
-            );
+            const properties = [
+                ['Description', new GLib.Variant('s', description)],
+                ['Slice', new GLib.Variant('s', this._dingSlice)],
+                ['PIDs', new GLib.Variant('au', [pid])],
+                ['CollectMode', new GLib.Variant('s', 'inactive-or-failed')],
+                ['CPUAccounting', new GLib.Variant('b', true)],
+                ['MemoryAccounting', new GLib.Variant('b', true)],
+                ['TasksAccounting', new GLib.Variant('b', true)],
+            ];
+
+            const params = new GLib.Variant('(ssa(sv)a(sa(sv)))', [
+                unitName,
+                'replace',
+                properties,
+                [],
+            ]);
+
+            await this._callSystemd('StartTransientUnit', params);
         } catch (e) {
             console.warn(`Could not move ${description} to ${unitName}`, e);
         }

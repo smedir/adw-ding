@@ -53,6 +53,7 @@ function restorePreloadEnvironment() {
 restorePreloadEnvironment();
 
 Gio._promisify(Gio.AppInfo, 'launch_default_for_uri_async');
+Gio._promisify(Gio.DBusConnection.prototype, 'call', 'call_finish');
 Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_check_async');
@@ -223,7 +224,9 @@ const adWDingApp = GObject.registerClass(
                 new DBusUtils.DBusUtils(app);
 
             if (this.asDesktop)
-                this.Utils.DBusUtils.moveDingToSlice();
+                this.dingScopePromise = this.Utils.DBusUtils.moveDingToSlice();
+            else
+                this.dingScopePromise = Promise.resolve();
 
             this.Utils.ThumbnailLoader =
                 new Thumbnails.ThumbnailLoader(this.Utils.FileUtils);
