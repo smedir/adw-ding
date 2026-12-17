@@ -73,6 +73,12 @@ Preserve file identity, metadata, selection, sorting and launch trust semantics.
 
 Keep negotiation separate from reading content and performing filesystem operations. Preserve the stable accepted-drop context across asynchronous reads. Read only the representations needed for the selected route. Preserve distinctions among file references, web links, text, file bytes and unsupported content. Verify cancellation, shutdown, action negotiation, copy/move semantics and cross-monitor coordinates. Do not assume Shell drag facilities are present on other compositors.
 
+## Desktop process placement
+
+DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID.
+
+Keep slice discovery lazy in `DBusUtils.movePidToScope()`. The application starts `moveDingToSlice()` asynchronously and owns `dingScopePromise`, which resolves immediately in non-desktop mode. Await it in `newViewForInstance()` before initializing WebKit. The promise tracks the scope request, so verify actual placement with `systemctl --user show 'com.desktop.ding-*.scope' -p Id -p Slice -p ControlGroup`. Keep the `app-` prefix off scope names to avoid matching `app-.scope.d/` overrides.
+
 ## Widgets
 
 - `app/widgetManager.js`: canonical widget lifecycle, configuration, placement and pinning state.

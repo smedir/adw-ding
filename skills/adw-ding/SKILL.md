@@ -63,6 +63,10 @@ gapplication action com.desktop.ding reloadCSS
 
 Explicitly reload after each edit or restoration; no automatic watcher is reported. Do not restart the application merely to apply CSS. Verify visible results and parsing errors where possible. GTK CSS cannot style HTML inside WebKit; use the separate widget styling reference. For Omarchy theme integration, use the active palette and reload after theme changes; ask before installing persistent theme hooks. Never claim a selector inventory is exhaustive without checking current source or GTK Inspector.
 
+## Desktop process diagnostics
+
+For resource or process questions, inspect the running scopes with `systemctl --user show 'com.desktop.ding-*.scope' -p Id -p Slice -p ControlGroup`. DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID. Backend scopes appear on demand. WebKit helpers normally share the main scope.
+
 ## Safety and verification
 
 File creation, paste, link creation, undo/redo, shortcut creation and widget removal can change user data. Perform only the requested operation with known target and prerequisites; ask before ambiguous or destructive changes. Clipboard and selection-dependent actions require verified context. Avoid debug/test actions in normal operation. Do not invoke internal GNOME extension geometry or drag methods as user controls. Do not kill processes or modify compositor configuration as a workaround without approval.
