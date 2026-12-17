@@ -91,9 +91,7 @@ const adWDingApp = GObject.registerClass(
             super({
                 application_id: backend.asDesktop ? appID : testAppID,
                 resource_base_path: `/${appID.split('.').join('/')}`,
-                flags:
-                    Gio.ApplicationFlags.HANDLES_COMMAND_LINE |
-                    Gio.ApplicationFlags.REPLACE,
+                flags: Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
             });
             this.backend = backend;
             this.environment = backend.environment;
@@ -155,50 +153,57 @@ const adWDingApp = GObject.registerClass(
             }
         }
 
-        // eslint-disable-next-line consistent-return
         _onCommandLine(app, commandLine) {
+            const remote = commandLine.get_is_remote();
+            let status = 1;
+            try {
+                status = this._handleLaunch(app, commandLine.get_arguments(), remote);
+                return status;
+            } finally {
+                // Release the forwarding process without waiting for GJS GC.
+                if (remote) {
+                    commandLine.set_exit_status(status);
+                    commandLine.done();
+                }
+            }
+        }
+
+        _handleLaunch(app, argv, remote) {
             if (this._startupFailed)
                 return 0;
 
-            let argv = [];
-            argv = commandLine.get_arguments();
+            this.showHelp = false;
             try {
-                // Parse options from the main arguments
                 this._parseOptions(argv);
+                // Startup defaults must never replace the live monitor layout.
+                if (remote && !this.showHelp && !this.newdesktops.length)
+                    return 0;
+
                 this._initializeDesktopOptions();
             } catch (e) {
                 console.log(`Error parsing options: ${e.message}`);
-                this.errorFound = true;
-            }
-
-            if (!this.errorFound && !this.showHelp) {
-                if (commandLine.get_is_remote()) {
-                    this.desktops = this.newdesktops;
-                    const windowManager = this.desktopManager.windowManager;
-                    windowManager.updateGridWindows(
-                        new GLib.Variant('av', [
-                            new GLib.Variant('av', this.newDesktopsVariants),
-                        ])
-                    ).catch(e => logError(e));
-                } else {
-                    this._finishStartUp(app);
-                    app.activate();
-                }
-                commandLine.set_exit_status(0);
-                return 0;
+                this._printUsage();
+                return 1;
             }
 
             if (this.showHelp) {
                 this._printUsage();
-                commandLine.set_exit_status(0);
                 return 0;
             }
 
-            if (this.errorFound) {
-                this._printUsage();
-                commandLine.set_exit_status(1);
-                return 1;
+            if (remote) {
+                this.desktops = this.newdesktops;
+                const windowManager = this.desktopManager.windowManager;
+                windowManager.updateGridWindows(
+                    new GLib.Variant('av', [
+                        new GLib.Variant('av', this.newDesktopsVariants),
+                    ])
+                ).catch(e => logError(e));
+            } else {
+                this._finishStartUp(app);
+                app.activate();
             }
+            return 0;
         }
 
         _finishStartUp(app) {
@@ -311,7 +316,6 @@ const adWDingApp = GObject.registerClass(
         }
 
         _initializeObjects() {
-            this.errorFound = false;
             this.showHelp = false;
             this.gnomeversion = 40;
             this.primaryIndex = 0;
