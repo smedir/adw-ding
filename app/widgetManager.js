@@ -79,10 +79,13 @@ const WidgetManager = class {
         this._preferences = desktopManager.Prefs;
         this._desktopIconsUtil = desktopManager.DesktopIconsUtil;
         this._widgetRegistry = new WidgetRegistry(this._desktopIconsUtil);
+
         this._pinnedWindowManager = new PinnedWindowManager({
             widgetManager: this,
             mainApp: desktopManager.mainApp,
+            monitorManager: desktopManager.monitorManager,
         });
+
         this._iconTheme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
         this._iconTheme.add_resource_path(`${appPath}/icons`);
 
@@ -1212,8 +1215,7 @@ const WidgetManager = class {
 
         if (!nextPinned) {
             this._pinnedWindowManager.unpinInstance(inst);
-        } else if (!Number.isFinite(inst.pinnedGlobalX) ||
-            !Number.isFinite(inst.pinnedGlobalY)) {
+        } else {
             const frame = this.getInstanceGlobalFrame(instanceId);
             if (frame) {
                 inst.pinnedGlobalX = frame.x;

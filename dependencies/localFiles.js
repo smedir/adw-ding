@@ -7,7 +7,11 @@ export * as DBusInterfaces from '../app/utils/dbusInterfaces.js';
 export * as DBusUtils from '../app/utils/dbusUtils.js';
 export {DisplayGrid} from '../app/displayGrid.js';
 export * as DesktopGrid from '../app/desktopGrid.js';
-export {DesktopActorLayer, AllocatedActorLayer, GridOverlay} from '../app/gridActorLayers.js';
+
+export {
+    DesktopActorLayer, AllocatedActorLayer, GridOverlay, SnapshotBox
+} from '../app/gridActorLayers.js';
+
 export {GridContent} from '../app/gridContent.js';
 export {ExplicitGridContent, AllocatedGridContent} from '../app/gridContentModes.js';
 export * as DesktopIconsUtil from '../app/utils/desktopIconsUtil.js';
@@ -50,7 +54,11 @@ export {HtmlWidgetHost} from '../app/htmlWidgetHost.js';
 export {HtmlWidgetHostWithBackend} from '../app/htmlWidgetHostWithBackend.js';
 export * as WidgetApi from '../app/widgetApi.js';
 export {WebWidgetContext} from '../app/widgetWebContext.js';
-export {WidgetWindow} from '../app/widgetWindow.js';
+
+export {
+    WidgetWindow, LayerShellPinnedWidgetWindow
+} from '../app/widgetWindow.js';
+
 export {PinnedWindowManager} from '../app/pinnedWindowManager.js';
 export {ClipboardManager} from '../app/clipboardManager.js';
 export {ContentReader} from '../app/contentReader.js';

@@ -177,6 +177,7 @@ const Gtk = {
     ApplicationWindow: Widget,
     Widget,
     Fixed: Widget,
+    Box: Widget,
     Overlay: Widget,
     AccessibleProperty: {LABEL: 0},
     TextDirection: {LTR: 0, RTL: 1},

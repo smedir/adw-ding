@@ -950,6 +950,7 @@ assert(widgetEvents.join(',') === 'removed,widget-save,reconcile',
 const pinnableInstance = {
     instanceId: 'w', pinnable: true, pinned: false,
     kind: 'native', actor: {}, monitorIndex: 7,
+    pinnedGlobalX: 80, pinnedGlobalY: 90,
 };
 lifecycleManager._instances = new Map([['w', pinnableInstance]]);
 lifecycleManager._surfaces = new Map();
@@ -959,6 +960,9 @@ lifecycleManager._attachInstanceToCorrectLayer = () => {};
 const setPinned = loadMethod('app/widgetManager.js', 'setInstancePinned');
 widgetEvents.length = 0;
 setPinned.call(lifecycleManager, 'w', true);
+assert(pinnableInstance.pinnedGlobalX === 10 &&
+    pinnableInstance.pinnedGlobalY === 20,
+'Pinning reused a floating position after the widget moved on the grid');
 setPinned.call(lifecycleManager, 'w', false);
 assert(widgetEvents.filter(event => event === 'reconcile').length === 2,
     'Pin/unpin was not reconciled or claimed user-move authority');

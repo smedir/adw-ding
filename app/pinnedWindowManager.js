@@ -33,6 +33,7 @@ const PinnedWindowManager = class {
     constructor(params = {}) {
         this._widgetManager = params.widgetManager ?? null;
         this._mainApp = params.mainApp ?? null;
+        this._monitorManager = params.monitorManager;
         this._windows = new Map();
     }
 
@@ -122,12 +123,17 @@ const PinnedWindowManager = class {
             return null;
 
         let widgetWindow = this._windows.get(inst.instanceId);
+
         if (widgetWindow)
             return widgetWindow;
 
-        widgetWindow = new WidgetWindow({
+        const component = this._mainApp.backend.component;
+        const WindowClass = component.PinnedWidgetWindow ?? WidgetWindow;
+
+        widgetWindow = new WindowClass({
             widgetManager: this._widgetManager,
             mainApp: this._mainApp,
+            monitorManager: this._monitorManager,
             instanceId: inst.instanceId,
         });
 

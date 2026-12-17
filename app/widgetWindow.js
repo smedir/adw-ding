@@ -15,10 +15,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gdk, Graphene, Gtk} from '../dependencies/gi.js';
+import {Cairo, Gdk, GLib, Graphene, Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
+import {SnapshotBox} from '../dependencies/localFiles.js';
 
-export {WidgetWindow};
+export {WidgetWindow, LayerShellPinnedWidgetWindow};
 
 const WidgetWindow = class {
     /**
@@ -594,3 +595,247 @@ const WidgetWindow = class {
         return false;
     }
 };
+
+class LayerShellPinnedWidgetWindow extends WidgetWindow {
+    static #USE_AVAILABLE_AREA = 0;
+    static #DROP_HANDOFF_DELAY_MS = 150;
+
+    constructor(params) {
+        super(params);
+        this._monitorManager = params.monitorManager;
+
+        const content = new SnapshotBox();
+        this._window.set_child(null);
+        this._overlay.set_hexpand(true);
+        content.append(this._overlay);
+        this._window.set_child(content);
+        this._configureLayerWindow(this._window);
+
+        Gtk4LayerShell.set_keyboard_mode(
+            this._window, Gtk4LayerShell.KeyboardMode.ON_DEMAND
+        );
+    }
+
+    destroy() {
+        this._clearDragPreview();
+        super.destroy();
+    }
+
+    updateFromInstance(inst, frame) {
+        const monitor = this._monitorManager.getMonitor(inst.monitorIndex);
+
+        if (monitor && frame)
+            this._placeLayerWindow(this._window, monitor, frame.x, frame.y);
+
+        super.updateFromInstance(inst, frame);
+    }
+
+    buildPinnedTitle() {
+        return _('Desktop Widget');
+    }
+
+    _configureLayerWindow(window) {
+        const {Edge, Layer} = Gtk4LayerShell;
+        Gtk4LayerShell.init_for_window(window);
+        Gtk4LayerShell.set_layer(window, Layer.TOP);
+        Gtk4LayerShell.set_anchor(window, Edge.TOP, true);
+        Gtk4LayerShell.set_anchor(window, Edge.LEFT, true);
+
+        // Match the desktop anchor area without reserving any space.
+        Gtk4LayerShell.set_exclusive_zone(
+            window, LayerShellPinnedWidgetWindow.#USE_AVAILABLE_AREA
+        );
+    }
+
+    _placeLayerWindow(window, monitor, x, y) {
+        if (Gtk4LayerShell.get_monitor(window) !== monitor)
+            Gtk4LayerShell.set_monitor(window, monitor);
+
+        const geometry = monitor.get_geometry();
+        const {Edge} = Gtk4LayerShell;
+
+        Gtk4LayerShell.set_margin(
+            window, Edge.LEFT, Math.round(x - geometry.x)
+        );
+
+        Gtk4LayerShell.set_margin(
+            window, Edge.TOP, Math.round(y - geometry.y)
+        );
+    }
+
+    _installMoveGesture() {
+        super._installMoveGesture();
+
+        this._dragGesture.connect('drag-update', (_gesture, dx, dy) => {
+            const origin = this._dragOrigin;
+            if (!origin)
+                return;
+
+            const monitor = Gtk4LayerShell.get_monitor(this._window);
+            if (!monitor)
+                return;
+
+            const preview = this._dragPreview ?? this._createDragPreview();
+            if (!preview)
+                return;
+
+            this._placeLayerWindow(
+                preview, monitor, origin.x + dx, origin.y + dy
+            );
+
+            if (!preview.get_visible())
+                preview.set_visible(true);
+        });
+
+        this._dragGesture.connect('drag-end', (_gesture, dx, dy) => {
+            const origin = this._dragOrigin;
+            this._dragOrigin = null;
+
+            if (!origin || this._destroyed) {
+                this._clearDragPreview();
+                return;
+            }
+
+            try {
+                this._widgetManager.updatePinnedWindowPosition(
+                    this._instanceId, origin.x + dx, origin.y + dy
+                );
+
+                this._finishDragPreview();
+            } catch (error) {
+                this._clearDragPreview();
+                throw error;
+            }
+        });
+
+        this._dragGesture.connect('cancel', () => this._clearDragPreview());
+    }
+
+    _createDragPreview() {
+        const paintable = Gtk.WidgetPaintable.new(this._overlay);
+        const image = paintable.get_current_image();
+        paintable.set_widget(null);
+
+        if (!Cairo || !image.get_intrinsic_width() ||
+            !image.get_intrinsic_height())
+            return null;
+
+        const preview = new Gtk.Window({decorated: false, focusable: false});
+        preview.set_name('ding-widget-window');
+        preview.set_child(new Gtk.Picture({
+            paintable: image, can_shrink: false,
+        }));
+
+        this._configureLayerWindow(preview);
+
+        preview.connect('realize', () => {
+            preview.get_surface().set_input_region(new Cairo.Region());
+        });
+
+        preview.connect('map', () => {
+            this._window.get_child().setDrawingSuppressed(true);
+        });
+
+        this._dragPreview = preview;
+        return preview;
+    }
+
+    _finishDragPreview() {
+        const frameClock = this._window.get_frame_clock();
+        if (!frameClock || !this._dragPreview?.get_mapped()) {
+            this._clearDragPreview();
+            return;
+        }
+
+        // GTK can paint before the compositor finishes moving the surface.
+        // Layer shell has no event for the end of that movement.
+        const signalId = frameClock.connect('after-paint', () => {
+            const handoff = this._dragHandoff;
+            frameClock.disconnect(handoff.signalId);
+            handoff.signalId = 0;
+
+            handoff.timeoutId = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                LayerShellPinnedWidgetWindow.#DROP_HANDOFF_DELAY_MS,
+                () => {
+                    handoff.timeoutId = 0;
+                    this._clearDragPreview();
+                    return GLib.SOURCE_REMOVE;
+                }
+            );
+        });
+
+        this._dragHandoff = {frameClock, signalId, timeoutId: 0};
+        this._window.get_child().queue_draw();
+        frameClock.request_phase(Gdk.FrameClockPhase.PAINT);
+    }
+
+    _clearDragPreview() {
+        this._dragOrigin = null;
+        if (this._dragHandoff) {
+            const {frameClock, signalId, timeoutId} = this._dragHandoff;
+            this._dragHandoff = null;
+            if (signalId)
+                frameClock.disconnect(signalId);
+            if (timeoutId)
+                GLib.source_remove(timeoutId);
+        }
+
+        if (!this._dragPreview)
+            return;
+
+        const preview = this._dragPreview;
+        this._dragPreview = null;
+        this._window.get_child().setDrawingSuppressed(false);
+        preview.destroy();
+    }
+
+    _onUnmap() {
+        this._clearDragPreview();
+        super._onUnmap();
+    }
+
+    _onOverlayDragBegin(gesture, x, y) {
+        const picked = this._overlay.pick(x, y, Gtk.PickFlags.DEFAULT);
+
+        if (this._isOverlayButtonActor(picked)) {
+            gesture.set_state(Gtk.EventSequenceState.DENIED);
+            return;
+        }
+
+        if (this._isOverlayStripActor(picked)) {
+            this._beginWindowMoveFromPoint();
+            return;
+        }
+
+        const inst = this._widgetManager.getInstance(this._instanceId);
+        if (inst?.kind !== 'html' || !inst.host || !this._actor)
+            return;
+
+        const [found, point] = this._overlay.compute_point(
+            this._actor, new Graphene.Point({x, y})
+        );
+
+        // HTML move handles can also claim this gesture through the bridge.
+        if (found && inst.host.isDraggable(point.x, point.y))
+            this._beginWindowMoveFromPoint();
+    }
+
+    _beginWindowMoveFromPoint({button = 1} = {}) {
+        const [active] = this._dragGesture.get_start_point();
+        if (!active || button !== 1 || this._dragOrigin)
+            return false;
+
+        const origin = this._widgetManager.getInstanceGlobalFrame(
+            this._instanceId
+        );
+
+        if (!origin ||
+            !this._dragGesture.set_state(Gtk.EventSequenceState.CLAIMED))
+            return false;
+
+        this._clearDragPreview();
+        this._dragOrigin = origin;
+        return true;
+    }
+}
