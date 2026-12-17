@@ -107,6 +107,7 @@ class GtkWindowMonitorManager extends MonitorManager {
     constructor(options) {
         super(options);
         this._monitors = [];
+        this._geometrySignals = new Map();
     }
 
     start() {
@@ -141,6 +142,7 @@ class GtkWindowMonitorManager extends MonitorManager {
             this._monitorModelGList.disconnect(this._monitorSignal);
         this._monitorSignal = 0;
         this._monitorModelGList = null;
+        this._disconnectGeometrySignals();
         this._monitors = [];
         super.stop();
     }
@@ -162,11 +164,29 @@ class GtkWindowMonitorManager extends MonitorManager {
         return this._publishMonitors();
     }
 
+    _disconnectGeometrySignals() {
+        for (const [monitor, id] of this._geometrySignals)
+            monitor.disconnect(id);
+        this._geometrySignals.clear();
+    }
+
     _readMonitors() {
+        this._disconnectGeometrySignals();
         this._monitors = Array.from(
             {length: this._monitorModelGList.get_n_items()},
             (_unused, index) => this._monitorModelGList.get_item(index)
         );
+
+        // Moving an output can change its origin without changing the
+        // monitor list or the allocation of its layer-shell window.
+        if (this.mainApp.asDesktop) {
+            for (const monitor of this._monitors) {
+                const id = monitor.connect('notify::geometry', () => {
+                    this._publishMonitors().catch(error => logError(error));
+                });
+                this._geometrySignals.set(monitor, id);
+            }
+        }
     }
 
     _publishMonitors() {

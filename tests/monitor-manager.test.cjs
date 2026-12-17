@@ -132,7 +132,19 @@ test('test manager accepts external updates without requesting geometry', () => 
 test('GDK manager refreshes monitors before reporting topology changes', () => {
     const f = fixture();
 
+    f.application.asDesktop = true;
+    const handlers = new Map();
     const makeMonitor = connector => ({
+        connect(signal, callback) {
+            assert.equal(signal, 'notify::geometry');
+            assert.ok(!handlers.has(this));
+            handlers.set(this, callback);
+            return 2;
+        },
+        disconnect(id) {
+            assert.equal(id, 2);
+            assert.ok(handlers.delete(this));
+        },
         get_connector: () => connector,
         get_manufacturer: () => 'Vendor',
         get_model: () => 'Model',
@@ -188,11 +200,21 @@ test('GDK manager refreshes monitors before reporting topology changes', () => {
     assert.equal(member.vendor.value, 'Vendor');
     assert.equal(member.product.value, 'Model');
     assert.equal(member.serial, undefined);
+    assert.ok(!handlers.has(first));
+    // A position-only change leaves the monitor list and allocation intact.
+    handlers.get(second)();
+    assert.equal(updates.length, 4);
+    assert.equal(updates.pop().monitor, second);
     monitors = [];
     changed();
     assert.equal(updates[3].monitor, null);
     assert.equal(Object.keys(updates[3].payload.value[1].value).length, 0);
+    assert.equal(handlers.size, 0);
+    monitors = [first, second];
+    changed();
+    assert.equal(handlers.size, 2);
     manager.stop();
+    assert.equal(handlers.size, 0);
     assert.equal(disconnected, 1);
 });
 

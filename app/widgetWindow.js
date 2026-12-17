@@ -651,15 +651,20 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
         if (Gtk4LayerShell.get_monitor(window) !== monitor)
             Gtk4LayerShell.set_monitor(window, monitor);
 
-        const geometry = monitor.get_geometry();
+        // Layer margins are relative to the usable window area. The frame
+        // uses DING's synthetic grid coordinates, including for drag previews.
+        const origin = this._widgetManager.getInstanceWindowOrigin(this._instanceId);
+        if (!origin)
+            return;
+
         const {Edge} = Gtk4LayerShell;
 
         Gtk4LayerShell.set_margin(
-            window, Edge.LEFT, Math.round(x - geometry.x)
+            window, Edge.LEFT, Math.round(x - origin.x)
         );
 
         Gtk4LayerShell.set_margin(
-            window, Edge.TOP, Math.round(y - geometry.y)
+            window, Edge.TOP, Math.round(y - origin.y)
         );
     }
 

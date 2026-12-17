@@ -163,3 +163,27 @@ test('changing the preference switches an existing window between dock and deskt
     assert.equal(widget.on_all_workspaces, false);
     assert.equal(f.listeners.size, 0);
 });
+
+test('layer-shell widget and preview margins follow the allocated desktop origin', () => {
+    const Gtk4LayerShell = {
+        Edge: {LEFT: 'left', TOP: 'top'},
+        get_monitor: window => window.monitor,
+        set_monitor(window, monitor) { window.monitor = monitor; },
+        set_margin(window, edge, value) { window[edge] = value; },
+    };
+    const Host = loadClass('app/widgetWindow.js', 'LayerShellPinnedWidgetWindow',
+        {Gtk4LayerShell});
+    const host = Object.create(Host.prototype);
+    const monitor = {};
+    const origin = {x: 1472, y: 0};
+    host._widgetManager = {getInstanceWindowOrigin: () => origin};
+    for (const x of [1472, 1200]) {
+        origin.x = x;
+        const window = {};
+        const preview = {};
+        host._placeLayerWindow(window, monitor, x + 100, 40);
+        host._placeLayerWindow(preview, monitor, x + 130, 50);
+        assert.deepEqual(window, {monitor, left: 100, top: 40});
+        assert.deepEqual(preview, {monitor, left: 130, top: 50});
+    }
+});

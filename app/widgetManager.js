@@ -712,6 +712,16 @@ const WidgetManager = class {
         return this._instances.get(instanceId) || null;
     }
 
+    getInstanceWindowOrigin(instanceId) {
+        const inst = this._instances.get(instanceId);
+        const grid = this._surfaces.get(inst?.monitorIndex)?.grid;
+        if (!grid)
+            return null;
+
+        const {x, y} = grid.windowGlobalRectangle;
+        return {x, y};
+    }
+
     getSurfaceWindow(monitorIndex) {
         const surface = this._surfaces.get(monitorIndex);
         if (!surface || !surface.grid)
