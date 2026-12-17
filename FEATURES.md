@@ -226,6 +226,14 @@ The application functionality and behavior is consistent with the two other very
 
 - [x] Open folders in a new window with a configurable Shift+Return shortcut when Nautilus (GNOME Files) is the default `inode/directory` handler.
 
+- [x] Run adw-ding as a standalone Wayland desktop application on any compositor supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), without a GNOME Shell extension. On GNOME Shell, which lacks layer-shell support, a companion extension provides desktop integration.
+
+- [x] Automatically select the layer-shell desktop backend when running outside GNOME. The installed `adw-ding` launcher preloads gtk4-layer-shell before GTK starts; gtk4-layer-shell and its introspection data are required. An explicit `adw-ding --windowed` mode is available for testing. See [Install.md](Install.md) for setup instructions.
+
+- [x] Display desktop icons and widgets on a separate background-layer surface for each monitor, with keyboard focus available on demand. Track monitor connections, disconnections and geometry changes without relying on GNOME Shell, using the same Layout Manager and desktop preferences.
+
+- [x] Pin widgets into layer-shell windows above applications, with monitor-relative placement and on-demand keyboard interaction. Move pinned widgets using their drag handles, with a visual preview while dragging and saved placement when dropped.
+
 **FIXES**
 
 - [x] Fix Gtk4 Icon Rendering Code to at least render generic correct icons at the correct size.

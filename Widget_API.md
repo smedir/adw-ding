@@ -6,6 +6,8 @@ This document describes the **current** HTML widget JavaScript API as implemente
 
 It intentionally documents **only what exists today** in code.
 
+Creating a widget with an AI agent? Start with the [AI-assisted widget creation guide](Desktop_Widgets.md#ai-assisted-widget-creation) and the [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md), which provide a practical workflow and reusable helpers. Use this reference to verify the API calls and lifecycle behavior in the generated widget.
+
 If you want a quick start, the optional `ding-client.js` helper handles the bridge plumbing for you, and the canonical shared stylesheet lives in [Widget Helpers/ding-widget.css](Widget%20Helpers/ding-widget.css). Copy it into your widget bundle as `ding-widget.css` if you want CSS-only host-state reactions—jump to those sections if that’s all you need.
 
 ---
