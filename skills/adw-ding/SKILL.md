@@ -9,6 +9,8 @@ Operate as the logged-in graphical user, on the existing session bus. Never use 
 
 ## Discover before acting
 
+If `adw-ding` is missing from PATH, check `~/.local/bin/adw-ding` and `/usr/local/bin/adw-ding`. These are the launchers installed by `scripts/local_app_install.sh` and `scripts/system_app_install.sh` in the source repository. On GNOME, check for the companion extension separately. Both scripts leave it packaged as `share/com.desktop.ding/extension.zip` under the install prefix.
+
 ```sh
 command -v adw-ding
 gapplication list-apps

@@ -112,6 +112,19 @@ meson compile -C build
 
 Use the repository's ESLint configuration and CI lint invocation. For an existing build directory, use the appropriate Meson reconfiguration rather than wiping it unnecessarily.
 
+### Source installation
+
+Meson defaults to extension mode. From the repository root, choose the shortcut for the requested layout.
+
+| Layout | User (`~/.local`) | System (`/usr/local` by default) |
+| --- | --- | --- |
+| Standalone app (`-Dinstall_mode=app`) | `./scripts/local_app_install.sh` | `./scripts/system_app_install.sh` |
+| Bundled GNOME extension | `./scripts/local_install.sh` | `./scripts/system_install.sh` |
+
+Both app scripts use temporary builds. Run them as the regular user. The system app script uses `sudo` for the live install, which installs `/etc/apparmor.d/adw-desktop-icons` and restarts AppArmor if active. The local app script skips AppArmor. For packaging checks, set `DESTDIR` to an absolute staging directory to avoid privilege escalation and live post-install hooks.
+
+Check `<prefix>/bin/adw-ding` and `<prefix>/share/com.desktop.ding/extension.zip`. The app scripts leave the GNOME companion ZIP packed. See `Install.md` for GNOME setup and dependencies.
+
 The application ID is `com.desktop.ding`. The project supports extension-bundled and standalone application packaging; inspect current UUIDs and staging rules rather than hardcoding assumptions. Preserve resource paths, schema installation, launcher behavior, companion extension integration and AppArmor policy. Distribution scripts cover Arch, Debian, RPM and extension bundles. Do not publish packages as part of a routine code change.
 
 Node tests use mocks and cannot establish real GTK/GJS or compositor behavior. Add focused regression tests for the owning subsystem, and explicitly identify necessary runtime checks. Layout, geometry, storage, clipboard, drop shutdown, icon metadata and symlink behavior have existing test areas worth consulting.
