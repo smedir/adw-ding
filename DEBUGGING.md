@@ -72,7 +72,18 @@ For the rationale, profile format, stage selection and current limitations, see 
 
 The desktop widget layer uses WebKit WebViews for HTML widgets. Each widget has its own view, while the widget host shares a WebKit context and network session. Bundled resources are served through the confined `ding-widget://` scheme. Widgets can have a native backend described in `widget.json`, communicating with the host using JSON messages; such backends run with the user's privileges and must be treated as trusted programs.
 
-The main application runs in its own systemd slice and scope, with widget backends in separate scopes. This keeps the desktop application and widget processes independent of the GNOME Shell scope and makes CPU, memory and process accounting easier. WebKit processes may account for a substantial part of widget memory use; distinguish them from the main GJS application when investigating resources.
+In desktop mode, DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The fallback also applies if the systemd query fails or times out. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID.
+
+Inspect the effective placement in the current user session.
+
+```sh
+systemctl --user list-units --type=slice 'app-*com.desktop.ding.slice'
+systemctl --user show 'com.desktop.ding-*.scope' -p Id -p Slice -p ControlGroup -p DropInPaths
+```
+
+Compare each scope’s `Slice` and `ControlGroup` with the selected slice. If they differ, check `DropInPaths` for local policy. DING omits the `app-` prefix from scope names because an `app-.scope.d/` drop-in can redirect matching scopes to a different slice. Parent slice limits still apply.
+
+WebKit helpers normally inherit the main scope. Include them when investigating memory use. Native backend scopes appear only after a widget starts its helper. If the user systemd manager is unavailable, DING can run without dedicated scopes.
 
 For widget installation, the bridge and security model, see [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), and [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md).
 

@@ -577,14 +577,18 @@ class DingManager {
             this.launchDesktop = 0;
         }
 
-        // kill the desktop program. It will be reloaded automatically.
-        if (this.waylandClient && this.waylandClient.subprocess) {
-            this.waylandClient.cancellable.cancel();
-            this.waylandClient.subprocess.send_signal(15);
+        try {
+            if (this.waylandClient?.subprocess) {
+                this.waylandClient.cancellable?.cancel();
+                this.waylandClient.subprocess.send_signal(15);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            // Prevent a pending _launchDesktop() from scheduling a relaunch.
+            this.waylandClient = null;
+            this.windowTypeManager?.set_wayland_client(null);
         }
-
-        this.waylandClient = null;
-        this.windowTypeManager?.set_wayland_client(null);
     }
 
     /**

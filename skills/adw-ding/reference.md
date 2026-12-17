@@ -103,13 +103,6 @@ Adw-DING exposes numerous actions via its GApplication interface. These can be t
 | `raiseWidgetLayer` | `null` | Moves the widget layer above application windows. | Z-order change. |
 | `togglePinnedWidgetsBelowApps` | `null` | Toggles whether pinned widgets stay below app windows. | Stateful: Synced with GSettings `keep-pinned-widgets-below-apps`. Shortcut: `<Control><Shift>W`. |
 
-### 3.6 Debug & Test Actions
-| Action Name | Parameter Type | Description | State/Effects |
-| :--- | :--- | :--- | :--- |
-| `forceGC` | `null` | Forces the GJS garbage collector to run. | Debugging aid. Shortcut: `<Control><Shift>G`. |
-| `testRememberLayout` | `null` | Saves the current desktop layout to memory for testing. | Debug/Test only. |
-| `testRestoreLayout` | `null` | Restores a previously remembered test layout. | Debug/Test only. |
-
 ## 4. Public D-Bus Interfaces
 
 ### 4.1 Extension Control Interface
@@ -208,7 +201,6 @@ gsettings set org.gnome.desktop.interface show-hidden-files true
 
 *   **Widget Layer**: Managed by `widgetManager.js`. Widgets are rendered in a separate layer below icons (or above apps if configured).
 *   **Pinned Widgets**: Can be pinned to specific locations. Their positions can be updated via the `updatePinnedWindowPosition` action.
-*   **Layout Memory**: Debug actions `testRememberLayout` and `testRestoreLayout` allow saving and restoring the current icon layout state for testing purposes.
 
 ## 9. Destructive Actions & Prerequisites
 

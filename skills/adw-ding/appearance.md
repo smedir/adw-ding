@@ -2,6 +2,16 @@
 
 The inventory below comes from the local source investigation at commit `36c49165f6b64717d31d5e9426b4167028bf4269`; it is not a runtime-tested or guaranteed exhaustive selector list. Verify dynamic classes with GTK Inspector or current source (`git grep -nE 'add_css_class|remove_css_class|set_css_classes|set_name|css_classes|css_name' -- app data`). Inspect `data/stylesheet.css` and UI definitions for additional selectors. Locate installed resources through the package manifest; do not assume a loose installed stylesheet exists. Check the actual configuration path if XDG_CONFIG_HOME is customized.
 
+## Graphical CSS editor (Easter egg)
+
+1. Open Adw-DING Preferences. If **More** is already selected, switch to another tab first.
+2. Hold **Alt** while clicking **More** to reveal the hidden **CSS Override** section.
+3. Click **Edit CSS Override File...**. Adw-DING creates `stylesheet-override.css` if needed and opens it in your default application for CSS files.
+4. Edit the CSS and save the file.
+5. Return to Preferences and click **Reload** under **Apply CSS Changes Now**.
+
+Repeat steps 4 and 5 to try changes without restarting Adw-DING. **Reload** runs the same `reloadCSS` action as the command below.
+
 ## Live workflow
 
 1. Discover `reloadCSS` with `gapplication list-actions com.desktop.ding` and inspect its enabled state and signature with `gdbus call --session --dest com.desktop.ding --object-path /com/desktop/ding --method org.gtk.Actions.Describe reloadCSS` (verify object path by introspection).

@@ -87,7 +87,7 @@ Desktop-state mutations now run through a single FIFO async queue, covering file
 
 Desktop icon GTK initialization is now lazy: the icon widget tree is only created once placement geometry exists. This reduces teardown churn and avoids building actors before they can be shown.
 
-The main application now runs in its own systemd slice and scope. Widget backends run under their own scopes in that slice, independent of the GNOME Shell slice/scope, allowing independent CPU, memory and task accounting and future controls and limits.
+On systems with a systemd user manager, DING groups the desktop and native widget backends in a dedicated slice for CPU, memory and task accounting. DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. See [how to inspect the running scopes](DEBUGGING.md#desktop-widgets-and-processes).
 
 Desktop integration requires a Wayland session. The current checkout lists GNOME Shell 50 and 51; use a release compatible with your Shell version. See [Install.md](Install.md) for extension and standalone application installation instructions.
 

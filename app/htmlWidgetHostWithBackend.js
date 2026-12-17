@@ -157,7 +157,7 @@ class HtmlWidgetHostWithBackend extends HtmlWidgetHost {
                     const instance = inst.instanceId.slice(0, 8);
 
                     const backendScope =
-                        `app-${appID}-backend-${widgetId}-${instance}.scope`;
+                        `${appID}-backend-${widgetId}-${instance}.scope`;
 
                     this._mainApp.Utils.DBusUtils.movePidToScope(
                         backendPid,
