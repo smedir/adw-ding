@@ -986,12 +986,41 @@ const OffsetPicture = GObject.registerClass({
     }
 });
 
+// A full-size layer that only participates in hit testing where a widget is
+// present. Empty areas continue to receive desktop/icon input underneath it.
+const TopWidgetContainer = GObject.registerClass(
+    class TopWidgetContainer extends Gtk.Fixed {
+        vfunc_contains(x, y) {
+            let child = this.get_first_child();
+            while (child) {
+                const [found, point] = this.compute_point(
+                    child,
+                    new Graphene.Point({x, y})
+                );
+                if (found && child.contains(point.x, point.y)) {
+                    this.topLayerWidgetHit(child);
+                    return true;
+                }
+
+                child = child.get_next_sibling();
+            }
+
+            this.topLayerWidgetHit(null);
+            return false;
+        }
+    }
+);
+
 // Adds an auxiliary fixed layer that can sit above/below the icon grid.
 const WidgetGrid = class extends ControlGrid {
     constructor(params) {
         super(params);
         this._selectedWidget = null;   // instanceId
         this._draggedWidget = null;    // instanceId
+        this._topLayerDeselectSource = 0;
+        this._topLayerSelectSource = 0;
+        this._topLayerPendingInstanceId = null;
+        this._widgetContainerControllers = [];
         // Pending only until the pointer moves far enough to count as a drag.
         this._pendingChromeDrag = null;
         // Small pointer jitter should not steal clicks from draggable chrome.
@@ -1000,37 +1029,180 @@ const WidgetGrid = class extends ControlGrid {
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
         this._content.createWidgetLayer();
+        this._content.topWidgetContainer = new TopWidgetContainer();
+        this.topWidgetContainer.topLayerWidgetHit =
+            this._topLayerWidgetHit.bind(this);
+        const topWidgetMotion = new Gtk.EventControllerMotion({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE,
+        });
+        this.topWidgetContainer.add_controller(topWidgetMotion);
+        const motionId = topWidgetMotion.connect('motion',
+            (_controller, x, y) => {
+                const widget = this._findWidgetAt(
+                    x,
+                    y,
+                    this.topWidgetContainer
+                );
+                this._topLayerWidgetHit(widget);
+            });
+        const leaveId = topWidgetMotion.connect('leave', () =>
+            this._topLayerWidgetHit(null));
+        this._widgetContainerControllers.push({
+            container: this.topWidgetContainer,
+            controller: topWidgetMotion,
+            signalIds: [motionId, leaveId],
+        });
+        this.topWidgetContainer.set_name('top-widget-container');
+        this._content.actorLayer.addLayer(this.topWidgetContainer);
         this.resizeGrid();
         this._widgetContainerOnTop = true;
         this.lowerWidgetContainer();
 
+        this._addWidgetContainerControllers(this.widgetContainer);
+        this._addWidgetContainerControllers(this.topWidgetContainer);
+    }
+
+    _addWidgetContainerControllers(container) {
         const drag = new Gtk.GestureDrag({button: 1});
         drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this.widgetContainer.add_controller(drag);
+        container.add_controller(drag);
 
-        // Click gesture: used only to track selection + click radius
         const click = new Gtk.GestureClick({button: 0});
         click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this.widgetContainer.add_controller(click);
+        container.add_controller(click);
 
         const contextClick = new Gtk.GestureClick({button: 3});
         contextClick.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this.widgetContainer.add_controller(contextClick);
+        container.add_controller(contextClick);
 
         click.set_exclusive(true);
         drag.set_exclusive(true);
         click.group(drag);
 
-        drag.connect('drag-begin', this._onWidgetMoveDragBegin.bind(this));
-        drag.connect('drag-update', this._onWidgetMoveDragUpdate.bind(this));
-        drag.connect('drag-end', this._onWidgetMoveDragEnd.bind(this));
-        click.connect('pressed', this._onClick.bind(this));
-        click.connect('released', this._onClickRelease.bind(this));
-        contextClick.connect('pressed', this._onWidgetContextMenu.bind(this));
+        const dragBeginId = drag.connect('drag-begin', (gesture, x, y) =>
+            this._onWidgetMoveDragBegin(gesture, x, y, container));
+        const dragUpdateId = drag.connect(
+            'drag-update',
+            this._onWidgetMoveDragUpdate.bind(this)
+        );
+        const dragEndId = drag.connect(
+            'drag-end',
+            this._onWidgetMoveDragEnd.bind(this)
+        );
+        const clickPressedId = click.connect(
+            'pressed',
+            (gesture, nPress, x, y) =>
+                this._onClick(gesture, nPress, x, y, container));
+        const clickReleasedId = click.connect(
+            'released',
+            this._onClickRelease.bind(this)
+        );
+        const contextPressedId = contextClick.connect(
+            'pressed',
+            (gesture, nPress, x, y) =>
+                this._onWidgetContextMenu(gesture, nPress, x, y, container));
+
+        this._widgetContainerControllers.push(
+            {
+                container,
+                controller: drag,
+                signalIds: [dragBeginId, dragUpdateId, dragEndId],
+            },
+            {
+                container,
+                controller: click,
+                signalIds: [clickPressedId, clickReleasedId],
+            },
+            {
+                container,
+                controller: contextClick,
+                signalIds: [contextPressedId],
+            }
+        );
     }
 
     get widgetContainer() {
         return this._content.widgetContainer;
+    }
+
+    get topWidgetContainer() {
+        return this._content.topWidgetContainer;
+    }
+
+    _topLayerWidgetHit(widget) {
+        if (widget && this._isWidgetChromeActor(widget)) {
+            if (this._topLayerDeselectSource) {
+                GLib.source_remove(this._topLayerDeselectSource);
+                this._topLayerDeselectSource = 0;
+            }
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
+            return;
+        }
+
+        if (!widget) {
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
+            if (this._topLayerDeselectSource)
+                return;
+
+            this._topLayerDeselectSource = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                500,
+                () => {
+                    this._topLayerDeselectSource = 0;
+                    this._selectedWidget = null;
+                    this._desktopManager.widgetManager
+                        .clearSelectedInstance();
+                    return GLib.SOURCE_REMOVE;
+                }
+            );
+            return;
+        }
+
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+
+        const instanceId = widget.widgetInstanceId;
+
+        const widgetManager = this._desktopManager.widgetManager;
+        const selectedInstanceId = widgetManager.getSelectedInstanceId();
+
+        if (!instanceId || instanceId === selectedInstanceId) {
+            if (this._topLayerSelectSource) {
+                GLib.source_remove(this._topLayerSelectSource);
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+            }
+            return;
+        }
+
+        if (this._topLayerPendingInstanceId === instanceId)
+            return;
+
+        if (this._topLayerSelectSource)
+            GLib.source_remove(this._topLayerSelectSource);
+
+        this._topLayerPendingInstanceId = instanceId;
+        this._topLayerSelectSource = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            500,
+            () => {
+                this._topLayerSelectSource = 0;
+                this._topLayerPendingInstanceId = null;
+                this._selectedWidget = instanceId;
+                widgetManager.selectInstance(instanceId);
+                return GLib.SOURCE_REMOVE;
+            }
+        );
     }
 
     isWidgetContainerOnTop() {
@@ -1072,7 +1244,16 @@ const WidgetGrid = class extends ControlGrid {
         this._widgetContainerOnTop = onTop;
         this._content.setWidgetLayerOnTop(onTop);
 
+        this.topWidgetContainer.insert_after(
+            this._content.actorLayer,
+            this._content.iconContainer
+        );
+        this.topWidgetContainer.set_can_target(!onTop);
         if (onTop) {
+            this.widgetContainer.insert_after(
+                this._content.actorLayer,
+                this.topWidgetContainer
+            );
             this._window.add_css_class('widgets-on-top');
             this._desktopManager.unselectAll();
             this._desktopManager.closeFocusStealingWindows();
@@ -1092,11 +1273,11 @@ const WidgetGrid = class extends ControlGrid {
             ?.handleWidgetContainerLayerChange(this.monitorIndex, this._widgetContainerOnTop);
     }
 
-    _onWidgetContextMenu(gesture, _nPress, x, y) {
-        if (!this._widgetContainerOnTop)
+    _onWidgetContextMenu(gesture, _nPress, x, y, container) {
+        if (!this._widgetContainerOnTop || container !== this.widgetContainer)
             return;
 
-        if (this._findWidgetAt(x, y))
+        if (this._findWidgetAt(x, y, container))
             return;
 
         gesture.set_state(Gtk.EventSequenceState.CLAIMED);
@@ -1107,7 +1288,7 @@ const WidgetGrid = class extends ControlGrid {
         menu.append(_('Add Widget...'), 'app.addWidget');
 
         const popover = Gtk.PopoverMenu.new_from_model(menu);
-        popover.set_parent(this.widgetContainer);
+        popover.set_parent(container);
         popover.set_pointing_to(new Gdk.Rectangle({x, y, width: 1, height: 1}));
         popover.set_has_arrow(false);
         popover.popup();
@@ -1156,8 +1337,8 @@ const WidgetGrid = class extends ControlGrid {
         return true;
     }
 
-    _onWidgetMoveDragBegin(gesture, startX, startY) {
-        const target = this._findWidgetAt(startX, startY);
+    _onWidgetMoveDragBegin(gesture, startX, startY, container) {
+        const target = this._findWidgetAt(startX, startY, container);
         if (!target)
             return;
 
@@ -1217,21 +1398,22 @@ const WidgetGrid = class extends ControlGrid {
         this._pendingChromeDrag = null;
     }
 
-    _findWidgetAt(lx, ly) {
+    _findWidgetAt(lx, ly, container = null) {
+        const targetContainer = container ?? this.widgetContainer;
         const picked =
-            this.widgetContainer.pick(lx, ly, Gtk.PickFlags.DEFAULT);
+            targetContainer.pick(lx, ly, Gtk.PickFlags.DEFAULT);
 
-        return this._widgetFromPickedActor(picked);
+        return this._widgetFromPickedActor(picked, targetContainer);
     }
 
-    _widgetFromPickedActor(picked) {
+    _widgetFromPickedActor(picked, container = this.widgetContainer) {
         if (!picked)
             return null;
 
         // We only want to return a direct child in widgetContainer,
         let w = picked;
-        while (w && w !== this.widgetContainer) {
-            if (w.get_parent() === this.widgetContainer)
+        while (w && w !== container) {
+            if (w.get_parent() === container)
                 return w;
 
             w = w.get_parent();
@@ -1244,12 +1426,14 @@ const WidgetGrid = class extends ControlGrid {
         if (!instanceId)
             return null;
 
-        let child = this.widgetContainer.get_first_child();
-        while (child) {
-            if (child.widgetInstanceId === instanceId)
-                return child;
+        for (const container of [this.widgetContainer, this.topWidgetContainer]) {
+            let child = container.get_first_child();
+            while (child) {
+                if (child.widgetInstanceId === instanceId)
+                    return child;
 
-            child = child.get_next_sibling();
+                child = child.get_next_sibling();
+            }
         }
 
         return null;
@@ -1295,7 +1479,9 @@ const WidgetGrid = class extends ControlGrid {
                 this._getWidgetSnappedPosition(newLocalX, newLocalY);
         }
 
-        this.widgetContainer.move(this._draggedWidget, newLocalX, newLocalY);
+        const parent = this._draggedWidget.get_parent?.();
+        if (parent?.move)
+            parent.move(this._draggedWidget, newLocalX, newLocalY);
     }
 
     _finishDraggedWidgetAtPointer(lx, ly) {
@@ -1355,9 +1541,18 @@ const WidgetGrid = class extends ControlGrid {
         return [offsetX, offsetY];
     }
 
-    _onClick(gesture, nPress, x, y) {
+    _onClick(gesture, nPress, x, y, container) {
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+        if (this._topLayerSelectSource) {
+            GLib.source_remove(this._topLayerSelectSource);
+            this._topLayerSelectSource = 0;
+            this._topLayerPendingInstanceId = null;
+        }
         this.restoreWidgetLayerFocus();
-        const widget = this._findWidgetAt(x, y);
+        const widget = this._findWidgetAt(x, y, container);
         let instanceId = widget?.widgetInstanceId;
         this.click = null;
 
@@ -1503,6 +1698,28 @@ const WidgetGrid = class extends ControlGrid {
             }
         }
     }
+
+    _cleanupWidgetContainerControllers() {
+        if (this._topLayerDeselectSource) {
+            GLib.source_remove(this._topLayerDeselectSource);
+            this._topLayerDeselectSource = 0;
+        }
+        if (this._topLayerSelectSource) {
+            GLib.source_remove(this._topLayerSelectSource);
+            this._topLayerSelectSource = 0;
+        }
+        this._topLayerPendingInstanceId = null;
+
+        for (const {container, controller, signalIds} of
+            this._widgetContainerControllers) {
+            for (const signalId of signalIds)
+                controller.disconnect(signalId);
+
+            container.remove_controller(controller);
+        }
+
+        this._widgetContainerControllers = [];
+    }
 };
 
 const DesktopRelayoutOverlay = GObject.registerClass(
@@ -1530,13 +1747,14 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
     captureDrawnSnapshots(layer) {
         const snapshots = new Map();
 
-        for (const {id, node, from, to} of this._lastDrawnItems[layer]) {
+        for (const item of this._lastDrawnItems[layer]) {
+            const {id, node, from, to, aboveIcons} = item;
             const position = this._getItemPosition(
                 from, to, this._lastDrawnGlideProgress
             );
 
             snapshots.set(id, {
-                node, bounds: {...from, ...position},
+                node, aboveIcons, bounds: {...from, ...position},
                 glideProgress: this._lastDrawnGlideProgress,
             });
         }
@@ -1555,8 +1773,10 @@ class DesktopRelayoutOverlay extends Gtk.Widget {
     }
 
     vfunc_snapshot(snapshot) {
-        this._drawItems(snapshot, this._itemsToDraw.widgets);
-        this._drawItems(snapshot, this._itemsToDraw.icons);
+        const {widgets, icons} = this._itemsToDraw;
+        this._drawItems(snapshot, widgets.filter(item => !item.aboveIcons));
+        this._drawItems(snapshot, icons);
+        this._drawItems(snapshot, widgets.filter(item => item.aboveIcons));
 
         // Progress can advance before GTK draws the next frame.
         this._lastDrawnItems = this._itemsToDraw;
@@ -1733,7 +1953,10 @@ const DesktopGrid = class extends WidgetGrid {
             if (!renderNode)
                 return null;
 
-            items.push({id, desktop, node: renderNode, from, to, moves});
+            const aboveIcons = actor.get_parent() === this.topWidgetContainer;
+            items.push({
+                id, desktop, node: renderNode, from, to, moves, aboveIcons,
+            });
         }
 
         return items;
@@ -1920,6 +2143,11 @@ const DesktopGrid = class extends WidgetGrid {
                 continue;
             }
 
+            if (includeRenderNodes && layer === 'widgets') {
+                snapshot.aboveIcons =
+                    actor.get_parent() === this.topWidgetContainer;
+            }
+
             snapshots.set(id, includeRenderNodes
                 ? snapshot
                 : {bounds: snapshot.bounds, actor});
@@ -1940,13 +2168,16 @@ const DesktopGrid = class extends WidgetGrid {
         if (!this.Prefs.showDesktopWidgets || this.isWidgetContainerOnTop())
             return actors;
 
-        // In the normal desktop layer, pinned widgets use their own windows.
         // Walk GTK children back to front to preserve widget stacking.
-        for (let actor = this.widgetContainer.get_first_child(); actor;
-            actor = actor.get_next_sibling()) {
-            // Exclude widget chrome and other add widget buttons.
-            if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
-                actors.set(actor.widgetInstanceId, actor);
+        for (const container of [
+            this.widgetContainer,
+            this.topWidgetContainer,
+        ]) {
+            for (let actor = container.get_first_child(); actor;
+                actor = actor.get_next_sibling()) {
+                if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
+                    actors.set(actor.widgetInstanceId, actor);
+            }
         }
 
         return actors;

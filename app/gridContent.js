@@ -43,6 +43,8 @@ class GridContent {
             this.setMargins(this._drawingLayer, margins);
         if (this.widgetContainer)
             this.setMargins(this.widgetContainer, margins);
+        if (this.topWidgetContainer)
+            this.setMargins(this.topWidgetContainer, margins);
     }
 
     addDrawingLayer(layer, {margins}) {

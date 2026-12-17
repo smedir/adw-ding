@@ -61,6 +61,7 @@ const StandaloneWindowBackend = {
 
 const HyprlandDesktopBackend = {
     name: 'hyprland-desktop',
+    supportsAboveApplicationWidgets: false,
     asDesktop: true,
     get component() {
         return {

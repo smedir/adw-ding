@@ -1786,7 +1786,7 @@ const startBounds = {x: 600, y: 50, width: 80, height: 100};
 const endBounds = {...startBounds, x: 400};
 const midGlideBounds = {...startBounds, x: 480};
 const capturedNode = {};
-const newIconActor = {get_mapped: () => true};
+const newIconActor = {get_mapped: () => true, get_parent: () => null};
 const embeddedWidget = {instanceId: 'web-widget', actor: {}};
 const widgetStart = {x: 45, y: 75, width: 160, height: 80};
 const widgetEnd = {...widgetStart, x: 0};
@@ -2121,7 +2121,7 @@ const crossMonitorManager = {
     _finishRelayoutGlides: loadMethod('app/desktopManager.js', '_finishRelayoutGlides'),
 };
 const crossingIcon = {
-    id: 'crossing', actor: {get_mapped: () => true},
+    id: 'crossing', actor: {get_mapped: () => true, get_parent: () => null},
     desktop: crossMonitorDesktops[2], node: null, moves: true,
     from: {x: -80, y: 20, width: 20, height: 20},
     to: {x: 120, y: 20, width: 20, height: 20},
@@ -2421,16 +2421,18 @@ print('Interrupted cross-monitor glides keep one drawn position per item');
 
 const frontWidget = {
     widgetInstanceId: 'front',
+    get_parent: () => widgetStackingGrid.topWidgetContainer,
     get_name: () => 'ding-widget',
     get_next_sibling: () => null,
 };
 const widgetControl = {
     widgetInstanceId: 'add',
     get_name: () => 'ding-widget-add-button',
-    get_next_sibling: () => frontWidget,
+    get_next_sibling: () => null,
 };
 const backWidget = {
     widgetInstanceId: 'back',
+    get_parent: () => widgetStackingGrid.widgetContainer,
     get_name: () => 'ding-widget',
     get_next_sibling: () => widgetControl,
 };
@@ -2438,6 +2440,7 @@ const widgetStackingGrid = {
     Prefs: {showDesktopWidgets: true},
     isWidgetContainerOnTop: () => false,
     widgetContainer: {get_first_child: () => backWidget},
+    topWidgetContainer: {get_first_child: () => frontWidget},
     _getEmbeddedWidgetActors: loadMethod(
         'app/desktopGrid.js', '_getEmbeddedWidgetActors'
     ),
@@ -2456,11 +2459,38 @@ const widgetStacking = captureWidgetStacking.call(widgetStackingGrid);
 assert([...widgetStacking.keys()].join(',') === 'back,front',
     'Widget capture did not preserve GTK order or captured a control');
 
+const widgetRenderSnapshots = captureWidgetStacking.call(
+    widgetStackingGrid, {includeRenderNodes: true}
+);
+assert(widgetRenderSnapshots.get('front').aboveIcons,
+    'The pinned widget lost its position above the icons during animation');
+
 widgetStackingGrid.isWidgetContainerOnTop = () => true;
 assert(!captureWidgetStacking.call(widgetStackingGrid).size,
     'Widget capture included the edit layer where pinned actors can attach');
 
 print('Widget captures use content children in the desktop stacking order');
+
+const keepWidgetsBelow = loadMethod(
+    'app/widgetManager.js', 'get keepPinnedWidgetsBelowApps'
+);
+const stackingBackend = {asDesktop: true, supportsAboveApplicationWidgets: false};
+const stackingPrefs = {keepPinnedWidgetsBelowApps: false};
+const stackingManager = {
+    _desktopManager: {mainApp: {backend: stackingBackend}},
+    _preferences: stackingPrefs,
+};
+assert(keepWidgetsBelow.call(stackingManager),
+    'A desktop without above-applications support did not embed pinned widgets');
+stackingBackend.supportsAboveApplicationWidgets = true;
+assert(!keepWidgetsBelow.call(stackingManager),
+    'The saved above-applications preference did not take effect again');
+stackingPrefs.keepPinnedWidgetsBelowApps = true;
+assert(keepWidgetsBelow.call(stackingManager),
+    'A supported desktop ignored the saved below-applications preference');
+stackingBackend.asDesktop = false;
+assert(!keepWidgetsBelow.call(stackingManager),
+    'Standalone changed its pinned window hosting');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
 const standaloneEvents = [];

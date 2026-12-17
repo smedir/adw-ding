@@ -718,8 +718,9 @@ const DesktopManager = class {
         );
 
         const widgets = Array.from(
-            startingSnapshots.widgets, ([id, {desktop, node, bounds}]) => ({
-                id, desktop, node, from: bounds,
+            startingSnapshots.widgets,
+            ([id, {desktop, node, bounds, aboveIcons}]) => ({
+                id, desktop, node, from: bounds, aboveIcons,
             })
         );
 
@@ -1586,6 +1587,7 @@ const DesktopManager = class {
         });
         this.desktopActions.lastAnchorSelected = null;
         this.fileItemMenu.activeFileItem = null;
+        this.widgetManager?.clearSelectedInstance();
     }
 
     selectionCanBeRepositioned() {

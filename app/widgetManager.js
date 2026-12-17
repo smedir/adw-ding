@@ -86,7 +86,7 @@ const WidgetManager = class {
         this._iconTheme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
         this._iconTheme.add_resource_path(`${appPath}/icons`);
 
-        // monitorIndex -> { grid, widgetContainer }
+        // monitorIndex -> { grid, widgetContainer, topWidgetContainer }
         this._surfaces = new Map();
 
         // instanceId -> {
@@ -124,10 +124,16 @@ const WidgetManager = class {
     }
 
     get keepPinnedWidgetsBelowApps() {
-        return this._preferences.keepPinnedWidgetsBelowApps;
+        const {backend} = this._desktopManager.mainApp;
+        return backend.asDesktop &&
+            (backend.supportsAboveApplicationWidgets === false ||
+                this._preferences.keepPinnedWidgetsBelowApps);
     }
 
     refreshPinnedWindowStacking() {
+        for (const surface of this._surfaces.values())
+            this._attachPinnedInstancesToCorrectLayer(surface.monitorIndex);
+
         this._pinnedWindowManager.refreshAll();
     }
 
@@ -517,6 +523,10 @@ const WidgetManager = class {
             inst.pinnedGlobalY = globalY;
         }
 
+        if (inst.pinned &&
+            this._pinnedWindowManager.hasInstance(inst.instanceId))
+            return;
+
         this._positionInstanceActor(inst);
     }
 
@@ -761,6 +771,7 @@ const WidgetManager = class {
     clearSelectedInstance() {
         const oldInst = this._instances.get(this._selectedInstanceId);
         this._updateActorSelectedClass(oldInst, false);
+        this._setGtkHostChromeVisible(oldInst, false);
 
         this._selectedInstanceId = null;
         this._selectionChromeSuppressed = false;
@@ -776,6 +787,7 @@ const WidgetManager = class {
             const oldInst = this._instances.get(this._selectedInstanceId);
             if (oldInst?.actor) {
                 this._updateActorSelectedClass(oldInst, false);
+                this._setGtkHostChromeVisible(oldInst, false);
                 this._webWidgetContext?.closePreferencesIfAny();
             }
         }
@@ -823,6 +835,7 @@ const WidgetManager = class {
         if (this._selectedInstanceId) {
             const inst = this._instances.get(this._selectedInstanceId);
             this._updateActorSelectedClass(inst, false);
+            this._setGtkHostChromeVisible(inst, false);
         }
     }
 
@@ -854,8 +867,10 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
         const widgetContainer = surface?.widgetContainer ?? null;
+        const topWidgetContainer = surface?.topWidgetContainer ?? null;
         const parent = inst.actor.get_parent?.() ?? null;
-        if (widgetContainer && parent !== widgetContainer) {
+        if (widgetContainer && parent !== widgetContainer &&
+            parent !== topWidgetContainer) {
             ctx.remove_class('ding-widget-selected');
             return;
         }
@@ -1169,8 +1184,12 @@ const WidgetManager = class {
         const parent = inst.actor?.get_parent?.();
         const inContainer = !!surface?.widgetContainer &&
             parent === surface.widgetContainer;
+        const inTopContainer = inst.pinned &&
+            this.keepPinnedWidgetsBelowApps &&
+            parent === surface?.topWidgetContainer;
 
-        if (!widgetLayerOnTop || !isSelected || !inContainer)
+        if (!isSelected || (!widgetLayerOnTop && !inTopContainer) ||
+            (!inContainer && !inTopContainer))
             return;
 
         this._setWidgetEditMode(inst, true);
@@ -1342,29 +1361,33 @@ const WidgetManager = class {
         const zIndexByInstanceId = new Map();
 
         for (const surface of this._surfaces.values()) {
-            const widgetContainer = surface.widgetContainer;
-            if (!widgetContainer ||
-                typeof widgetContainer.get_first_child !== 'function')
-                continue;
+            for (const widgetContainer of [
+                surface.widgetContainer,
+                surface.topWidgetContainer,
+            ]) {
+                if (!widgetContainer ||
+                    typeof widgetContainer.get_first_child !== 'function')
+                    continue;
 
-            let child = widgetContainer.get_first_child();
-            let i = 0;
+                let child = widgetContainer.get_first_child();
+                let i = 0;
 
-            while (child) {
-                const instanceId = child.widgetInstanceId;
-                if (instanceId) {
-                    const inst = this._instances.get(instanceId);
-                    if (inst && !inst._isAddButton && !inst._isGridToggleButton) {
-                        if (!zIndexByInstanceId.has(instanceId))
+                while (child) {
+                    const instanceId = child.widgetInstanceId;
+                    if (instanceId) {
+                        const inst = this._instances.get(instanceId);
+                        if (inst && !inst._isAddButton &&
+                            !inst._isGridToggleButton &&
+                            !zIndexByInstanceId.has(instanceId))
                             zIndexByInstanceId.set(instanceId, i);
                     }
+
+                    if (!child.get_next_sibling)
+                        break;
+
+                    child = child.get_next_sibling();
+                    i++;
                 }
-
-                if (!child.get_next_sibling)
-                    break;
-
-                child = child.get_next_sibling();
-                i++;
             }
         }
 
@@ -1472,7 +1495,7 @@ const WidgetManager = class {
                     instance._isGridToggleButton)
                     continue;
 
-                const {grid, widgetContainer} = surface;
+                const {grid} = surface;
                 const {x, y, width, height} = placement;
                 const [normX, normY] = grid.getNormalizedCoordinates(x, y);
                 instance.monitorIndex = placement.monitorIndex;
@@ -1497,6 +1520,7 @@ const WidgetManager = class {
                 }
 
                 this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+                const widgetContainer = this._getInstanceContainer(instance);
                 const parent = instance.actor.get_parent();
 
                 if (parent === widgetContainer) {
@@ -1750,6 +1774,7 @@ const WidgetManager = class {
                 continue;
 
             const widgetContainer = grid.widgetContainer;
+            const topWidgetContainer = grid.topWidgetContainer;
             if (!widgetContainer) {
                 console.error(
                     `WidgetManager: grid for monitorIndex ${monitorIndex
@@ -1758,9 +1783,18 @@ const WidgetManager = class {
                 continue;
             }
 
+            if (!topWidgetContainer) {
+                console.error(
+                    `WidgetManager: grid for monitorIndex ${monitorIndex
+                    } is missing topWidgetContainer`
+                );
+                continue;
+            }
+
             const surface = {
                 grid,
                 widgetContainer,
+                topWidgetContainer,
                 monitorIndex,
                 addButton: null,
                 gridToggleButton: null,
@@ -2164,8 +2198,10 @@ const WidgetManager = class {
 
             const surface = this._surfaces.get(inst.monitorIndex);
             const widgetContainer = surface?.widgetContainer ?? null;
+            const topWidgetContainer = surface?.topWidgetContainer ?? null;
             const parent = inst.actor.get_parent() ?? null;
-            if (!parent || parent === widgetContainer)
+            if (!parent || parent === widgetContainer ||
+                parent === topWidgetContainer)
                 continue;
 
             try {
@@ -2348,7 +2384,7 @@ const WidgetManager = class {
         if (!frame)
             return;
 
-        const {widgetContainer} = surface;
+        const widgetContainer = this._getInstanceContainer(inst);
         const {x, y} = frame;
         const parent = inst.actor.get_parent();
         const isMove = parent === widgetContainer;
@@ -2364,10 +2400,33 @@ const WidgetManager = class {
             }
         }
 
-        if (isMove)
+        if (isMove) {
             widgetContainer.move(inst.actor, x, y);
-        else if (!parent)
+        } else {
+            if (parent?.remove)
+                parent.remove(inst.actor);
+
+            if (inst.actor.get_parent?.())
+                inst.actor.unparent?.();
+
+            if (inst.actor.get_parent?.())
+                return;
+
             widgetContainer.put(inst.actor, x, y);
+        }
+    }
+
+    _getInstanceContainer(inst) {
+        const surface = this._surfaces.get(inst?.monitorIndex);
+        if (!surface)
+            return null;
+
+        const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
+        if (inst?.pinned && this.keepPinnedWidgetsBelowApps &&
+            !widgetLayerOnTop)
+            return surface.topWidgetContainer;
+
+        return surface.widgetContainer;
     }
 
     _shouldAttachToDockLayer(inst) {
@@ -2379,7 +2438,7 @@ const WidgetManager = class {
             return false;
 
         const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
-        const result = !widgetLayerOnTop;
+        const result = !widgetLayerOnTop && !this.keepPinnedWidgetsBelowApps;
         return result;
     }
 
@@ -2410,6 +2469,7 @@ const WidgetManager = class {
         if (this._selectedInstanceId !== instanceId)
             return;
 
+        this._setGtkHostChromeVisible(this._instances.get(instanceId), false);
         this._detachChrome();
     }
 
@@ -2451,12 +2511,18 @@ const WidgetManager = class {
             return;
 
         const widgetLayerOnTop = surface.grid.isWidgetContainerOnTop();
-        if (!widgetLayerOnTop) {
+        const parent = inst.actor?.get_parent?.();
+        const expectedParent = widgetLayerOnTop
+            ? surface.widgetContainer
+            : surface.topWidgetContainer;
+        if (parent !== expectedParent) {
+            this._setGtkHostChromeVisible(inst, false);
             this._hideAllChromeButtons();
             return;
         }
 
-        const {widgetContainer} = surface;
+        const widgetContainer = expectedParent;
+        this._setGtkHostChromeVisible(inst, true);
         const frame = this.getInstanceFrame(inst.instanceId);
         if (!frame)
             return;
@@ -2479,6 +2545,7 @@ const WidgetManager = class {
         const buttonCount = visibleButtons.length;
 
         if (buttonCount <= 0) {
+            this._setGtkHostChromeVisible(inst, false);
             this._hideAllChromeButtons();
             return;
         }
@@ -2501,9 +2568,9 @@ const WidgetManager = class {
 
         for (const [index, chromeButton] of visibleButtons.entries()) {
             const buttonX = buttonsX + index * (size + gap);
-            const parent = chromeButton.button.get_parent();
+            const buttonParent = chromeButton.button.get_parent();
 
-            if (!parent)
+            if (!buttonParent)
                 widgetContainer.put(chromeButton.button, buttonX, yPos);
             else
                 widgetContainer.move(chromeButton.button, buttonX, yPos);
@@ -2641,8 +2708,11 @@ const WidgetManager = class {
     _syncChromeButtonParents(widgetContainer) {
         for (const {button} of this._getChromeEntries()) {
             const parent = button.get_parent();
-            if (parent && parent !== widgetContainer)
+            if (parent && parent !== widgetContainer) {
                 parent.remove(button);
+                if (button.get_parent?.())
+                    button.unparent?.();
+            }
         }
     }
 
@@ -2682,7 +2752,8 @@ const WidgetManager = class {
 
         for (const {button} of this._getChromeEntries()) {
             const parent = button.get_parent?.();
-            if (!parent || parent !== surface.widgetContainer)
+            if (!parent || (parent !== surface.widgetContainer &&
+                parent !== surface.topWidgetContainer))
                 continue;
 
             try {
@@ -2738,7 +2809,8 @@ const WidgetManager = class {
             return;
 
         const parent = inst.actor.get_parent?.();
-        if (!parent || parent !== surface.widgetContainer)
+        if (!parent || (parent !== surface.widgetContainer &&
+            parent !== surface.topWidgetContainer))
             return;
 
         try {
@@ -2794,6 +2866,7 @@ const WidgetManager = class {
 
         inst.widgetEditMode = nextEditing;
         this._updateWidgetsWidgetEditModeState();
+
         this._syncTextEntryAccelState();
     }
 
@@ -2803,9 +2876,17 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
         const widgetContainer = surface?.widgetContainer ?? null;
+        const topWidgetContainer = surface?.topWidgetContainer ?? null;
         const parent = inst.actor?.get_parent?.() ?? null;
 
-        if (inst.pinned && parent && parent !== widgetContainer)
+        // Local edit mode is valid while a pinned widget remains selected in
+        // the lowered top layer. It must survive normal content clicks.
+        if (inst.pinned && this.keepPinnedWidgetsBelowApps &&
+            parent === topWidgetContainer)
+            return this._selectedInstanceId === inst.instanceId;
+
+        if (inst.pinned && parent && parent !== widgetContainer &&
+            parent !== topWidgetContainer)
             return true;
 
         const widgetLayerOnTop = !!surface?.grid?.isWidgetContainerOnTop?.();
@@ -2872,7 +2953,9 @@ const WidgetManager = class {
 
             const surface = this._surfaces.get(inst.monitorIndex);
             const widgetContainer = surface?.widgetContainer ?? null;
-            return inst.actor.get_parent?.() !== widgetContainer;
+            const topWidgetContainer = surface?.topWidgetContainer ?? null;
+            const parent = inst.actor.get_parent?.();
+            return parent !== widgetContainer && parent !== topWidgetContainer;
         });
 
         const shouldSuppress = layerRaised || floatingWidgetEditing;
@@ -2955,6 +3038,29 @@ const WidgetManager = class {
             direction,
             locale,
         };
+    }
+
+    _setGtkHostChromeVisible(inst, hostChromeVisible) {
+        if (!inst?.actor)
+            return;
+
+        const surface = this._surfaces.get(inst.monitorIndex);
+        const parent = inst.actor.get_parent?.();
+        if (!surface || (parent !== surface.widgetContainer &&
+            parent !== surface.topWidgetContainer))
+            return;
+
+        const nextVisible = !!hostChromeVisible;
+        if (!!inst.hostChromeVisible === nextVisible)
+            return;
+
+        inst.hostChromeVisible = nextVisible;
+        if (inst.kind === 'html' && inst.host) {
+            this._webWidgetContext.updateHtmlWidgetHostChromeVisible(
+                inst,
+                nextVisible
+            );
+        }
     }
 
     updatePinnedHostChromeVisible(instanceId, hostChromeVisible) {
