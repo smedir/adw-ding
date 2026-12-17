@@ -110,43 +110,6 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         return spec;
     }
 
-    _movePidToScope(pid, unitName, description) {
-        const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
-        const appID = this._mainApp.get_application_id();
-        const properties = [
-            ['Description', new GLib.Variant('s', description)],
-            ['Slice', new GLib.Variant('s', `app-${appID}.slice`)],
-            ['PIDs', new GLib.Variant('au', [pid])],
-            ['CollectMode', new GLib.Variant('s', 'inactive-or-failed')],
-            ['CPUAccounting', new GLib.Variant('b', true)],
-            ['MemoryAccounting', new GLib.Variant('b', true)],
-            ['TasksAccounting', new GLib.Variant('b', true)],
-        ];
-
-        const params = new GLib.Variant('(ssa(sv)a(sa(sv)))', [
-            unitName,
-            'replace',
-            properties,
-            [],
-        ]);
-
-        try {
-            bus.call_sync(
-                'org.freedesktop.systemd1',
-                '/org/freedesktop/systemd1',
-                'org.freedesktop.systemd1.Manager',
-                'StartTransientUnit',
-                params,
-                null,
-                Gio.DBusCallFlags.NONE,
-                -1,
-                null
-            );
-        } catch (e) {
-            console.error(`Failed to move ${description} to systemd scope:`, e);
-        }
-    }
-
     async _startBackend(inst) {
         let spec = inst?.backendSpec;
         if (!spec)
@@ -190,18 +153,21 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
                 if (backendPid) {
                     const appID = this._mainApp.get_application_id();
-                    const backendScope =
-                            `app-${appID}-backend-${inst.widgetId}-${inst.instanceId.slice(0, 8)}.scope`;
+                    const {widgetId} = inst;
+                    const instance = inst.instanceId.slice(0, 8);
 
-                    this._movePidToScope(
+                    const backendScope =
+                        `app-${appID}-backend-${widgetId}-${instance}.scope`;
+
+                    this._mainApp.Utils.DBusUtils.movePidToScope(
                         backendPid,
                         backendScope,
-                        `${appID} ${inst.widgetId}`
+                        `${appID} ${widgetId}`
                     );
                 }
             } catch (e) {
                 console.warn(
-                    'HtmlWidgetHostWithBackend: failed to move backend to systemd scope:',
+                    'Could not set up the widget backend scope',
                     e
                 );
             }

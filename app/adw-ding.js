@@ -217,6 +217,9 @@ const adWDingApp = GObject.registerClass(
             this.Utils.DBusUtils =
                 new DBusUtils.DBusUtils(app);
 
+            if (this.asDesktop)
+                this.Utils.DBusUtils.moveDingToSlice();
+
             this.Utils.ThumbnailLoader =
                 new Thumbnails.ThumbnailLoader(this.Utils.FileUtils);
 
@@ -305,7 +308,7 @@ const adWDingApp = GObject.registerClass(
             // const helptext = this.optionsContext.get_help(false, null);
             let helpMessage = 'Usage: ./adw-ding [OPTIONS]\n\n' +
                 'Omit --asdesktop to open a resizable test window.\n' +
-                'On Hyprland, use this launcher with --asdesktop to preload\n' +
+                'On compositors with layer shell, use this launcher with --asdesktop to preload\n' +
                 'GTK4 Layer Shell and open a monitor-bound desktop window.\n' +
                 'The GNOME extension starts DING with --asdesktop.\n' +
                 '\nOptions:\n';
@@ -360,7 +363,7 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.NONE,
                     // Backend selection happens before application creation.
                     arg_data: () => {},
-                    description: 'Run in desktop mode on GNOME or Hyprland.',
+                    description: 'Run in desktop mode on GNOME or a Wayland compositor with layer shell.',
                 },
                 {
                     long_name: 'help',
@@ -428,7 +431,7 @@ const adWDingApp = GObject.registerClass(
         r: right margin in pixels
         i: monitor index (starting at 0)
 
-    On Hyprland, i selects the output and the compositor sets the window size overriding the given size settings.`,
+    With layer shell, i selects the output and the compositor sets the window size overriding the given size settings.`,
                     arg_description: 'x:y:w:h:z:t:b:l:r:i',
                 },
             ];

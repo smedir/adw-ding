@@ -18,7 +18,7 @@
 import {Gtk, Gtk4LayerShell} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
-export {WindowHost, TestWindowHost, HyprlandWindowHost};
+export {WindowHost, TestWindowHost, LayerShellWindowHost};
 
 // Ordinary GTK window lifecycle shared by production and test windows.
 class WindowHost {
@@ -93,7 +93,7 @@ class TestWindowHost extends WindowHost {
     }
 }
 
-class HyprlandWindowHost extends WindowHost {
+class LayerShellWindowHost extends WindowHost {
     constructor(options) {
         super(options);
 
