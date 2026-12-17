@@ -2,20 +2,61 @@
 
 ## Internal architecture
 
-The code is divided into two parts: a Gtk4/libadwaita program that manages and draws the desktop, with `app/ding.js` and its supporting classes, and a small GNOME Shell extension. The extension starts the application, identifies its desktop windows, integrates them with Mutter, and passes monitor geometry and margins to the application. Adw-DING now requires a Wayland session.
+Adw-DING is a GJS application built with GTK4 and libadwaita. The entry point is [`app/adw-ding.js`](app/adw-ding.js); [`app/adw-ding`](app/adw-ding) is the launcher that preloads GTK4 Layer Shell when available. The application owns desktop files, icons, layout profiles, input handling and widgets. On GNOME, a separate Shell extension supplies privileged Mutter integration and supervises the application process. Other supported Wayland compositors use layer shell directly.
 
-The GNOME Shell extension has these roles:
+### Backends and window composition
 
-* Launch the desktop program at startup, restart it if necessary, and stop it when the extension is disabled.
-* Identify the windows belonging to the application and arrange for Mutter to manage them as desktop windows, rather than ordinary application windows.
-* Detect changes to the monitor configuration, desktop geometry and margins, and notify the application.
-* Provide the GNOME Shell integration needed for drag and drop with supported shell actors, including docks.
+[`desktopBackend.js`](app/desktopBackend.js) selects a backend from the desktop environment and command-line options, then supplies the monitor manager, window host and grid content classes to `DesktopManager`.
 
-This separation matters on Wayland. The application cannot simply declare or manipulate every property of its windows itself; the privileged extension has access to the corresponding GNOME Shell and Mutter APIs. The extension must identify its own application windows rather than acting on arbitrary windows, preserving Wayland's security model.
+| Backend | Monitor source | Window host | Grid content |
+| --- | --- | --- | --- |
+| `gnome-desktop` | `GnomeMonitorManager`: Shell geometry and physical monitor membership | `GnomeDesktopHost`: desktop windows managed by the extension | `ExplicitGridContent`: sizes supplied by Shell |
+| `layer-shell-desktop` | `GtkWindowMonitorManager`: GDK monitor inventory | `LayerShellWindowHost`: one background surface per output | `AllocatedGridContent`: sizes reported by GTK allocation |
+| `standalone-window` | `GtkWindowMonitorManager`: GDK monitor inventory | `TestWindowHost`: ordinary application windows | `AllocatedGridContent`: sizes reported by GTK allocation |
 
-The desktop program and the extension communicate through D-Bus interfaces and actions. The application maintains the file and icon state and draws the desktop, while the extension supplies the shell-specific information it cannot obtain on its own.
+GNOME selects the GNOME backend by default; other environments select layer shell. `-W` / `--windowed` explicitly selects standalone mode, with application ID `com.desktop.dingtest` instead of `com.desktop.ding`. Desktop mode requires Wayland. The layer-shell backend checks for GTK4 Layer Shell, a Wayland display and compositor protocol support before proceeding. Its windows are anchored to all four output edges on the background layer, with keyboard focus on demand.
 
-Desktop-state mutations now pass through one FIFO asynchronous queue. File and geometry updates are coalesced separately before entering the queue, so each update sees a stable state and an error in one operation does not stop subsequent work. GTK icon actors are initialized lazily once usable placement geometry exists.
+The window host owns the native window and its mapping, resizing and destruction. `GridContent` owns the icon, drawing and widget layers inside that window. `DisplayGrid` owns placement geometry, while the `DrawGrid` → `ControlGrid` → `WidgetGrid` → `DesktopGrid` inheritance chain adds drawing, input/drop controllers, widgets and animated transitions. This keeps platform-specific window behavior separate from shared desktop content.
+
+For allocated content, GTK's actual allocation is authoritative. `AllocatedGridContent` defers geometry notifications to an idle callback so icon placement does not run inside GTK allocation. `WindowManager` distinguishes external resize requests from allocation reports, and ignores reports from grids that were replaced while the update was waiting. Layer-shell monitor changes reconcile one surface per output; standalone mode keeps its explicitly configured desktops independent of the physical output count.
+
+### GNOME Shell integration
+
+[`extension.js`](extension.js) delegates to `DingManager` in [`dingManager.js`](dingManager.js). The extension:
+
+* Waits for Shell startup, launches the application, and schedules a restart if it exits. It prefers an installed `adw-ding` launcher, then `~/.local/bin/adw-ding`, then the bundled `app/adw-ding.js`.
+* Uses `LaunchSubprocess` and the Wayland client association with `WindowTypeManager` to identify its own windows and apply Mutter desktop-window behavior. `GnomeDesktopHost` encodes position and window flags in the window title for the extension to read.
+* Tracks monitor geometry, layout mode, work areas and cooperative margins through `VisibleArea`, and sends updates to the application.
+* Provides Shell-specific drag/drop target lookup, pointer coordinates, cursor control, background menus and widget-layer integration.
+
+The extension stays enabled in the lock screen's `unlock-dialog` session mode so the desktop process survives locking. Actual extension disable tears down its integration and stops the application.
+
+Communication uses session D-Bus interfaces and exported application actions. `GnomeMonitorManager.requestRefresh()` emits `updategeometry`; the extension sends the current geometry and monitor membership through the application's `updateGridWindows` action. Subsequent monitor and margin changes use the same path, with margin notifications coalesced before sending. Application-to-Shell requests use the extension's `com.desktop.dingextension` interface.
+
+When launched directly on GNOME without the extension's UUID argument, the application checks extension state. It can enable the installed extension and exit so the extension launches the desktop, or exit if that extension is already enabled. If the extension is missing or user extensions are globally disabled, it falls back to windowed mode.
+
+### Startup and update flow
+
+1. The launcher starts `adw-ding.js`, which selects the backend and initializes the `Adw.Application`, resources, command-line options, D-Bus utilities, preferences and thumbnail support.
+2. Activation constructs `DesktopManager` and its layout, monitor, window, file-monitor, input, menu and widget managers. The selected backend components are injected into the monitor/window setup.
+3. `_syncStartupDesktop()` requests monitor geometry and creates the initial grids. It waits for window creation and layout-profile loading before reading the desktop file list for initial display.
+4. Initial placement enters `runSerializedDesktopMutation()`. The layout manager selects adaptations and a shared monitor correspondence for icons and widgets; icon drawing and widget startup then run together. GTK icon actors are initialized lazily when usable placement geometry exists.
+5. The settled arrangement is remembered, the windows are drawn, and startup fades run when animations are enabled.
+
+```mermaid
+flowchart TD
+    S["GNOME Shell geometry and margins"] --> M["WindowManager: coalesce geometry updates"]
+    G["GDK monitor inventory / GTK allocation"] --> M
+    F["DesktopMonitor: files, metadata, volumes"] --> C["Coalesce file updates"]
+    M --> Q["DesktopManager: serialized mutation queue"]
+    C --> Q
+    P["Layout and preference changes"] --> Q
+    Q --> L["LayoutManager: select profile and adaptations"]
+    L --> D["Place icons and widgets in desktop grids"]
+    D --> R["Remember settled layout and display transitions"]
+```
+
+File and geometry updates coalesce separately before entering the shared FIFO asynchronous mutation queue. A failed operation does not poison the queue. `WindowManager` compares geometry and monitor membership, updates the active profile, and chooses whether to resize, rebuild or redisplay grids. Identity-only changes can update layout profiles without resizing windows. `DesktopManager` coordinates placement and snapshot/glide/fade transitions around those changes.
 
 ### Layout Manager
 
@@ -41,14 +82,18 @@ The main application classes divide responsibilities as follows:
 
 * `DesktopManager` initializes the application components and coordinates
   desktop updates, icon placement and selection.
-* `WindowManager` manages desktop windows and monitor geometry.
+* `WindowManager` reconciles desktop windows, geometry and profile changes;
+  backend-specific `MonitorManager` implementations provide monitor updates.
+* Window hosts manage native windows; `GridContent`, its explicit/allocated
+  variants and `gridActorLayers.js` manage the content and GTK allocation.
 * `DesktopMonitor` watches desktop files, metadata and mounted volumes,
   maintaining the current icon list.
 * `DisplayGrid` handles grid geometry and placement; `DrawGrid` adds drawing;
   `ControlGrid` adds drag-and-drop controllers; `WidgetGrid` adds widget
   placement; `DesktopGrid` adds animated desktop transitions.
 * `DragManager` coordinates dragging, while `DesktopDropOperations` handles
-  drop actions and `DropSession` tracks an individual drop.
+  drop actions, `DropSession` tracks an individual drop, and `ContentReader`
+  reads offered data. `GnomeShellDrag` bridges dragging to Shell actors.
 * `ClipboardManager` handles clipboard transfers, and `ShortcutManager`
   manages keyboard shortcuts.
 * `DesktopBackgroundMenu` builds the desktop context menu, and
@@ -67,8 +112,23 @@ The main application classes divide responsibilities as follows:
   native backend communication. `WebWidgetContext` manages shared WebKit
   resources and widget content loading.
 * `PinnedWindowManager` manages pinned widget windows, represented by
-  `WidgetWindow`.
+  `WidgetWindow` or the backend-specific `LayerShellPinnedWidgetWindow`.
 
+## AI agent development skills
+
+The repository includes `SKILL.md` guides that AI coding agents can read for project-specific development and debugging context. Point the agent to the relevant file at the start of a task; keep each skill's adjacent references, helpers and examples available when loading or copying it into an agent's skill directory.
+
+| Skill file | Use it for |
+| --- | --- |
+| [Adw-DING development](skills/adw-ding-developer/SKILL.md) | Application and extension development, architecture investigation, backend boundaries, geometry and layout persistence, icons, drag and drop, widget hosting, testing and packaging. Start here for source changes. |
+| [WebWidget development](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md) | Creating, modifying and debugging HTML/CSS/JavaScript widgets and optional native GJS backends. Includes API and CSP references, frontend patterns, reusable communication helpers and backend examples. |
+| [Adw-DING operational control](skills/adw-ding/SKILL.md) | Inspecting and controlling a running desktop through application actions and GSettings, managing widgets, and customizing appearance. Its [appearance guide](skills/adw-ding/appearance.md) covers live CSS customization; its [reference](skills/adw-ding/reference.md) provides an action and settings inventory. |
+
+Agents investigating a problem should follow the diagnostic procedures in this guide, including the [diagnostics branch instructions](#using-the-diagnostics-branch) when additional tracing is needed. Require reproducible evidence: record the revision, desktop backend and relevant environment, exact reproduction steps, expected and observed behavior, and the commands and relevant logs or test results supporting the finding. Distinguish a suspected cause from a reproduced failure, and state which runtime checks remain untested.
+
+For example, ask an agent: “Read `skills/adw-ding-developer/SKILL.md` and `DEBUGGING.md`, reproduce the monitor resize issue using the documented diagnostics, then propose a fix with before-and-after evidence and focused regression coverage.” For widget issues, also use the WebWidget skill and reproduce the behavior in Adw-DING; a browser preview alone does not verify host integration.
+
+These guides provide navigation and workflow advice; agents should verify exact APIs, ownership and behavior against the current source and inspect runtime actions before invoking them. The skill names are `adw-ding` for operational control, `adw-ding-developer` for application development, and `adw-ding-webwidgets` for widget development. See [installed skill locations](Install.md#installed-ai-agent-skills) for copies available without a repository checkout.
 
 ## Integrating with other extensions
 

@@ -1,0 +1,131 @@
+---
+name: adw-ding-developer
+description: Develop, investigate, debug, refactor, test and package Adw-DING (desktop-icons-ng), a GJS/GTK4/libadwaita desktop icons and widgets application supporting GNOME Shell, standalone windows and Wayland layer-shell desktops. Use for changes involving desktop geometry, layout persistence, icons, drag and drop, widgets, compositor integration or distribution.
+---
+
+# Adw-DING development
+
+## Investigation workflow
+
+- Inspect the current Git revision, working-tree status and relevant source before proposing changes. Preserve unrelated user changes.
+- Use Git, literal searches and syntax-aware inspection as primary evidence. Codebase Memory is optional discovery only; verify every consequential graph claim against source. Missing graph entries do not establish absence.
+- Trace ownership, callers, lifecycle and coordinate transformations before changing behavior. Prefer a small coherent fix at the owning abstraction over duplicated workarounds.
+- Preserve behavior across all supported backends. Identify which modes are affected and which require runtime testing.
+- Run focused regression tests, then relevant broader checks. Report untested behavior and assumptions. Do not install, publish, commit or rewrite history without authorization.
+
+## Architecture and entry points
+
+Adw-DING is a GJS ES-module application using GTK4 and libadwaita. GNOME Shell integration is a companion to the application, not a requirement for every backend.
+
+| Area | Start here | Responsibility |
+|---|---|---|
+| Application startup | `app/adw-ding.js` | Application lifecycle and backend selection |
+| Shell integration | `extension.js`, `dingManager.js`, `gnomeShellOverride.js` | GNOME Shell lifecycle, desktop geometry, shell-specific window behavior and D-Bus integration |
+| Preferences | `prefs.js`, `schemas/` | Preferences UI and persistent settings |
+| Coordination | `app/desktopManager.js` | DesktopManager coordinates desktop subsystems |
+| Backend selection | `app/desktopBackend.js` | GNOME desktop, standalone window and layer-shell desktop modes |
+| Window lifecycle | `app/windowManager.js`, `app/windowHost.js`, `app/gnomeDesktopHost.js` | Per-monitor windows and host behavior |
+| Monitor geometry | `app/monitorManager.js` | Monitor and geometry management |
+| Layout | `app/layoutManager.js` | Persistent layout profiles, adaptation and placement algorithms |
+| Grid | `app/displayGrid.js`, `app/desktopGrid.js` | Grid geometry, icons, selection and interaction |
+| Content and rendering | `app/gridContent.js`, `app/gridContentModes.js`, `app/gridActorLayers.js` | Explicit versus allocated geometry, actor containers and overlays |
+
+Inspect `dependencies/localFiles.js` for the central module export map and `dependencies/gi.js` for GI imports. Follow existing import conventions and avoid introducing circular dependencies. Do not assume a module is available in both the Shell and application processes.
+
+## Backend boundaries
+
+The three modes are GNOME desktop, standalone window and Wayland layer-shell desktop. Preserve the separation between backend policy, window host, grid content and shared desktop behavior.
+
+- GNOME desktop: the extension supplies Shell-specific integration and geometry. Preserve the extension/application D-Bus contract and desktop-window identification conventions.
+- Standalone window: respect ordinary GTK window allocation and lifecycle.
+- Layer-shell desktop: use the layer-shell host and supported protocol capabilities. Do not assume GNOME Shell APIs exist. Preserve the launcher/preload contract for GTK4 layer-shell and avoid leaking its preload into unrelated child processes.
+- Keep compositor-specific workarounds isolated. In particular, do not generalize Hyprland-specific geometry queries into a universal Wayland solution.
+- Preserve the GNOME desktop host's initial maximize/map/unmaximize workaround unless a replacement has been tested.
+- Check global shortcuts, focus, input routing, window stacking and multi-monitor lifecycle independently on each backend.
+
+## Geometry, layout and persistence
+
+Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager and the content-mode classes. `DesktopGrid` has intermediate classes in `app/desktopGrid.js`: `DrawGrid`, `ControlGrid`, `WidgetGrid`, then `DesktopGrid`. Read the current declarations rather than assuming direct inheritance from `DisplayGrid`.
+
+- Distinguish monitor-global logical coordinates, monitor-local coordinates, window/content-local coordinates, usable geometry, margins and scale. Never mix coordinate spaces implicitly.
+- Explicit content geometry and GTK-allocated content geometry have different authorities. Preserve the selected backend's contract.
+- GDK monitor geometry does not necessarily reveal a Wayland window's global origin. Treat unknown offsets as unknown, particularly for cross-monitor drag and rubber-band selection.
+- Layout profiles and saved positions are application-owned (`layouts.json`). Inspect profile identity and monitor correspondence before changing persistence. Monitor movement, primary designation, temporary geometry and monitor identity are distinct concerns.
+- Preserve exact restoration when returning to known geometry, monitor-local placement, intentional user moves, grouping and existing grid/free-placement semantics. Do not let transient geometry changes overwrite canonical user intent.
+- Preserve existing WebCoLa continuous constraint refinement and Hungarian discrete assignment responsibilities. Do not substitute a new placement algorithm without understanding its invariants and regression tests.
+- Exercise monitor disconnect/reconnect, resolution changes, margins, multiple monitors, negative origins and layout transitions. Include widgets when testing layout changes.
+
+## Icons and file operations
+
+Start at `app/desktopIconFactory.js` and follow the selected icon implementation. `DesktopIconItem` is a foundational icon class; inspect the current inheritance and wrappers for regular files, desktop launchers, AppImages, special folders, volumes, stacks and symlinks.
+
+Preserve file identity, metadata, selection, sorting and launch trust semantics. Do not bypass executable trust or user confirmation checks. Handle broken symlinks and asynchronous file metadata changes explicitly. Keep thumbnail generation in the thumbnail subsystem (`app/thumbnails.js`).
+
+## Drag, drop and clipboard
+
+| File | Responsibility |
+|---|---|
+| `app/dragManager.js` | Local drag state, drag visuals and selection interaction |
+| `app/gnomeShellDragDrop.js` | GNOME-specific drag integration |
+| `app/dropSession.js` | Format routing, destination policy, action negotiation and accepted context |
+| `app/contentReader.js` | Reading and classifying transfer representations |
+| `app/clipboardManager.js` | Clipboard state and paste routing |
+
+Keep negotiation separate from reading content and performing filesystem operations. Preserve the stable accepted-drop context across asynchronous reads. Read only the representations needed for the selected route. Preserve distinctions among file references, web links, text, file bytes and unsupported content. Verify cancellation, shutdown, action negotiation, copy/move semantics and cross-monitor coordinates. Do not assume Shell drag facilities are present on other compositors.
+
+## Widgets
+
+- `app/widgetManager.js`: canonical widget lifecycle, configuration, placement and pinning state.
+- `app/widgetRegistry.js`: widget descriptor discovery; inspect `widgets/*/widget.json` for actual descriptor conventions.
+- `app/pinnedWindowManager.js`, `app/widgetWindow.js`: runtime pinned-window ownership and adapters.
+- `app/htmlWidgetHost.js`, `app/htmlWidgetHostWithBackend.js`: HTML hosting and optional subprocess backend communication.
+- `app/widgetWebContext.js`, `app/widgetApi.js`: shared WebKit runtime, messaging, widget API and content security policy.
+
+Keep persistent widget state separate from transient host windows. Preserve instance identity, lifecycle cleanup, pin/unpin transitions, stacking and drag behavior. Do not treat widgets as ordinary automatically sorted icons. Verify floating and below-apps behavior in the affected backend. Preserve CSP boundaries and message validation; do not weaken security policy merely to make a widget load.
+
+## GJS and GTK conventions
+
+- Use existing ES-module and GI import patterns. Preserve GObject registration, properties, signals, virtual methods and lifecycle contracts.
+- Distinguish getters and setters, static and instance methods, lexical ownership and anonymous callbacks during refactors. A graph symbol name alone is not a unique declaration identity.
+- Follow existing Gio promisification, cancellable and asynchronous enumeration patterns. Handle cancellation and disposal races; clean up signals, sources, subprocesses and asynchronous operations with the owning component.
+- Preserve compatibility checks and established GTK/Wayland workarounds until their removal is demonstrated safe.
+- Follow repository ESLint configuration, existing four-space indentation, JSDoc conventions and Adwaita-aware CSS. Inspect neighboring code rather than imposing unrelated style changes.
+- Maintain existing copyright notices, licensing and attribution; use Git history when moving or substantially rewriting inherited code.
+
+## Build, tests and distribution
+
+Inspect `meson.build`, `.gitlab-ci.yml`, `scripts/`, `tests/`, `data/com.desktop.ding.data.gresource.xml` and the GSettings schemas before modifying build or packaging behavior.
+
+Typical checks (verify current CI commands and installed dependencies):
+
+```sh
+node --test tests/*.test.cjs
+meson setup build
+meson compile -C build
+```
+
+Use the repository's ESLint configuration and CI lint invocation. For an existing build directory, use the appropriate Meson reconfiguration rather than wiping it unnecessarily.
+
+The application ID is `com.desktop.ding`. The project supports extension-bundled and standalone application packaging; inspect current UUIDs and staging rules rather than hardcoding assumptions. Preserve resource paths, schema installation, launcher behavior, companion extension integration and AppArmor policy. Distribution scripts cover Arch, Debian, RPM and extension bundles. Do not publish packages as part of a routine code change.
+
+Node tests use mocks and cannot establish real GTK/GJS or compositor behavior. Add focused regression tests for the owning subsystem, and explicitly identify necessary runtime checks. Layout, geometry, storage, clipboard, drop shutdown, icon metadata and symlink behavior have existing test areas worth consulting.
+
+## WebWidget Development
+
+For creating, modifying, debugging, or reviewing
+Adw-DING HTML WebWidgets, read
+[WebWidget Development Skill](adw-ding-webwidgets/SKILL.md)
+before proceeding.
+
+This specialized skill includes the Widget API, CSP
+profiles, canonical frontend and backend helpers,
+CSS conventions, and implementation examples.
+
+Use the supplied helpers rather than reimplementing
+host communication, configuration, or backend IPC.
+Load the referenced documentation as needed.
+
+
+## Evidence limitations
+
+This guide was prepared from an architectural investigation of commit `36c49165f6b64717d31d5e9426b4167028bf4269` and prior verified structural findings. It is a navigation and development guide, not a complete API specification. Recheck current source for exact signatures, inheritance, backend selection, profile identity, package configuration and line numbers. Dependencies such as the LibreTranslate submodule have their own pinned revisions; do not mistake working-tree dependency content for parent-repository Git content.

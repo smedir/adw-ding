@@ -382,6 +382,21 @@ For developers who want to create widgets, see the Author Guide below.
 
 # Author Guide
 
+## AI-assisted widget creation
+
+AI-assisted creation is a practical way to build a desktop widget around your own idea: a project dashboard, a personal clock, a status display or an adaptation of an existing web UI. Widgets use familiar HTML, CSS and JavaScript, so an agent can help with the layout, interactions, preferences and packaging while you refine the result in Adw-DING.
+
+Give your agent the [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md). It brings together API and CSP references, frontend patterns, communication helpers and native backend examples. Keep its supporting directories available so the agent can reuse the supplied helpers and compare its manifest with a shipped widget.
+
+For example:
+
+> Read `skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md` and create a compact project countdown widget using HTML, CSS and JavaScript. Add preferences for the project name and target date, support light and dark themes, and preserve settings across reloads. Use the supplied helpers and a shipped widget as the manifest reference. Deliver a complete widget folder with installation instructions, and report what was tested in Adw-DING.
+
+Start with a frontend-only widget when its data and behavior fit the web APIs. Add a native backend when the idea needs local system access. Iterate on the widget in Adw-DING, checking preferences, multiple instances, resizing and pinning where applicable. The same web frontend can serve supported desktops; test any host or compositor behavior your widget relies on.
+
+For debugging, use [DEBUGGING.md](DEBUGGING.md) and include reproduction steps and observed results when asking an agent to investigate. The [Widget API reference](Widget_API.md) remains the detailed implementation contract.
+
+
 ## What widgets are (and are not)
 
 Widgets are intended to be:

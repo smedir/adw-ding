@@ -1,4 +1,4 @@
-# Gtk4/libadwaita DING Desktop Icons New Generation
+#  adw-ding Desktop Icons application
 
 
 <p style="text-align: center;">
@@ -9,9 +9,9 @@
 
 ## What is it?
 
-Gtk4 Desktop Icons NG (Adw-DING) is an extension and a program together for the GNOME Shell that renders icons on the desktop. It uses the Gtk4 toolkit and libadwaita, and now also includes a desktop widget layer and a Layout Manager to remember and adapt desktop arrangements across different monitor configurations.
+adw-ding is a desktop application for Wayland that renders desktop icons and widgets. It can run independently on any Wayland compositor that supports the layer-shell protocol. On GNOME Shell, which lacks layer-shell support, a companion extension provides the desktop integration.
 
-Other than using Gtk4 and libadwaita, it has in addition several new features, fixes and enhancements. The application has been rewritten, cleaned up and restructured completely, with several new classes added for cleaner maintenance. It is now developed independently from the original DING project.
+Built with Gtk4 and libadwaita, adw-ding includes a Layout Manager that remembers and adapts desktop arrangements across different monitor configurations. The application has been extensively rewritten and restructured, with new features, fixes and enhancements, and is developed independently from the original DING project.
 
 ## Overview of capabilities
 
@@ -21,8 +21,21 @@ Adw-DING provides the familiar desktop file and folder functions, with additiona
 - Improved file drag actions, placement, and GNOME Shell drag completion, with Nautilus-style item count badges.
 - Multiple-monitor desktop icons, customizable icon sizes and grid or free positioning, with a new Layout Manager to remember arrangements.
 - HTML desktop widgets that can be placed on the desktop or pinned into floating windows.
+- [AI agent integration](#ai-agent-integration) for desktop control, appearance customization and creating your own widgets through bundled skills.
 
 New features and fixes are listed in [FEATURES.md](FEATURES.md), and the full release history is in [HISTORY.md](HISTORY.md).
+
+## AI agent integration
+
+Adw-DING supports AI-assisted desktop control and customization through its bundled [operational skill](skills/adw-ding/SKILL.md). This gives AI assistants instructions for launching and controlling the application, managing desktop icons and widgets, and changing its appearance. Point your assistant to this file to give it the application-specific guidance needed to carry out requests such as "launch adw-ding", "make my desktop icons larger", or "change the icon label colors".
+
+The skill covers application actions for desktop visibility, widget layers and preferences, along with GSettings for persistent settings. It explains how to discover the controls supported by the running application and how to launch it on layer-shell compositors or through its GNOME companion extension.
+
+The accompanying [appearance guide](skills/adw-ding/appearance.md) documents user CSS overrides, icon labels, selection colors and widget controls, with examples for customization. Native GTK styling can be reloaded through the application's `reloadCSS` action without restarting adw-ding. HTML widget styling is covered separately because it uses web CSS rather than GTK CSS.
+
+You can also use an AI agent to create a widget from an idea or adapt an existing web UI. The [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md) supplies API guidance, reusable helpers and examples for HTML/CSS/JavaScript widgets and optional native backends. See [AI-assisted widget creation](Desktop_Widgets.md#ai-assisted-widget-creation) for a starting prompt and workflow.
+
+**AI is entirely optional. No AI service, account or model is required to install or use Adw-DING.** The bundled skills are documentation for users who choose to work with an AI assistant. See [installed skill locations](Install.md#installed-ai-agent-skills) to use them without cloning the repository.
 
 ## Layout Manager
 
@@ -40,7 +53,7 @@ See [Layout_Manager_Design.md](Layout_Manager_Design.md) for the design, profile
 
 ## Desktop Widgets
 
-Added a desktop web-widget layer like KDE desklets for GNOME Desktop: HTML widgets run in WebKit WebViews (shared WebContext/UCM, jailed `ding-widget://` scheme) with per-monitor layers you can toggle above or below icons.
+Adw-DING provides a desktop web-widget layer across supported desktops, including GNOME, Hyprland. Widgets use a pure HTML/CSS/JavaScript web stack independent of the desktop environment, with WebKit as their rendering dependency and no desktop-specific toolkit required by the widget frontend. They run in WebKit WebViews with a shared WebContext and a confined `ding-widget://` resource scheme, on per-monitor layers you can toggle above or below icons.
 
 - The current widget set includes Today, Weather, World Clock, Metrics, Media Player, and Sticky Note widgets.
 - Widgets support preferences via `widget.json` `prefs` paths (any subdirectory) and per-instance config (overwrites on save).
@@ -58,9 +71,17 @@ Widgets can still be installed manually by copying folders into the widget direc
 
 Documentation: [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md). An optional shared stylesheet is available in [Widget Helpers/ding-widget.css](Widget%20Helpers/ding-widget.css) and covered in [Widget_API.md](Widget_API.md#optional-helper-stylesheet-ding-widgetcss).
 
+Have an idea for a widget? Use the [AI-assisted widget creation guide](Desktop_Widgets.md#ai-assisted-widget-creation) to turn it into a working HTML/CSS/JavaScript widget with the bundled development skill, helpers and examples. For application internals and diagnostic procedures, see [DEBUGGING.md](DEBUGGING.md).
+
 ## Architecture and GNOME integration
 
-The application is made up of two parts: a small GNOME Shell extension and a Gtk4/libadwaita program that manages and renders the desktop. The extension launches the application, handles GNOME Shell desktop-window integration, and passes changes in monitor geometry and margins to the application.
+adw-ding is a Gtk4/libadwaita application with separate backends for standalone Wayland operation and GNOME Shell integration. Both use the same desktop icons, widgets, preferences and Layout Manager.
+
+On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a background-layer desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
+
+Start standalone desktop mode with the installed `adw-ding` launcher, which preloads gtk4-layer-shell before GTK starts. This mode requires gtk4-layer-shell and its introspection data. Add the launcher to your compositor's startup configuration to run it at login. If layer-shell support is unavailable, desktop startup fails; `adw-ding --windowed` provides an explicit windowed mode for testing.
+
+On GNOME Shell, which lacks layer-shell support, a small companion extension launches adw-ding, integrates its desktop windows with the shell, and passes monitor geometry and usable-area margins to the application. This extension is used both when the application is bundled with the extension and when it is installed separately.
 
 Desktop-state mutations now run through a single FIFO async queue, covering file updates, geometry changes, preferences, drag and drop, sorting, and other user-driven actions. File and geometry updates remain independently coalesced before entering the queue, preventing concurrent state races and stale icon positions while keeping the queue alive when a mutation fails.
 
@@ -68,7 +89,7 @@ Desktop icon GTK initialization is now lazy: the icon widget tree is only create
 
 The main application now runs in its own systemd slice and scope. Widget backends run under their own scopes in that slice, independent of the GNOME Shell slice/scope, allowing independent CPU, memory and task accounting and future controls and limits.
 
-The current GNOME Shell integration requires Wayland. The recent releases support GNOME Shell 49 and 50, with GNOME 51 also listed in the latest release history.
+Desktop integration requires a Wayland session. The current checkout lists GNOME Shell 50 and 51; use a release compatible with your Shell version. See [Install.md](Install.md) for extension and standalone application installation instructions.
 
 The internal architecture, integration with other extensions, and debugging are discussed in [DEBUGGING.md](DEBUGGING.md).
 
@@ -78,11 +99,13 @@ Desktop Icons NG (DING) by Sergio Costas itself is a fork/rewrite of the officia
 
 This new Gtk4 extension was originally submitted upstream to the DING project as a merge request. It was not merged for quite some time with development continuing on both branches simultaneously. The branches started diverging significantly, and further, the new commits in the original DING branch were not easily adaptable to changes already made in this Gtk4 branch. That made it very difficult to rebase and merge all the new changes to the original branch. A mutual decision was therefore made to continue independent development of both branches.
 
-Since then, Adw-DING has been substantially rewritten and restructured, with its own Layout Manager, desktop widgets and other features that go well beyond the original Gtk4 port. The two applications have now diverged to the point that integrating Adw-DING back into the original DING project is no longer practical. **Adw-DING is an independent project and is no longer developed as a fork intended for eventual upstream reintegration.**
+Since then, adw-ding has been substantially rewritten and restructured, with its own Layout Manager, desktop widgets and other features that go well beyond the original Gtk4 port. The two applications have now diverged to the point that integrating adw-ding back into the original DING project is no longer practical. **adw-ding is an independent project and is no longer developed as a fork intended for eventual upstream reintegration.**
 
-There are therefore two independently developed extensions available: the original DING and Adw-DING, both now using Gtk4 (with Adw-DING also using libadwaita). Both can be installed together, but only one can be activated at a time in Extension Manager. They use different install directories and GSettings schemas, so preferences set in one will not carry through to the other. This is to avoid trampling on the other installation and to isolate errors between them.
+I recently started using Omarchy and have been very impressed by the Hyprland desktop and integrated AI to edit its configuration files. I however missed my desktop icons on the desktop. That inspired me to adapt adw-ding to run independently of GNOME, bringing its desktop icons, widgets and Layout Manager to other Wayland environments. Adding a layer-shell backend made this possible while retaining the companion extension for GNOME Shell integration. The app retains its hyperland clean desktop appearence and can be easily hidden or shown with hotkeys, the widgets can be lowered or raise above apps with bindable hotkeys as well. It can off course also be launched on demand and can be quit any time. Full webwidgets are supported. For hyprland users wanting to scratch the missing icons itch, here you go!
 
-The original authors and contributors remain acknowledged, and problems with Adw-DING should be reported to this project, not to the original DING project.
+For GNOME users, two independently developed extensions remain available: the original DING and adw-ding, both now using Gtk4 (with adw-ding also using libadwaita). Both can be installed together, but only one can be activated at a time in Extension Manager. They use different install directories and GSettings schemas, so preferences set in one will not carry through to the other. This is to avoid trampling on the other installation and to isolate errors between them.
+
+The original authors and contributors remain acknowledged, and problems with adw-ding should be reported to this project, not to the original DING project.
 
 ## Security
 
@@ -99,254 +122,19 @@ All issues are tracked on the GitLab web site. Please do a search through closed
 
 For more information, see [DEBUGGING.md](DEBUGGING.md), [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md), and [Layout_Manager_Design.md](Layout_Manager_Design.md).
 
-## Requirements
-
-Required:
-* GNOME Shell >= 40
-* Nautilus >= 3.38
-* File-roller >= 3.38 or Gnome AutoAr (including gir1.2 files)
-* Desktop folder already created (if missing, xdg-user-dirs/xdg-user-dirs-gtk can create it)
-* Meson tooling is required for building
-
-Optional:
-* xdg-desktop-utils and xdg-mime (xdg-mimetypes) are required for desktop integration and MIME handling.
-* xdg-email (from xdg-utils) is needed for emailing files.
-* GJS (Nix OS specifically needs this installed separately)
-* GIR files for cairo and poppler are optional. They are used for local thumbnailing if default GNOME thumbnailers are unavailable or not working with gnome-desktop3 GIR files.
-* WebKit is optional and used to display desktop widgets. The program works without it, but widgets will be unavailable and desktop functionality remains unaffected.
-* GSConnect extension is optional; the program can connect to your phone through it for file transfers.
-* Node.js is build-time tooling, optional for LibreTranslate automatic translations.
-
-## Downloads
-
-Prebuilt ZIP/RPM/DEB packages are available on the
-[Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases).
-
 ## Installation
 
-<p style="text-align: left;">
-    <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/" style="margin-left: 20px">
-        <img src="media/svg/Gnome_logo.svg" width="120px"/>
-    </a>
-</p>
-<p style="text-align: left;">
-The extension can be installed from [extensions.gnome.org](https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/).
-</p>
+See [Install.md](Install.md) for requirements, separate extension and standalone app installation instructions, distribution packages, source builds, and widget setup. It also covers Ubuntu/AppArmor and the community-contributed NixOS notes.
 
-This should work out of the box for <b><u>Debian, Fedora, SUSE, Arch, Manjaro and most other distributions</b></u>
-
-<p style="text-align: left;">
-For <b><u>Arch Linux</b></u>, (and if needed, <b><u>Manjaro</b></u>), it is available in AUR [here](https://aur.archlinux.org/packages/gnome-shell-extension-gtk4-desktop-icons-ng). Prebuilt packages are also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases). Default install from extensions.gnome.org should also work.
-</p>
-<p style="text-align: left;">
-<b><u>Manjaro</b></u> Gnome desktop has this as a default installed desktop icons extension. A native maintained build is available in the Manjaro Repository that can be installed directly with pacman and other tools. [Download](https://software.manjaro.org/package/gnome-shell-extension-gtk4-desktop-icons-ng) from Manjaro Community Repository is available. Default install from extensions.gnome.org should also work as well. Prebuilt packages are also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases).
-</p>
-
-For <b><u>Nix OS</b></u>, please see additional manual installation instructions in the section below.
-
-<b><u>Fedora</b></u> - prebuilt RPM packages are available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for system install. Manual system and local installs with meson should work as well. The script make-rpm.sh in the scripts subdirectory will generate the spec and new rpm from source, edit script for VERSION or set it in the enviorenment.
-
-<b><u>Debian</b></u> - prebuilt DEB packages are available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for direct install. This will install the extension in the sytem folders for all users. A manual local or system install from a git clone with meson is also possible. Install from extensions.gnome.org is probably the simplest way- this only does a local install for the user. make-deb.sh script in the scripts folder will generate a dpkg from current source, edit VERSION in script or set in enviornment.
-
-<b><u>Ubuntu</b></u> See Debian for prebuilt deb package, works for Ubuntu as well. Otherwise requires manual installation, see instructions, a system installation is preferred to render thumbnails properly. Direct download from gnome extensions is unlikely to work properly.
-
-For <b><u>Slackware Linux</b></u>, it is available in GFS [here](https://reddoglinux.ddns.net/linux/gnome/). Default install from extensions.gnome.org should also work.
-
-## Manual installation
-
-A prebuilt ZIP file is available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases); unzip it in `.local/share/gnome-shell/extensions`.
-
-Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml`. After unzipping for a manual install, run:
-
-```bash
-cd ~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com
-glib-compile-schemas schemas/
-```
-
-SORCE LOCAL INSTALL
-
-The easiest way of installing DING is to run the `scripts/local_install.sh` script from the source directory (after changing directory to the source directory). The script assumes that it is being called from the base of the source directory. It performs the build steps specified in the next sections. It installs in the local home directory of the user.
-
-If there are special steps to build and install the extension and app on your distribution, please submit an MR to this Readme.md to help other users on the same distribution. Some NIX Os users were very helpful in doing that. Also, local_install.sh in the scripts directory does read /etc/lsb-release, and any variables set there are imported into the script. Any variations necessary to install the extension and app on a particular distribution can then be easily coded, based on those variables, at the end of the script (See the Ubuntu example there already). I will be happy to include all changes necessary for your distribution in that script. Please submit an MR for that.
-
-SOURCE SYSTEM INSTALL
-
-`scripts/system-install.sh` is included for system wide installation. Again, execute from base of the source directory. It performs the meson setup and ninja build/install steps detailed in a following section. This will also install an AppArmor profile for the gtk4-ding in the system /usr location and restarts apparmor. Super user privilges will be required. This does allow userns for gtk4-ding, see ISSUES.md
-
-<b><u>Ubuntu</b></u>
-
-UBUNTU SYSTEM INSTALL
-
-By default, Ubuntu does not allow userns privileges. Only apparmor rules in Ubuntu, can grant userns to specefied programs. These default rules are not defined for bwrap binary, Bubblewrap. This does not allow gnome-desktop library thumbnailFacotry to make thumbnails, and errors are logged. Gtk4-ding bypasses this by creating thumbnails for common image formats and pdf files - dependencies include gdkpixbuf, cairo and poppler. However, other xdg-thumbnailers installed on the system, for example appimage, ffmpgeg, audio, files etc will not work to render thumbnails through the gnome-desktop library.
-
-Gtk4-ding will however, not write failure thumbnails, allowing other apps with appropriate AppArmor permissions like Gnome Files to render thumbnails if the desktop is opened in Gnome Files. These thumbnails will be displayed by gtk4-ding, if available.
-
-A properly functioning version of apparmor-profiles that contains a new bwrap profile is still in the noble-proposed pocket. This should allow thumbnailing even for local installs. You can enable it by following the steps of this [wiki](https://wiki.ubuntu.com/Testing/EnableProposed).
-
-See ISSUES.md for more information with app-armor.
-
-System wide install for all users recommended as detailed in Manual install above, as Ubuntu has apparmor and userns restrictions enabled by default. The system install will install a apparmor policy for gtk4-ding allowing userns. This allows full functionality. See manual build and install with meson below or manual install with `scripts/system-install.sh`. Apparmor issue is detailed in ISSUES.md.
-
-UBUNTU LOCAL INSTALL
-
-If you are not interested in displaying thumbnails, local install works. If you disable apparmor, local install works with full functionality. A properly functioning version of apparmor-profiles that contains a new bwrap profile is still in the noble-proposed pocket. you can enable it by following the steps of this [wiki](https://wiki.ubuntu.com/Testing/EnableProposed).
-
-In Ubuntu Jammy and later, the Ubuntu session is locked and only the default Ubuntu extensions run. Ubuntu runs it's own Desktop Icon Extension which is based on the old Gtk3 branch. Therefore, locally installing the extension from extensions.gnome.org will not work directly. The local install script provided in the repository bypasses this and installs this as a manually installed local extension. The default Desktop Icons extension that ships with Ubuntu then needs to be deactivated, and this newly installed one activated. It shows up on top as a user installed extension in extension manager.
-
-The other method to update to this newest version in Ubuntu is to install the "gnome-session" package using apt or other native tools. This enables the use of a standard, unlocked, non Ubuntu, gnome shell session. In that session install the following extensions from extensions.gnome.org:
-
-* This Extension
-* Dash to dock extension
-* Appindicator and KstatusNotifierItem support extensions
-
-That will recreate a desktop experience similar to the original Ubuntu desktop, but with the most recent versions of the extensions, and without the default Ubuntu Desktop Icons Extension. The session is also unlocked for other non Ubuntu extensions, so any other extensions can be easily installed using extension manager.
-
-<b><u>Nix OS</b></u>
-
-Manual Fix to enable extension (tested in NixOS 23.05, GNOME 44.2, gtk4-ding extension version 38). We need to add the following in the configs:
-
-Install gjs-
-
-```
-environment.systemPackages = with pkgs; [
-  gjs
-  gdk-pixbuf 
-  imagemagick # For converting jpg to png 
-];
-```
-Expose schema of nautilus-
-
-
-```
-services.xserver.desktopManager.gnome.extraGSettingsOverridePackages = with pkgs; [
-  gnome.nautilus
-  #gnome.mutter # should not be needed
-  #gtk4 # should not be needed
-];
-```
-
-To create a thumbnailer for odt, unpack it using unzip. These files are just zip files with a special structure. The thumbnail should always be in the same directory and  have the same filename.
-
-``` 
-  (
-  pkgs.writeTextFile {
-    # For the Thumbnailer use unzip!
-    # The name can be anything, it's just the name of the derivation in the nix store
-      name = "odt-thumbnailer";
-    # This is the important part, the path under which this will be installed
-      destination = "/share/thumbnailers/odt.thumbnailer";
-    # The contents of your thumbnailer, don't forget to specify the full path to executables
-      text = ''
-          [Thumbnailer Entry]
-          Exec=sh -c "${pkgs.unzip}/bin/unzip -p %i Thumbnails/thumbnail.png > %o"
-          MimeType=application/vnd.oasis.opendocument.text;
-      '';
-    }
-  )
-
-``` 
-The same goes for docx files, only they only provide a jpg so you must convert to png8. In this solution, imagemagick does the trick.
-
-``` 
-  (
-  pkgs.writeTextFile {
-    # For the Thumbnailer use unzip!
-    # The name can be anything, it's just the name of the derivation in the nix store
-      name = "docx-thumb";
-    # This is the important part, the path under which this will be installed
-      destination = "/share/thumbnailers/doc.thumbnailer";
-    # The contents of your thumbnailer, don't forget to specify the full path to executables
-      text = ''
-          [Thumbnailer Entry]
-          Exec=sh -c "${pkgs.unzip}/bin/unzip -p %i word/media/image1.jpeg | magick - -thumbnail x%s png8:- > %o "
-          MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;
-      '';
-    }
-  )
-  ```
-  
-You may need to clear your thumbnail cache before proceeding! 
-
-$ rm -rf ~/.cache/thumbnails/
-  
-Logout and log back in. Enable the extension manually. For some reason, home-manager configs cannot enable the extension using dconf.settings.
-
-## Build with Meson
-
-The project uses a build system called [Meson](https://mesonbuild.com/). You can install in most Linux distributions as "meson". You also need "ninja" and xgettext.
-
-It's possible to read more information in the Meson docs to tweak the configuration if needed.
-
-For a regular use and local development these are the steps to build the project and install it:
-
-```bash
-meson setup --prefix=$HOME/.local/ ./ .build
-ninja -C .build install
-```
-
-It is strongly recommended to delete the destination folder ($HOME/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com) before doing this, to ensure that no old data is kept. It is also recommended to delete the local .build folder after the build is finished to clean up.
-
-For system install:
-
-```bash
-meson setup ./ .build
-ninja -C .build install
-```
-
-meson will prompt for superuser privileges for system install.
-
-## Installing with Puppet
-
-If you want to install it in several machines using puppet, you must first create an installation folder in your local machine using:
-
-```bash
-mkdir install_folder
-meson --prefix=`pwd`/install_folder --localedir=share/locale .build
-ninja -C .build install
-rm -f install_folder/share/glib-2.0/schemas/gschemas.compiled
-rm -rf .build
-```
-
-The content of the `install_folder` needs to be copied to the destination computers at /usr install folder. After doing that, run `sudo glib-compile-schemas /usr/share/glib-2.0/schemas` in each of the installed computers to update the schemas for that system.
-
-## Export extension ZIP file for extensions.gnome.org or manual install of the extension folder
-
-To create a ZIP file with the extension, just run:
-
-```bash
-./scripts/export-zip.sh
-```
-
-This will create the zip file `gtk4-ding@smedius.gitlab.com.zip` of the extension, following the publishing rules at extensions.gnome.org. A prebuilt ZIP is also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases); unzip it in `~/.local/share/gnome-shell/extensions` to install manually.
-
-Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml`. After unzipping for a manual install, compile the schemas manually with:
-
-```bash
-cd ~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com
-glib-compile-schemas schemas/
-```
-
-If you install the extension system-wide instead, run:
-
-```bash
-sudo glib-compile-schemas /usr/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/schemas/
-```
-
-## Widget installation
-
-Widgets are downloaded separately from the `widgets` folder on this website and are discovered automatically when the app starts.
-
-For a user-only install, download the widget folder you want and place it in:
-
-`$XDG_DATA_HOME/com.desktop.ding/widgets/`
-
-Typical path:
-
-`~/.local/share/com.desktop.ding/widgets/`
+Downloads are available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases), and the GNOME extension is available through [GNOME Extensions](https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/).
 
 ## Contributing
 
 Fixes are welcome. Please post fixes and new ideas with an MR at GitLab. Post all issues there as well. Posting issues at org.gnome.extensions, in the reviews of the extension helps no one, those issues are not tracked, and unlikely fixed.
+
+For architecture and debugging guidance, see [DEBUGGING.md](DEBUGGING.md). Contributors using AI agents can optionally use the [development skills](DEBUGGING.md#ai-agent-development-skills) to understand the codebase, plan changes and find relevant tests. These resources supplement the source and documentation.
+
+Adw-DING provides structured skills and technical references for both human developers and AI coding agents. Contributors remain responsible for the correctness, quality, licensing and testing of their submissions, regardless of the tools used to produce them.
 
 There are ESLint rules in the repository, if able, please run ESLint on all contributions so that they follow GJS/Gnome guidelines. The ESLint.json is in the repository. The eslint-gjs.yml and eslint-shell.yml files are in the lint folder of the repository.
 
