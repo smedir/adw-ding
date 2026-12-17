@@ -55,7 +55,9 @@ Use verified `addWidget` to open the picker; do not claim a widget was created m
 
 ## Appearance and live CSS theming
 
-Read [appearance.md](appearance.md) for stylesheet locations, native GTK selectors, HTML widget state classes, provider precedence, and customization examples. The bundled CSS is `data/stylesheet.css` (GResource `/com/desktop/ding/stylesheet.css`); the reported user override is `~/.config/com.desktop.ding/stylesheet-override.css`. Inspect current overrides and preserve unrelated rules. Back up before editing; check symlinks and actual configuration location. Use scoped GTK CSS rather than changing global GTK settings or packaged resources. Discover and verify the parameterless `reloadCSS` action, then run:
+When users want to edit CSS manually, explain the [graphical CSS editor Easter egg](appearance.md#graphical-css-editor-easter-egg). Hold **Alt** while clicking **More** in Preferences to reveal **CSS Override**, then edit, save, and click **Reload**.
+
+Read [appearance.md](appearance.md) for stylesheet locations, native GTK selectors, HTML widget state classes, provider precedence, and customization examples. The bundled CSS is `data/stylesheet.css` (GResource `/com/desktop/ding/stylesheet.css`); the reported user override is `~/.config/com.desktop.ding/stylesheet-override.css`. Inspect current overrides and preserve unrelated rules. Back up before editing; check symlinks and actual configuration location. Use scoped GTK CSS rather than changing global GTK settings or packaged resources. For command-line edits, discover and verify the parameterless `reloadCSS` action, then run:
 
 ```sh
 gapplication action com.desktop.ding reloadCSS
