@@ -6,8 +6,11 @@ const {test} = require('node:test');
 
 test('desktop selection before GTK startup only special-cases GNOME', t => {
     const script = `
-        import('./app/desktopBackend.js').then(({detectDesktopBackend}) => {
-            print(detectDesktopBackend(ARGV).name);
+        import('./app/desktopBackend.js').then(async ({getDesktopBackend}) => {
+            const backend = await getDesktopBackend([
+                ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
+            ]);
+            print(backend.name);
         });
     `;
     for (const [desktop, args, expected] of [
@@ -15,7 +18,13 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
         ['Hyprland', ['-E'], 'layer-shell-desktop'],
         ['sway', ['--asdesktop'], 'layer-shell-desktop'],
         ['', ['--asdesktop'], 'layer-shell-desktop'],
-        ['sway', [], 'standalone-window'],
+        ['ubuntu:GNOME', [], 'gnome-desktop'],
+        ['sway', [], 'layer-shell-desktop'],
+        ['', [], 'layer-shell-desktop'],
+        ['GNOME', ['--windowed'], 'standalone-window'],
+        ['sway', ['-W'], 'standalone-window'],
+        ['GNOME', ['-E', '--windowed'], 'standalone-window'],
+        ['GNOME', ['--help'], 'standalone-window'],
         ['sway', ['--asdesktop', '--help'], 'standalone-window'],
     ]) {
         const result = spawnSync('gjs', ['-c', script, ...args], {

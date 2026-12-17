@@ -67,5 +67,6 @@ export {
     MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager
 } from '../app/monitorManager.js';
 export {
-    GnomeDesktopBackend, StandaloneWindowBackend, detectDesktopBackend
+    GnomeDesktopBackend, StandaloneWindowBackend,
+    getDesktopBackend
 } from '../app/desktopBackend.js';

@@ -672,8 +672,19 @@ const DingManager = class {
      */
     async _launchDesktop() {
         console.log('Launching Adw-DING process');
+        let launcher = GLib.find_program_in_path('adw-ding');
+        if (!launcher) {
+            const localLauncher = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'adw-ding']);
+            if (GLib.file_test(localLauncher, GLib.FileTest.IS_REGULAR) &&
+                GLib.file_test(localLauncher, GLib.FileTest.IS_EXECUTABLE))
+                launcher = localLauncher;
+        }
+        if (!launcher) {
+            console.log('adw-ding not found in PATH or ~/.local/bin; launching the bundled app');
+            launcher = GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
+        }
         let argv = [];
-        argv.push(GLib.build_filenamev([this.path, 'app', 'adw-ding.js']));
+        argv.push(launcher);
         // Specify that it must work as true desktop
         argv.push('-E');
         // The current Gnome Shell Version for correct operation of clipboard

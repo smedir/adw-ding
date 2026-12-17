@@ -99,6 +99,9 @@ function fixture(startingUp = false) {
         GLib: {
             SOURCE_CONTINUE: true,
             SOURCE_REMOVE: false,
+            find_program_in_path: () => null,
+            FileTest: {IS_REGULAR: 1, IS_EXECUTABLE: 8},
+            file_test: () => false,
             build_filenamev: parts => parts.join('/'),
             get_home_dir: () => '/tmp',
             get_monotonic_time: () => 0,

@@ -23,7 +23,8 @@ import {_} from '../../dependencies/gettext.js';
 
 const Signals = imports.signals;
 
-export {DBusUtils};
+export {DBusUtils, GnomeShellExtensions};
+
 class ProxyManager {
     /*
     This class manages a DBus object through a DBusProxy. Any access to the
@@ -1980,6 +1981,46 @@ const DBusUtils = class {
     }
 };
 Signals.addSignalMethods(DBusUtils.prototype);
+
+class GnomeShellExtensions {
+    async getExtensionInfo(uuid) {
+        const info = await this._call('GetExtensionInfo', uuid, '(a{sv})');
+        return Object.keys(info).length ? info : null;
+    }
+
+    enableExtension(uuid) {
+        return this._call('EnableExtension', uuid, '(b)');
+    }
+
+    installRemoteExtension(uuid) {
+        // Allow time for Shell's confirmation dialog and the download.
+        return this._call('InstallRemoteExtension', uuid, '(s)', GLib.MAXINT32);
+    }
+
+    _call(method, uuid, replyType, timeout = 5000) {
+        return new Promise((resolve, reject) => {
+            Gio.DBus.session.call(
+                'org.gnome.Shell',
+                '/org/gnome/Shell',
+                'org.gnome.Shell.Extensions',
+                method,
+                new GLib.Variant('(s)', [uuid]),
+                new GLib.VariantType(replyType),
+                Gio.DBusCallFlags.NO_AUTO_START,
+                timeout,
+                null,
+                (bus, result) => {
+                    try {
+                        const reply = bus.call_finish(result);
+                        resolve(reply.recursiveUnpack()[0]);
+                    } catch (error) {
+                        reject(error);
+                    }
+                }
+            );
+        });
+    }
+}
 
 class ExtensionControl {
     constructor(RemoteExtensionManager) {
