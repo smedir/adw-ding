@@ -371,6 +371,7 @@ terminateProgram.call({
     dragManager: {destroy() {}},
     dropOperations: {destroy() {}},
     desktopMonitor: {stopMonitoring() {}},
+    monitorManager: {stop() {}},
     _displayList: [],
     _stopWidgetDisplay: () => shutdownOrder.push('widgets'),
 });

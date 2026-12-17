@@ -27,15 +27,30 @@ import {
     DBusUtils,
     DesktopIconsUtil,
     DesktopManager,
-    GnomeDesktopHost,
-    TestWindowHost,
-    ExplicitGridContent,
-    AllocatedGridContent,
+    detectDesktopBackend,
     Thumbnails
 } from '../dependencies/localFiles.js';
 
 import * as FileUtils from '../utils/fileUtils.js';
 import * as System from 'system';
+
+function restorePreloadEnvironment() {
+    const layerShellPreload = GLib.getenv('DING_LAYER_SHELL_PRELOAD');
+    if (!layerShellPreload)
+        return;
+
+    GLib.unsetenv('DING_LAYER_SHELL_PRELOAD');
+    const preload = GLib.getenv('LD_PRELOAD');
+    if (preload === layerShellPreload)
+        GLib.unsetenv('LD_PRELOAD');
+    else if (preload?.startsWith(`${layerShellPreload}:`))
+        GLib.setenv('LD_PRELOAD', preload.slice(layerShellPreload.length + 1), true);
+}
+
+// The linker has already loaded GTK4 Layer Shell into DING. Restore the
+// caller's preloads before startup can launch any GTK3 apps, which can
+// crash if they inherit the launcher's GTK4 preload.
+restorePreloadEnvironment();
 
 Gio._promisify(Gio.AppInfo, 'launch_default_for_uri_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
@@ -72,15 +87,16 @@ const testAppID = `${appID}test`;
 
 const adWDingApp = GObject.registerClass(
     class adwDingApp extends Adw.Application {
-        constructor(asDesktop = false) {
+        constructor(backend) {
             super({
-                application_id: asDesktop ? appID : testAppID,
+                application_id: backend.asDesktop ? appID : testAppID,
                 resource_base_path: `/${appID.split('.').join('/')}`,
                 flags:
                     Gio.ApplicationFlags.HANDLES_COMMAND_LINE |
                     Gio.ApplicationFlags.REPLACE,
             });
-            this.asDesktop = asDesktop;
+            this.backend = backend;
+            this.environment = backend.environment;
 
             // Connect application signals
             this.connect('startup', this._onStartup.bind(this));
@@ -153,7 +169,6 @@ const adWDingApp = GObject.registerClass(
                     windowManager.updateGridWindows(
                         new GLib.Variant('av', [
                             new GLib.Variant('av', this.newDesktopsVariants),
-                            new GLib.Variant('a{iaa{sv}}', {}),
                         ])
                     ).catch(e => logError(e));
                 } else {
@@ -221,14 +236,14 @@ const adWDingApp = GObject.registerClass(
             app.add_action(forceGCAction);
         }
 
+        get asDesktop() {
+            return this.backend.asDesktop;
+        }
+
         _onActivate() {
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
-                const gridMode = {
-                    Host: this.asDesktop ? GnomeDesktopHost : TestWindowHost,
-                    Content: this.asDesktop
-                        ? ExplicitGridContent : AllocatedGridContent,
-                };
+                const component = this.backend.component;
 
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,
@@ -237,7 +252,7 @@ const adWDingApp = GObject.registerClass(
                     this.codePath,
                     this.asDesktop,
                     this.primaryIndex,
-                    gridMode
+                    component
                 );
             }
         }
@@ -279,18 +294,22 @@ const adWDingApp = GObject.registerClass(
         _printUsage() {
             // OptionContext does not work in GJS, modifed version
             // const helptext = this.optionsContext.get_help(false, null);
-            let helpMessage =
-                'Usage: gjs -m adw-ding.js [OPTIONS]\n\nOptions:\n';
+            let helpMessage = 'Usage: ./adw-ding [OPTIONS]\n\n' +
+                'Omit --asdesktop to open a resizable test window.\n' +
+                'On Hyprland, use this launcher with --asdesktop to preload\n' +
+                'GTK4 Layer Shell and open a monitor-bound desktop window.\n' +
+                'The GNOME extension starts DING with --asdesktop.\n' +
+                '\nOptions:\n';
 
             this.options.forEach(entry => {
                 const shortOption = entry.short_name
-                    ? `-${entry.short_name}` : '';
+                    ? `-${entry.short_name}, ` : '';
 
                 const argDescription = entry.arg_description
                     ? ` ${entry.arg_description}` : '';
 
-                helpMessage += `  ${shortOption},  --${entry.long_name}` +
-                    `   ${argDescription}\n\n`;
+                helpMessage += `  ${shortOption}--${entry.long_name}` +
+                    `${argDescription}\n`;
 
                 if (this.showHelp)
                     helpMessage += `    ${entry.description}\n\n`;
@@ -330,10 +349,9 @@ const adWDingApp = GObject.registerClass(
                     short_name: 'E',
                     flags: 0,
                     arg: GLib.OptionArg.NONE,
-                    arg_data: () => (this.asDesktop = true),
-                    description: 'run as desktop (with transparent window, ' +
-                        'reacting to data from the extension...',
-                    arg_description: 'as desktop flag',
+                    // Backend selection happens before application creation.
+                    arg_data: () => {},
+                    description: 'Run in desktop mode on GNOME or Hyprland.',
                 },
                 {
                     long_name: 'help',
@@ -341,8 +359,7 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.NONE,
                     arg_data: () => (this.showHelp = true),
-                    description: 'show this help',
-                    arg_description: 'help flag',
+                    description: 'Show this help.',
                 },
                 {
                     long_name: 'shellversion',
@@ -351,8 +368,8 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.gnomeversion = value),
                     description:
-                        'pass the gnome version to the DING application',
-                    arg_description: 'gnome shell version',
+                        'GNOME only. Set the GNOME Shell version.',
+                    arg_description: 'VERSION',
                 },
                 {
                     long_name: 'extensionversion',
@@ -360,9 +377,8 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.programversion = value),
-                    description: 'pass the version-name of the program to ' +
-                        'display in extension/DING preferences',
-                    arg_description: 'application/extension version',
+                    description: 'Set the version shown in DING preferences.',
+                    arg_description: 'VERSION',
                 },
                 {
                     long_name: 'monitor',
@@ -370,8 +386,9 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.CALLBACK,
                     arg_data: value => (this.primaryIndex = parseInt(value)),
-                    description: 'index of the primary monitor',
-                    arg_description: 'primary monitor index',
+                    description: 'GNOME and test windows only. Select the ' +
+                        'primary monitor by geometry list index.',
+                    arg_description: 'INDEX',
                 },
                 {
                     long_name: 'uuid',
@@ -379,9 +396,8 @@ const adWDingApp = GObject.registerClass(
                     flags: 0,
                     arg: GLib.OptionArg.STRING,
                     arg_data: value => (this.uuid = value),
-                    description: 'pass the uuid of the extension to use in ' +
-                        'the DING application',
-                    arg_description: 'extension uuid',
+                    description: 'GNOME only. Set the Shell extension UUID.',
+                    arg_description: 'UUID',
                 },
                 {
                     long_name: 'desktop',
@@ -390,22 +406,21 @@ const adWDingApp = GObject.registerClass(
                     arg: GLib.OptionArg.CALLBACK,
                     arg_data: data => this._parseDesktopData(data),
                     description:
-`monitor and desktop data-
+`Set the initial desktop geometry. Repeat for multiple windows.
 
         x: X coordinate
         y: Y coordinate
         w: width in pixels
         h: height in pixels
-        z: zoom value (must be greater than or equal to one)
+        z: zoom factor (at least 1)
         t: top margin in pixels
         b: bottom margin in pixels
         l: left margin in pixels
         r: right margin in pixels
-        i: monitor index (0, 1...)
+        i: monitor index (starting at 0)
 
-    multiple "-D" options can be set for multi monitor setup`,
-                    arg_description:
-                        'x:y:w:h:z:t:b:l:r:i -string with monitor dimensions',
+    On Hyprland, i selects the output and the compositor sets the window size overriding the given size settings.`,
+                    arg_description: 'x:y:w:h:z:t:b:l:r:i',
                 },
             ];
 
@@ -447,19 +462,12 @@ const adWDingApp = GObject.registerClass(
         }
 
         _initializeDesktopOptions() {
-            if (!this.newdesktops.length && !this.asDesktop) {
-                /* if no desktop list is provided,
-                 * like when launching the program in stand-alone mode,
-                 * configure a 1280x720 desktop
-                */
-                const data = '0:0:1280:720:1:0:0:0:0:0';
-                this._parseDesktopData(data);
-            }
-
+            const {MonitorManager} = this.backend.component;
+            this.newdesktops = MonitorManager.prepareDesktopList(
+                this.newdesktops
+            );
             this.newdesktops.forEach(d => {
                 d.primaryMonitor = this.primaryIndex;
-                if (!this.asDesktop)
-                    d.mutterLayoutMode ??= 1;
             });
 
             this.newDesktopsVariants = this.newdesktops.map(d => {
@@ -648,7 +656,12 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
-const asDesktop = ARGV.includes('-E');
-const app = new adWDingApp(asDesktop);
+const backend = detectDesktopBackend(ARGV);
 
+if (!backend) {
+    console.log('Backend not available, exiting...');
+    System.exit(0);
+}
+
+const app = new adWDingApp(backend);
 System.exit(await app.runAsync(ARGV));

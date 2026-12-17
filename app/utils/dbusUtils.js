@@ -893,11 +893,16 @@ class PlatformDataManager {
         this._surfaces = new WeakMap();
     }
 
-    async acquire(parentWindow, timestamp = Gdk.CURRENT_TIME) {
+    async acquire(
+        parentWindow, timestamp = Gdk.CURRENT_TIME, desktopIconsUtil
+    ) {
         let parentHandle = '';
         let freePlatformData = () => {};
         try {
-            const surface = parentWindow?.get_surface();
+            const window =
+                desktopIconsUtil.getExportableParentWindow(parentWindow);
+
+            const surface = window?.get_surface();
             if (surface instanceof GdkWayland.WaylandToplevel) {
                 const lease = await this._acquireHandle(surface);
                 parentHandle = `wayland:${lease.handle}`;
@@ -1012,7 +1017,10 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
         const parentWindow = event?.parentWindow ??
             this.mainApp.getDialogParentWindow?.() ?? null;
         const timestamp = event?.timestamp ?? Gdk.CURRENT_TIME;
-        return this._platformDataManager.acquire(parentWindow, timestamp);
+
+        return this._platformDataManager.acquire(
+            parentWindow, timestamp, this.mainApp.Utils.DesktopIconsUtil
+        );
     }
 
     _releasePreviewHandle() {

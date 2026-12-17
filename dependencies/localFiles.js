@@ -20,7 +20,9 @@ export * as FileUtils from '../utils/fileUtils.js';
 export * as Preferences from '../app/preferences.js';
 export * as GnomeShellDragDrop from '../app/gnomeShellDragDrop.js';
 export {GnomeDesktopHost} from '../app/gnomeDesktopHost.js';
-export {WindowHost, TestWindowHost} from '../app/windowHost.js';
+export {
+    WindowHost, TestWindowHost, HyprlandWindowHost
+} from '../app/windowHost.js';
 export * as GsConnect from '../app/utils/gsConnect.js';
 export * as ShowErrorPopup from '../app/showErrorPopup.js';
 export * as StackItem from '../app/stackItem.js';
@@ -54,3 +56,9 @@ export {ClipboardManager} from '../app/clipboardManager.js';
 export {ContentReader} from '../app/contentReader.js';
 // MIT-licensed WebCoLa; upstream notice is retained in the module wrapper.
 export {WebCola} from './webcola.js';
+export {
+    MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager
+} from '../app/monitorManager.js';
+export {
+    GnomeDesktopBackend, StandaloneWindowBackend, detectDesktopBackend
+} from '../app/desktopBackend.js';

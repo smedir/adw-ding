@@ -115,10 +115,22 @@ const extractMethod = name => {
     const end = appSource.indexOf('\n        }', start) + '\n        }'.length;
     return appSource.slice(start, end);
 };
-const commandProducer = new Function('GLib', `return ({
+const monitorSource = read('app/monitorManager.js')
+    .replace(/^import .*;$/gm, '')
+    .replace(/^export .*;$/gm, '');
+const {GtkWindowMonitorManager} = new Function(
+    'Gio', 'GLib',
+    `${monitorSource}\nreturn {GnomeMonitorManager, GtkWindowMonitorManager};`
+)(Gio, GLib);
+const commandProducer = new Function(
+    'GLib', `return ({
     ${extractMethod('_initializeDesktopOptions')},
     ${extractMethod('_onCommandLine')}
 });`)(GLib);
+commandProducer.backend = {
+    asDesktop: false,
+    component: {MonitorManager: GtkWindowMonitorManager},
+};
 let commandSnapshot;
 commandProducer.newdesktops = [{...desktopList[0]}];
 commandProducer.primaryIndex = 0;
@@ -134,9 +146,13 @@ commandProducer.desktopManager = {
 commandProducer._onCommandLine({}, {
     get_arguments: () => [], get_is_remote: () => true, set_exit_status: () => {},
 });
-const commandDecoded = manager._decodeDesktopUpdate(commandSnapshot);
-assert(commandDecoded.geometry.recursiveUnpack()[0].width === 1920, 'command-line geometry lost');
-assert(Object.keys(commandDecoded.monitorMembers).length === 0, 'command-line invented membership');
+const commandGeometry = commandSnapshot.get_child_value(0).get_variant();
+
+assert(commandGeometry.recursiveUnpack()[0].width === 1920,
+    'command-line geometry lost');
+
+assert(commandSnapshot.n_children() === 1,
+    'command-line invented membership');
 
 // Exercise actual GLib equality, decoding, coalescing, and recovery.
 const loop = new GLib.MainLoop(null, false);

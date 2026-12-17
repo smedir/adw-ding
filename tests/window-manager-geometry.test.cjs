@@ -22,6 +22,11 @@ class Variant {
         return {get_variant: () => this.value[index]};
     }
 
+    n_children() {
+        return typeof this.value === 'object'
+            ? Object.keys(this.value).length : 0;
+    }
+
     recursiveUnpack() {
         this.unpackCount++;
         if (Array.isArray(this.value)) {
@@ -166,10 +171,9 @@ test('identical geometry rebuilds after a partial apply failure and retries fail
 });
 
 function snapshot(geometry, members = {}) {
-    return new Variant([new Variant(geometry), {
-        recursiveUnpack: () => members,
-        value: members,
-    }]);
+    return new Variant([
+        new Variant(geometry), new Variant('a{iaa{sv}}', members),
+    ]);
 }
 
 test('identity-only updates refresh membership without relayout', async () => {
@@ -231,10 +235,11 @@ test('successful pending recovery resolves the shared drain after an earlier fai
 function allocationFixture() {
     const {manager} = fixture();
     manager._activeGridWindowsUpdate = null;
-    manager._desktops = [{}, {}];
+    manager._priorLayoutMode = 1;
+    manager._desktops = [{monitorIndex: 0}, {monitorIndex: 1}];
     manager._desktopList = manager._desktops.map((grid, index) => ({
         x: index * 800, y: 0, width: 800, height: 600,
-        zoom: 1, mutterLayoutMode: 1, monitorIndex: index,
+        zoom: 1, mutterLayoutMode: 1, monitorIndex: index, primaryMonitor: 0,
     }));
     const applied = [];
     manager._applyGridWindowsUpdate = descriptions => {
@@ -244,6 +249,64 @@ function allocationFixture() {
     };
     return {manager, applied};
 }
+
+test('GTK monitor inventory survives later allocation reports', async () => {
+    const {manager, applied} = allocationFixture();
+    const configuration = [];
+
+    manager._desktopManager.layoutManager.updateMonitorConfiguration =
+        (geometry, members) => {
+            configuration.push({geometry, members});
+            return false;
+        };
+
+    const members = {
+        0: [{connector: 'DP-1', vendor: 'Vendor', product: 'Model'}],
+    };
+
+    await manager.updateGridWindows(snapshot([], members), {
+        requestWindowResize: false,
+    });
+
+    await manager.updateGridAllocation(manager._desktops[0], {
+        width: 400, height: 300,
+    });
+
+    assert.equal(applied[0][0].width, 800);
+    assert.equal(applied[1][0].width, 400);
+    assert.equal(applied[1].length, 2);
+    assert.deepEqual(configuration.at(-1).members, members);
+});
+
+test('GTK monitor count changes rebuild at the same window size', async () => {
+    const {manager} = allocationFixture();
+    const update = snapshot([], {0: [{connector: 'DP-1'}]});
+    const options = {requestWindowResize: false};
+    await manager.updateGridWindows(update, options);
+    let rebuilds = 0;
+    delete manager._applyGridWindowsUpdate;
+
+    manager._desktopManager.redisplayDesktopAfterMonitorChange =
+        request => {
+            assert.equal(request.operationFlags.requestWindowResize, false);
+            assert.ok(request.geometryTransition.changes.windowsRebuilt);
+            assert.equal(manager._desktopList[0].width, 800);
+            rebuilds++;
+            return Promise.resolve();
+        };
+
+    const replacement = snapshot([], {0: [{connector: 'HDMI-1'}]});
+    await manager.updateGridWindows(replacement, options);
+    assert.equal(rebuilds, 0);
+
+    const added = snapshot([], {
+        0: [{connector: 'HDMI-1'}], 1: [{connector: 'DP-1'}],
+    });
+
+    await manager.updateGridWindows(added, options);
+    await manager.updateGridWindows(replacement, options);
+    assert.equal(rebuilds, 2);
+});
 
 test('allocation bursts keep the latest size for each window', async () => {
     const {manager, applied} = allocationFixture();
@@ -356,4 +419,59 @@ test('allocation merging preserves a pending external resize request', async () 
     assert.deepEqual(flags, [false, true]);
     assert.equal(applied[1][0].width, 350);
     assert.equal(applied[1][1].width, 900);
+});
+
+test('allocation follows monitor identity in a reordered external update', async () => {
+    const {manager, applied} = allocationFixture();
+    const first = manager._desktops[0];
+    const [firstDescription, secondDescription] = manager._desktopList;
+    const members = {1: [{connector: 'DP-1'}]};
+    const external = manager.updateGridWindows(snapshot([
+        secondDescription, firstDescription,
+    ], members));
+    const allocation = manager.updateGridAllocation(first, {
+        width: 350, height: 250,
+    });
+    await Promise.all([external, allocation]);
+    const latest = applied.at(-1);
+    assert.equal(latest[0].monitorIndex, 1);
+    assert.equal(latest[0].width, 800);
+    assert.equal(latest[1].monitorIndex, 0);
+    assert.equal(latest[1].width, 350);
+    assert.deepEqual(manager._monitorMembers, members);
+});
+
+test('allocation from a monitor removed by queued geometry is ignored', async () => {
+    const {manager, applied} = allocationFixture();
+    const removedGrid = manager._desktops[0];
+    const external = manager.updateGridWindows(snapshot([
+        manager._desktopList[1],
+    ]));
+    await manager.updateGridAllocation(removedGrid, {width: 350, height: 250});
+    await external;
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0].length, 1);
+    assert.equal(applied[0][0].monitorIndex, 1);
+    assert.equal(applied[0][0].width, 800);
+});
+
+test('reordering live grids does not invalidate queued allocation reports', async () => {
+    const {manager, applied} = allocationFixture();
+    const pending = manager.updateGridAllocation(manager._desktops[0], {
+        width: 350, height: 250,
+    });
+    manager._desktops.reverse();
+    await pending;
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0][0].monitorIndex, 0);
+    assert.equal(applied[0][0].width, 350);
+});
+
+test('reassigning a live grid invalidates its queued allocation report', async () => {
+    const {manager, applied} = allocationFixture();
+    const grid = manager._desktops[0];
+    const pending = manager.updateGridAllocation(grid, {width: 350, height: 250});
+    grid.monitorIndex = 2;
+    await pending;
+    assert.equal(applied.length, 0);
 });

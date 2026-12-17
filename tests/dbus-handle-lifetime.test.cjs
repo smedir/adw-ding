@@ -24,14 +24,32 @@ class Surface {
     }
 }
 const source = fs.readFileSync(path.join(__dirname, '../app/utils/dbusUtils.js'), 'utf8')
-.replace(/^import .*;\n/gm, '').replace(/^export .*;\n/gm, '');
-const Manager = vm.runInNewContext(`${source}\nRemoteFileOperationsManager`, {
-    imports: {signals: {addSignalMethods() {}}},
-    GdkWayland: {WaylandToplevel: Surface},
-    Gdk: {CURRENT_TIME: 0},
-    GLib: {Variant: class {}},
-    console: {log() {}, error() {}},
-});
+.replace(/^import [^;]*;\n/gm, '').replace(/^export .*;\n/gm, '');
+const utilsSource = fs.readFileSync(
+    path.join(__dirname, '../app/utils/desktopIconsUtil.js'), 'utf8'
+).replace(/^import [^;]*;\n/gm, '').replace(/^export .*;\n/gm, '');
+
+const DesktopIconsUtil = vm.runInNewContext(
+    `${utilsSource}\nDesktopIconsUtil`,
+    {Gtk4LayerShell: {is_layer_window: window => window.isLayerWindow}}
+);
+
+const Manager = vm.runInNewContext(
+    `${source}\nRemoteFileOperationsManager`,
+    {
+        imports: {signals: {addSignalMethods() {}}},
+        GdkWayland: {WaylandToplevel: Surface},
+        Gdk: {CURRENT_TIME: 0},
+        GLib: {
+            Variant: class {
+                constructor(_type, value) {
+                    this.value = value;
+                }
+            },
+        },
+        console: {log() {}, error() {}},
+    }
+);
 
 function fixture() {
     const surface = new Surface();
@@ -55,6 +73,7 @@ function fixture() {
     };
     const fileOperations = {proxy: {}};
     const manager = new Manager(fileOperations, {}, {...preview}, {connect() {}}, {
+        Utils: {DesktopIconsUtil: new DesktopIconsUtil({}, {})},
         getDialogParentWindow: () => ({get_surface: () => surface}),
         connect: (name, cb) => {
             shutdown[name] = cb;
@@ -91,11 +110,34 @@ test('failed exports and missing parent windows produce harmless cleanup', async
     const a = await f.manager.createPlatformData();
     assert.equal(a.parentHandle, '');
     a.freePlatformData();
+
     f.manager.mainApp.getDialogParentWindow = () => null;
     const b = await f.manager.createPlatformData();
     assert.equal(b.parentHandle, '');
     b.freePlatformData();
     assert.deepEqual(f.surface.dropped, []);
+});
+
+test('Trash and Delete skip export for a layer-shell parent', async () => {
+    const f = fixture();
+    const calls = [];
+
+    const parentWindow = {
+        isLayerWindow: true,
+        get_surface: () => f.surface,
+    };
+
+    for (const method of ['TrashURIsRemote', 'DeleteURIsRemote']) {
+        f.fileOperations.proxy[method] = (_files, data, callback) => {
+            calls.push(data['parent-handle'].value);
+            callback(null, null);
+        };
+
+        await f.manager[method](['file:///test'], {parentWindow});
+    }
+
+    assert.deepEqual(calls, ['', '']);
+    assert.deepEqual(f.surface.handles, []);
 });
 
 test('preview retains export after reply and releases on close, foreign parent, owner loss, or shutdown', async () => {

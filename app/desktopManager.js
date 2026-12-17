@@ -44,7 +44,7 @@ export {DesktopManager};
 
 const DesktopManager = class {
     constructor(
-        Data, Utils, desktopList, codePath, asDesktop, primaryIndex, gridMode
+        Data, Utils, desktopList, codePath, asDesktop, primaryIndex, component
     ) {
         // Inherit
         this.mainApp = Data.mainApp;
@@ -80,12 +80,21 @@ const DesktopManager = class {
         this.dragManager = new DragManager.DragManager(this);
         this.clipboardManager = new ClipboardManager(this);
         this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
-        this.windowManager = new WindowManager.WindowManager(this,
+
+        this.monitorManager = new component.MonitorManager({
+            application: this.mainApp,
             desktopList,
+            onGeometryChanged: (geometry, options) =>
+                this.windowManager.updateGridWindows(geometry, options),
+        });
+
+        this.windowManager = new WindowManager.WindowManager(this,
+            this.monitorManager.desktopList,
             asDesktop,
             primaryIndex,
-            gridMode
+            component
         );
+        this.monitorManager.start();
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
 
         try {
@@ -200,11 +209,18 @@ const DesktopManager = class {
         // First create and make sure windows are created
         const windowscreated = new Promise(resolve => {
             this.windowsPromiseResolve = resolve;
-            this.windowManager.createGridWindows().catch(e => logError(e));
-            // GNOME supplies geometry through the extension. Ordinary
-            // windows report their own allocation after mapping.
-            if (this._asDesktop)
-                this.windowManager.requestGeometryUpdate();
+            // GTK inventory creates the windows through the geometry queue.
+            const refresh = this.monitorManager.requestRefresh();
+
+            if (refresh) {
+                this.mainApp.hold();
+
+                refresh.finally(() => this.mainApp.release())
+                .catch(error => logError(error));
+            } else {
+                this.windowManager.createGridWindows()
+                .catch(error => logError(error));
+            }
         });
 
         // Monitor is attached, windows are created with proper geometry
@@ -380,8 +396,7 @@ const DesktopManager = class {
         this.dropOperations.destroy();
         this.desktopMonitor.stopMonitoring();
 
-        if (this._dbusGeometryIface)
-            this._dbusGeometryIface.unexport();
+        this.monitorManager.stop();
 
         if (this._compositeStackList && this._compositeStackList.length) {
             this._displayList.forEach(f => {

@@ -26,7 +26,7 @@ const DisplayGrid = class {
             desktopManager,
             desktopName,
             desktopDescription,
-            gridMode,
+            component,
             onGeometryChanged,
             hidden = false,
             desktopIndex = 0,
@@ -52,7 +52,7 @@ const DisplayGrid = class {
         this._updateUnscaledHeightWidthMargins();
         this._createGrids();
 
-        const {Host, Content} = gridMode;
+        const {Host, Content} = component;
 
         this._host = new Host({
             application: desktopManager.mainApp,
@@ -61,6 +61,8 @@ const DisplayGrid = class {
             y: this._y,
             width: this._windowWidth,
             height: this._windowHeight,
+            monitorManager: desktopManager.monitorManager,
+            monitorIndex: desktopDescription.monitorIndex,
             onClose: () => desktopManager.terminateProgram(),
         });
 

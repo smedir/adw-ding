@@ -238,6 +238,7 @@ function fixture(asDesktop, hidden = false, GridClass = Grid) {
     const desktopManager = {
         mainApp: {set_accels_for_action() {}}, Prefs: {}, Enums: {GRID_PADDING: 0},
         layoutManager: {removeGridGeometry: index => removed.push(index)},
+        monitorManager: {getMonitor: () => null},
         terminateProgram: () => terminated++,
     };
     const geometry = {
@@ -248,7 +249,7 @@ function fixture(asDesktop, hidden = false, GridClass = Grid) {
     const grid = new GridClass({
         desktopManager, desktopName: 'Initial title',
         desktopDescription: geometry, hidden, desktopIndex: 1,
-        gridMode: {
+        component: {
             Host: asDesktop ? GnomeDesktopHost : TestWindowHost,
             Content: ExplicitGridContent,
         },
@@ -559,7 +560,11 @@ test('widget layer toggles preserve stacking, input policy, focus, and notificat
 
 test('normal and test hosts restore their own appearance after repeated errors', () => {
     for (const Host of [WindowHost, TestWindowHost]) {
-        const host = new Host({application: {}, title: 'Window', onClose() {}});
+        const host = new Host({
+            application: {}, title: 'Window', onClose() {},
+            monitorManager: {getMonitor: () => null}, monitorIndex: 0,
+        });
+
         const initialName = host.window.get_name();
         assert.equal(initialName, Host === TestWindowHost
             ? 'testwindow' : 'GtkApplicationWindow');

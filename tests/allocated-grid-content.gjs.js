@@ -1,8 +1,8 @@
 // Run under a disposable Wayland compositor (see allocated-grid-content.test.cjs).
-import {Gtk, GLib} from '../dependencies/gi.js';
+import {Gtk, Gdk, Gio, GLib} from '../dependencies/gi.js';
 import {
     AllocatedGridContent, ExplicitGridContent, DisplayGrid,
-    TestWindowHost, WindowManager
+    GtkWindowMonitorManager, TestWindowHost, WindowManager
 } from '../dependencies/localFiles.js';
 
 Gtk.init();
@@ -149,10 +149,11 @@ try {
 // Exercise the production host/content/manager wiring with a small layout sink.
 const descriptions = [{
     x: 0, y: 0, width: 300, height: 200, zoom: 1,
-    monitorIndex: 0, primaryMonitor: 0,
+    monitorIndex: 0,
     marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
 }];
 let geometry;
+let profileMembers;
 let layoutQueue = Promise.resolve();
 const owner = {
     mainApp: null,
@@ -168,7 +169,8 @@ const owner = {
         },
         resetGridOccupancy() {},
         removeGridGeometry() {},
-        updateMonitorConfiguration() {
+        updateMonitorConfiguration(_descriptions, members) {
+            profileMembers = members;
             return false;
         },
     },
@@ -183,16 +185,27 @@ Object.assign(coordinator, {
     _primaryIndex: 0, _monitorMembers: {},
     _pendingGridWindowsUpdate: null, _gridWindowsUpdatePromise: null,
 });
+const display = Gdk.Display.get_default();
+
+owner.monitorManager = new GtkWindowMonitorManager({
+    application: new Gio.Application(),
+    desktopList: descriptions,
+    onGeometryChanged: (payload, options) =>
+        coordinator.updateGridWindows(payload, options),
+});
+
+owner.monitorManager.start();
 owner.redisplayDesktop = request => {
     coordinator.resizeExistingGrids(
         request.geometryTransition.changes, request.operationFlags
     );
     return Promise.resolve();
 };
+owner.redisplayDesktopAfterMonitorChange = owner.redisplayDesktop;
 const grid = new DisplayGrid({
     desktopManager: owner, desktopName: 'Allocation integration',
     desktopDescription: descriptions[0], desktopIndex: 0,
-    gridMode: {Host: TestWindowHost, Content: AllocatedGridContent},
+    component: {Host: TestWindowHost, Content: AllocatedGridContent},
     onGeometryChanged: (sender, allocation) => {
         coordinator.updateGridAllocation(sender, allocation);
     },
@@ -208,9 +221,20 @@ const gridWindow = grid.getWindow();
 gridWindow.set_decorated(false);
 try {
     grid.ensureMapped();
+    owner.monitorManager.requestRefresh();
+
     await waitFor(() => grid._content.allocation?.width === 300 &&
-        !coordinator._gridWindowsUpdatePromise,
+        !coordinator._gridWindowsUpdatePromise && profileMembers?.[0]?.length,
     'Initial allocated geometry did not settle');
+
+    const monitor = display.get_monitors().get_item(0);
+
+    assert(grid._host.monitor === monitor,
+        'Host did not resolve its GDK monitor index');
+
+    assert(profileMembers[0][0].connector === (monitor.get_connector() ?? ''),
+        'Profile did not receive the monitor connector');
+
     let painted = false;
     const frameClock = gridWindow.get_frame_clock();
     const frameSignal = frameClock.connect('after-paint', () => {
@@ -232,24 +256,31 @@ try {
 
     const externalGeometry = coordinator._desktopList.map(description =>
         new GLib.Variant('a{sd}', {
-            ...description, width: 400, height: 300,
+            ...description, width: 400, height: 300, primaryMonitor: 1,
         }));
 
     await coordinator.updateGridWindows(new GLib.Variant('av', [
         new GLib.Variant('av', externalGeometry),
-        new GLib.Variant('a{iaa{sv}}', {}),
     ]));
     await waitFor(() => grid._content.allocation?.width === 400 &&
         !coordinator._gridWindowsUpdatePromise,
     'External geometry did not resize the allocated window');
     assert(hostResizeRequests === 1,
         'External resize fed back into another host resize');
+
+    assert(coordinator.primaryMonitorIndex === 0,
+        'Unavailable primary monitor did not fall back to the test grid');
+
+    assert(profileMembers[0].length === 1,
+        'External resize discarded the monitor identity');
+
     grid._content.actorLayer.emit('allocation-changed', 220, 160);
     grid.destroy();
     await pause();
     assert(coordinator._desktopList[0].width === 400,
         'Destroyed grid delivered pending geometry');
 } finally {
+    owner.monitorManager.stop();
     if (!grid._destroying)
         grid.destroy();
 }
