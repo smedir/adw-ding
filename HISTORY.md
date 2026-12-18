@@ -1,5 +1,8 @@
 # History of versions #
 
+* Version 51.6.0 (2026-12-18)
+  * Fix fall-through execution when launching appimages
+
 * Version 51.5.0 (2026-12-13)
   * Keep icon location relative to the main desktop when connecting new monitors
 
