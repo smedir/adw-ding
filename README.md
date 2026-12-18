@@ -17,6 +17,16 @@
       </a>
     </td>
   </tr>
+  <tr>
+    <th colspan="2">COSMIC Desktop</th>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="media/ding-on-cosmic.png">
+        <img src="media/ding-on-cosmic.png" alt="COSMIC Desktop" width="50%">
+      </a>
+    </td>
+  </tr>
 </table>
 
 ## What is it?
