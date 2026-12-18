@@ -104,8 +104,8 @@ function detectDesktopEnvironment() {
     const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
         GLib.getenv('XDG_SESSION_DESKTOP') || '').toLowerCase().split(':');
 
-    const desktop = desktopNames.includes('gnome')
-        ? 'gnome' : desktopNames[0] || 'unknown';
+    const desktop = ['cosmic', 'gnome'].find(name => desktopNames.includes(name)) ||
+        desktopNames[0] || 'unknown';
 
     let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
     if (!sessionType) {

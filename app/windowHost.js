@@ -106,7 +106,13 @@ class LayerShellWindowHost extends WindowHost {
         this.window.set_name('desktopwindow');
         Gtk4LayerShell.init_for_window(this.window);
         Gtk4LayerShell.set_monitor(this.window, this.monitor);
-        Gtk4LayerShell.set_layer(this.window, Layer.BACKGROUND);
+        switch (options.application.environment?.desktop) {
+        case 'cosmic':
+            Gtk4LayerShell.set_layer(this.window, Layer.BOTTOM);
+            break;
+        default:
+            Gtk4LayerShell.set_layer(this.window, Layer.BACKGROUND);
+        }
 
         Gtk4LayerShell.set_keyboard_mode(this.window, KeyboardMode.ON_DEMAND);
 

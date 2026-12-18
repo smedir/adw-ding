@@ -11,10 +11,14 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
                 ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
             ]);
             print(backend.name);
+            if (backend.environment?.desktop === 'cosmic')
+                print('cosmic');
         });
     `;
     for (const [desktop, args, expected] of [
         ['ubuntu:GNOME', ['--asdesktop'], 'gnome-desktop'],
+        ['COSMIC', [], 'layer-shell-desktop\ncosmic'],
+        ['vendor:COSMIC:GNOME', [], 'layer-shell-desktop\ncosmic'],
         ['Hyprland', ['-E'], 'layer-shell-desktop'],
         ['sway', ['--asdesktop'], 'layer-shell-desktop'],
         ['', ['--asdesktop'], 'layer-shell-desktop'],
