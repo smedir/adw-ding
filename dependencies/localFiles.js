@@ -66,6 +66,10 @@ export {WebCola} from './webcola.js';
 export {
     MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager
 } from '../app/monitorManager.js';
+export const loadHyprlandIPC = () =>
+    import('../app/integrations/hyprland/hyprlandIPC.js');
+export const loadHyprlandMonitorManager = () =>
+    import('../app/integrations/hyprland/hyprlandMonitorManager.js');
 export {
     GnomeDesktopBackend, StandaloneWindowBackend,
     getDesktopBackend

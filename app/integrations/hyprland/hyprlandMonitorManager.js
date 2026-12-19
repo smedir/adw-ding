@@ -15,14 +15,13 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 import {GtkWindowMonitorManager} from '../../monitorManager.js';
-import {HyprlandIPC} from './hyprlandIPC.js';
 
 export {HyprlandMonitorManager};
 
 class HyprlandMonitorManager extends GtkWindowMonitorManager {
     constructor(options) {
         super(options);
-        this._ipc = options.ipc ?? new HyprlandIPC();
+        this._ipc = this.mainApp.hyprlandIPC;
         this._offsets = new Map();
     }
 

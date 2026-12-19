@@ -260,6 +260,9 @@ const adWDingApp = GObject.registerClass(
                 this.desktops = this.newdesktops;
                 const component = this.backend.component;
 
+                if (component.HyprlandIPC)
+                    this.hyprlandIPC = new component.HyprlandIPC();
+
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,
                     this.Utils,

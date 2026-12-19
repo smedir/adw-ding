@@ -190,11 +190,23 @@ class GtkWindowMonitorManager extends MonitorManager {
     }
 
     _publishMonitors() {
-        const entries = this._monitors.map((monitor, index) => [index, [{
-            connector: new GLib.Variant('s', monitor.get_connector() ?? ''),
-            vendor: new GLib.Variant('s', monitor.get_manufacturer() ?? ''),
-            product: new GLib.Variant('s', monitor.get_model() ?? ''),
-        }]]);
+        const entries = this._monitors.map((monitor, index) => {
+            const connector = monitor.get_connector() ?? '';
+            const vendor = monitor.get_manufacturer() ?? '';
+            const member = {
+                connector: new GLib.Variant('s', connector),
+                vendor: new GLib.Variant('s', vendor),
+                product: new GLib.Variant('s', monitor.get_model() ?? ''),
+            };
+
+            const offset = this.getSurfaceOffset?.(index);
+            if (offset) {
+                member.offsetX = new GLib.Variant('d', offset.x);
+                member.offsetY = new GLib.Variant('d', offset.y);
+            }
+
+            return [index, [member]];
+        });
 
         const payload = new GLib.Variant('av', [
             new GLib.Variant('av', []),
