@@ -139,6 +139,14 @@ class DesktopActions {
         changeBackGround.connect(
             'activate',
             () => {
+                if (this._mainApp.environment.desktop === 'cosmic') {
+                    Gio.Subprocess.new(
+                        ['cosmic-settings', 'wallpaper'],
+                        Gio.SubprocessFlags.NONE
+                    );
+                    return;
+                }
+
                 const desktopFile =
                     DesktopAppInfo.new('gnome-background-panel.desktop');
                 const context =
@@ -1046,6 +1054,11 @@ class DesktopBackgroundMenu {
             const backgroundMenu = Gio.Menu.new();
             backgroundMenu.append(
                 _('Shell Menu…'), 'app.displayShellBackgroundMenu');
+            this.desktopBackgroundGioMenu.append_section(null, backgroundMenu);
+        } else if (this._mainApp.environment.desktop === 'cosmic') {
+            const backgroundMenu = Gio.Menu.new();
+            backgroundMenu.append(
+                _('Change Wallpaper…'), 'app.changeBackGround');
             this.desktopBackgroundGioMenu.append_section(null, backgroundMenu);
         }
     }

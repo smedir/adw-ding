@@ -17,13 +17,29 @@
       </a>
     </td>
   </tr>
+  <tr>
+    <th width="50%">COSMIC Desktop</th>
+    <th width="50%">Sway Desktop</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="media/ding-on-cosmic.png">
+        <img src="media/cosmic-desktop.png" alt="COSMIC Desktop" width="100%" style="aspect-ratio: 16/10; object-fit: contain;">
+      </a>
+    </td>
+    <td width="50%">
+      <a href="media/sway-screenshot.png">
+        <img src="media/sway-screenshot.png" alt="Sway Desktop" width="100%" style="aspect-ratio: 16/10; object-fit: contain;">
+      </a>
+    </td>
+  </tr>
 </table>
 
 ## What is it?
 
-adw-ding is a desktop application for Wayland that renders desktop icons and widgets. It can run independently on any Wayland compositor that supports the layer-shell protocol. On GNOME Shell, which lacks layer-shell support, a companion extension provides the desktop integration.
+adw-ding is a desktop application for Wayland that renders desktop icons and widgets. It can run independently as a desktop surface on any Wayland compositor that supports the layer-shell protocol. On GNOME Shell, which lacks layer-shell support, a companion extension provides integration to run it as a desktop surface. It can also run in a windowed mode as a normal application.
 
-Built with Gtk4 and libadwaita, adw-ding includes a Layout Manager that remembers and adapts desktop arrangements across different monitor configurations. The application has been extensively rewritten and restructured, with new features, fixes and enhancements, and is developed independently from the original DING project.
+Built with Gtk4 and libadwaita, adw-ding includes a Layout Manager that remembers and adapts desktop arrangements, supporting different multi monitor configurations. The application has been extensively rewritten and restructured, with new features, fixes and enhancements, and is developed independently from the original DING project.
 
 ## Overview of capabilities
 

@@ -102,10 +102,20 @@ const LayerShellDesktopBackend = {
 
 function detectDesktopEnvironment() {
     const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
-        GLib.getenv('XDG_SESSION_DESKTOP') || '').toLowerCase().split(':');
+        GLib.getenv('XDG_SESSION_DESKTOP') ||
+        GLib.getenv('DESKTOP_SESSION') || '').toLowerCase().split(':');
 
-    const desktop = desktopNames.includes('gnome')
-        ? 'gnome' : desktopNames[0] || 'unknown';
+    let desktop = ['cosmic', 'sway', 'hyprland', 'gnome']
+        .find(name => desktopNames.includes(name)) || desktopNames[0];
+
+    if (!desktop) {
+        if (GLib.getenv('HYPRLAND_INSTANCE_SIGNATURE'))
+            desktop = 'hyprland';
+        else
+            desktop = GLib.getenv('SWAYSOCK') ? 'sway' : 'unknown';
+    }
+
+    const isOmarchy = desktop === 'hyprland' && Boolean(GLib.getenv('OMARCHY_PATH'));
 
     let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
     if (!sessionType) {
@@ -115,7 +125,7 @@ function detectDesktopEnvironment() {
             sessionType = GLib.getenv('DISPLAY') ? 'x11' : 'unknown';
     }
 
-    return Object.freeze({desktop, sessionType});
+    return Object.freeze({desktop, sessionType, isOmarchy});
 }
 
 /**
@@ -141,8 +151,12 @@ function detectDesktopBackend(argv = []) {
             ? GnomeDesktopBackend : LayerShellDesktopBackend;
     }
 
+    const desktop = environment.isOmarchy
+        ? 'omarchy-hyprland'
+        : environment.desktop;
+
     console.log(
-        `Detected the ${environment.desktop} desktop in a ` +
+        `Detected the ${desktop} desktop in a ` +
         `${environment.sessionType} session. ` +
         `Selected the ${backend.name} backend.`
     );
