@@ -11,6 +11,10 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
                 ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
             ]);
             print(backend.name);
+            if (backend.environment?.desktop === 'hyprland')
+                print('hyprland', backend.environment.isOmarchy);
+            else if (backend.environment && backend.environment.isOmarchy !== false)
+                throw new Error('Expected isOmarchy to be false outside Hyprland');
             if (['cosmic', 'sway'].includes(backend.environment?.desktop))
                 print(backend.environment.desktop);
         });
@@ -24,7 +28,13 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
         ['', [], 'layer-shell-desktop\nsway', {DESKTOP_SESSION: 'sway'}],
         ['', [], 'layer-shell-desktop\nsway', {SWAYSOCK: '/tmp/sway.sock'}],
         ['GNOME', [], 'gnome-desktop', {SWAYSOCK: '/tmp/sway.sock'}],
-        ['Hyprland', ['-E'], 'layer-shell-desktop'],
+        ['Hyprland', ['-E'], 'layer-shell-desktop\nhyprland false'],
+        ['vendor:Hyprland:GNOME', [], 'layer-shell-desktop\nhyprland true',
+            {OMARCHY_PATH: '/usr/share/omarchy'}],
+        ['', [], 'layer-shell-desktop\nhyprland true',
+            {HYPRLAND_INSTANCE_SIGNATURE: 'test', OMARCHY_PATH: '/usr/share/omarchy'}],
+        ['GNOME', [], 'gnome-desktop',
+            {HYPRLAND_INSTANCE_SIGNATURE: 'test', OMARCHY_PATH: '/usr/share/omarchy'}],
         ['sway', ['--asdesktop'], 'layer-shell-desktop\nsway'],
         ['', ['--asdesktop'], 'layer-shell-desktop'],
         ['ubuntu:GNOME', [], 'gnome-desktop'],
@@ -45,6 +55,8 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
                 XDG_SESSION_DESKTOP: '',
                 DESKTOP_SESSION: '',
                 SWAYSOCK: '',
+                HYPRLAND_INSTANCE_SIGNATURE: '',
+                OMARCHY_PATH: '',
                 ...overrides,
             },
         });
