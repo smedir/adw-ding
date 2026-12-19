@@ -102,10 +102,12 @@ const LayerShellDesktopBackend = {
 
 function detectDesktopEnvironment() {
     const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
-        GLib.getenv('XDG_SESSION_DESKTOP') || '').toLowerCase().split(':');
+        GLib.getenv('XDG_SESSION_DESKTOP') ||
+        GLib.getenv('DESKTOP_SESSION') || '').toLowerCase().split(':');
 
-    const desktop = ['cosmic', 'gnome'].find(name => desktopNames.includes(name)) ||
-        desktopNames[0] || 'unknown';
+    const desktop = ['cosmic', 'sway', 'gnome']
+        .find(name => desktopNames.includes(name)) ||
+        desktopNames[0] || (GLib.getenv('SWAYSOCK') ? 'sway' : 'unknown');
 
     let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
     if (!sessionType) {

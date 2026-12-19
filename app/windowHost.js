@@ -108,6 +108,7 @@ class LayerShellWindowHost extends WindowHost {
         Gtk4LayerShell.set_monitor(this.window, this.monitor);
         switch (options.application.environment?.desktop) {
         case 'cosmic':
+        case 'sway':
             Gtk4LayerShell.set_layer(this.window, Layer.BOTTOM);
             break;
         default:

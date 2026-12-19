@@ -11,22 +11,27 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
                 ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
             ]);
             print(backend.name);
-            if (backend.environment?.desktop === 'cosmic')
-                print('cosmic');
+            if (['cosmic', 'sway'].includes(backend.environment?.desktop))
+                print(backend.environment.desktop);
         });
     `;
-    for (const [desktop, args, expected] of [
+    for (const [desktop, args, expected, overrides] of [
         ['ubuntu:GNOME', ['--asdesktop'], 'gnome-desktop'],
         ['COSMIC', [], 'layer-shell-desktop\ncosmic'],
         ['vendor:COSMIC:GNOME', [], 'layer-shell-desktop\ncosmic'],
+        ['sway:wlroots', [], 'layer-shell-desktop\nsway'],
+        ['vendor:Sway:GNOME', [], 'layer-shell-desktop\nsway'],
+        ['', [], 'layer-shell-desktop\nsway', {DESKTOP_SESSION: 'sway'}],
+        ['', [], 'layer-shell-desktop\nsway', {SWAYSOCK: '/tmp/sway.sock'}],
+        ['GNOME', [], 'gnome-desktop', {SWAYSOCK: '/tmp/sway.sock'}],
         ['Hyprland', ['-E'], 'layer-shell-desktop'],
-        ['sway', ['--asdesktop'], 'layer-shell-desktop'],
+        ['sway', ['--asdesktop'], 'layer-shell-desktop\nsway'],
         ['', ['--asdesktop'], 'layer-shell-desktop'],
         ['ubuntu:GNOME', [], 'gnome-desktop'],
-        ['sway', [], 'layer-shell-desktop'],
+        ['sway', [], 'layer-shell-desktop\nsway'],
         ['', [], 'layer-shell-desktop'],
         ['GNOME', ['--windowed'], 'standalone-window'],
-        ['sway', ['-W'], 'standalone-window'],
+        ['sway', ['-W'], 'standalone-window\nsway'],
         ['GNOME', ['-E', '--windowed'], 'standalone-window'],
         ['GNOME', ['--help'], 'standalone-window'],
         ['sway', ['--asdesktop', '--help'], 'standalone-window'],
@@ -38,6 +43,9 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
                 ...process.env,
                 XDG_CURRENT_DESKTOP: desktop,
                 XDG_SESSION_DESKTOP: '',
+                DESKTOP_SESSION: '',
+                SWAYSOCK: '',
+                ...overrides,
             },
         });
         if (result.error?.code === 'ENOENT') {
