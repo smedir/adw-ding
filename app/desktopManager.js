@@ -397,6 +397,7 @@ class DesktopManager {
         this.desktopMonitor.stopMonitoring();
 
         this.monitorManager.stop();
+        this.mainApp.stopHyprlandIntegration().catch(e => logError(e));
 
         if (this._compositeStackList && this._compositeStackList.length) {
             this._displayList.forEach(f => {

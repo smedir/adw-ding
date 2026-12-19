@@ -353,6 +353,12 @@ const pendingShutdownSave = deferred();
 const shutdownOrder = [];
 let saveRequested = false;
 terminateProgram.call({
+    mainApp: {
+        stopHyprlandIntegration() {
+            shutdownOrder.push('hyprland');
+            return Promise.resolve();
+        },
+    },
     layoutManager: {
         stopLayoutManager() {
             shutdownOrder.push('layout');
@@ -376,7 +382,7 @@ terminateProgram.call({
     _stopWidgetDisplay: () => shutdownOrder.push('widgets'),
 });
 assert(saveRequested, 'Layout shutdown did not request save');
-assert(shutdownOrder.join(',') === 'layout,widgets,windows',
+assert(shutdownOrder.join(',') === 'layout,widgets,hyprland,windows',
     'Shutdown order changed or waited for the pending save');
 pendingShutdownSave.resolve();
 await pendingShutdownSave.promise;

@@ -21,6 +21,7 @@ import {
     GnomeMonitorManager,
     GtkWindowMonitorManager,
     loadHyprlandIPC,
+    loadHyprlandIntegration,
     loadHyprlandMonitorManager,
     GnomeDesktopHost,
     LayerShellWindowHost,
@@ -65,6 +66,10 @@ const StandaloneWindowBackend = {
 
 const LayerShellDesktopBackend = {
     name: 'layer-shell-desktop',
+    namespaces: Object.freeze({
+        desktop: 'adw-ding-desktop',
+        widget: 'adw-ding-pinned-widget',
+    }),
     asDesktop: true,
     checkSupport() {
         try {
@@ -180,7 +185,9 @@ async function getDesktopBackend(argv) {
             const {HyprlandIPC} = await loadHyprlandIPC();
             const {HyprlandMonitorManager} =
                 await loadHyprlandMonitorManager();
+            const {HyprlandIntegration} = await loadHyprlandIntegration();
             backend.component.HyprlandIPC = HyprlandIPC;
+            backend.component.HyprlandIntegration = HyprlandIntegration;
             backend.component.MonitorManager = HyprlandMonitorManager;
         }
         return backend;

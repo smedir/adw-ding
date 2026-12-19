@@ -685,6 +685,9 @@ class WindowManager {
     }
 
     async createGridWindows() {
+        if (this.mainApp.hyprlandIntegration)
+            await this.mainApp.hyprlandIntegration.ready;
+
         // Allow startup with no desktops from constructor
         // even if no desktops are defined when started by the extension
         // desktops can be defined later from updateGridWindows(), dbus

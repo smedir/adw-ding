@@ -68,6 +68,8 @@ export {
 } from '../app/monitorManager.js';
 export const loadHyprlandIPC = () =>
     import('../app/integrations/hyprland/hyprlandIPC.js');
+export const loadHyprlandIntegration = () =>
+    import('../app/integrations/hyprland/hyprlandIntegration.js');
 export const loadHyprlandMonitorManager = () =>
     import('../app/integrations/hyprland/hyprlandMonitorManager.js');
 export {
