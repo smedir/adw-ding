@@ -14,6 +14,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import {AsyncQueue} from '../../../dependencies/localFiles.js';
+
 export {HyprlandIntegration};
 
 class HyprlandIntegration {
@@ -21,23 +23,43 @@ class HyprlandIntegration {
         this._ipc = ipc;
         this._namespaces = namespaces;
         this._windowClass = appId.replaceAll('.', '[.]');
-        this.ready = Promise.resolve();
+        this._hyprlandQueue = new AsyncQueue();
+    }
+
+    get ready() {
+        return this._hyprlandQueue.ready;
+    }
+
+    runSerializedHyprlandCommand(commandFn) {
+        return this._hyprlandQueue.enqueue(commandFn);
     }
 
     start() {
         this._unsubscribe = this._ipc.subscribe(event => {
             if (event === 'configreloaded')
-                this._setRules(true);
+                this.enableRules();
         });
-        this._setRules(true);
+        this.enableRules();
     }
 
-    stop() {
+    async stop() {
         this._unsubscribe();
-        return this._setRules(false);
+        await this.disableRules();
     }
 
-    _setRules(enabled) {
+    enableRules() {
+        return this.runSerializedHyprlandCommand(
+            this._setRules.bind(this, true)
+        ).catch(e => logError(e));
+    }
+
+    disableRules() {
+        return this.runSerializedHyprlandCommand(
+            this._setRules.bind(this, false)
+        ).catch(e => logError(e));
+    }
+
+    async _setRules(enabled) {
         const lua = `hl.layer_rule({
             name = "${this._namespaces.desktop}",
             enabled = ${enabled},
@@ -57,14 +79,10 @@ class HyprlandIntegration {
         end
         hl.window_rule(rule)`;
 
-        this.ready = this.ready.then(() => this._ipc.evaluate(lua))
-        .then(reply => {
-            if (reply.trim() && reply.trim() !== 'ok')
-                console.warn('Hyprland rules:', reply);
-        }).catch(e => logError(e));
+        const reply = await this._ipc.evaluate(lua);
+        if (reply.trim() && reply.trim() !== 'ok')
+            console.warn('Hyprland rules:', reply);
 
         console.log(`HyprlandIntegration: set rules ${enabled}`);
-
-        return this.ready;
     }
 }

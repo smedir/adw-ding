@@ -19,6 +19,7 @@
 import {
     AppChooser,
     AskRenamePopup,
+    AsyncQueue,
     AutoAr,
     ClipboardManager,
     DesktopDropOperations,
@@ -119,7 +120,7 @@ class DesktopManager {
         this._clickY = null;
         this._compositeStackList = null;
         this._displayList = [];
-        this._desktopUpdateQueue = Promise.resolve();
+        this._desktopMutationQueue = new AsyncQueue();
         this._pendingIconSizeDirection = null;
         // Track last seen keyboard modifier state so accelerators can query it
         this._lastModifierState = 0;
@@ -159,18 +160,7 @@ class DesktopManager {
     }
 
     runSerializedDesktopMutation(updateFn) {
-        // Run desktop updates one at a time. Each call keeps its own turn, so
-        // this serializes updates but does not merge them into a single call.
-        //
-        // Callers must pass a function with the correct `this` binding already
-        // applied; `then()` invokes it directly.
-        const nextUpdate = this._desktopUpdateQueue.then(updateFn);
-
-        // Keep the queue chain alive even if one update fails; callers still
-        // get the rejection from `nextUpdate`.
-        this._desktopUpdateQueue = nextUpdate.catch(() => {});
-
-        return nextUpdate;
+        return this._desktopMutationQueue.enqueue(updateFn);
     }
 
     _runSerializedDrawDesktop(fileList, layoutRequest = {}) {

@@ -2,6 +2,7 @@ export {DesktopFolderUtils} from '../app/utils/desktopFolderUtils.js';
 export * as AdwPreferencesWindow from '../app/adwPreferencesWindow.js';
 export * as AppChooser from '../app/appChooser.js';
 export * as AskRenamePopup from '../app/askRenamePopup.js';
+export {AsyncQueue} from '../app/utils/asyncQueue.js';
 export * as AutoAr from '../app/autoAr.js';
 export * as DBusInterfaces from '../app/utils/dbusInterfaces.js';
 export * as DBusUtils from '../app/utils/dbusUtils.js';
