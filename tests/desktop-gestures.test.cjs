@@ -70,6 +70,8 @@ for (const button of [1, 3]) {
             emit('pressed', count);
             emit('released', count);
         }
+        assert.deepEqual(events, []);
+        emit('stopped');
         emit('stopped');
         assert.deepEqual(events, [['double-click', button]]);
     });
@@ -84,14 +86,20 @@ test('cancel discards a pending menu', () => {
     assert.deepEqual(events, []);
 });
 
-test('stopped before release does not leave a menu waiting for another signal', () => {
-    const {emit, events} = fixture(3);
-    emit('pressed', 1);
-    emit('stopped');
-    assert.deepEqual(events, []);
-    emit('released', 1);
-    assert.deepEqual(events, [['menu', 10, 20]]);
-});
+for (const count of [1, 2]) {
+    test('stopped discards an incomplete press, count ' + count, () => {
+        const {emit, events} = fixture(3);
+        if (count === 2) {
+            emit('pressed', 1);
+            emit('released', 1);
+        }
+        emit('pressed', count);
+        emit('stopped');
+        emit('released', count);
+        emit('stopped');
+        assert.deepEqual(events, []);
+    });
+}
 
 test('rubber-band selection invalidates the first click', () => {
     const {target, emit, events} = fixture(1);
@@ -101,6 +109,7 @@ test('rubber-band selection invalidates the first click', () => {
     target._dragManager.selectionRectangle = null;
     emit('pressed', 2);
     emit('released', 2);
+    emit('stopped');
     assert.deepEqual(events, []);
 });
 
