@@ -49,6 +49,7 @@ class HyprlandIntegration {
             name = "${this._namespaces.windows}",
             enabled = ${enabled},
             match = { class = "^${this._windowClass}$" },
+            float = true,
             decorate = false
         }
         if hl.plugin and hl.plugin.hyprbars then
