@@ -230,7 +230,9 @@ The application functionality and behavior is consistent with the two other very
 
 - [x] Automatically select the layer-shell desktop backend when running outside GNOME. The installed `adw-ding` launcher preloads gtk4-layer-shell before GTK starts; gtk4-layer-shell and its introspection data are required. An explicit `adw-ding --windowed` mode is available for testing. See [Install.md](Install.md) for setup instructions.
 
-- [x] Display desktop icons and widgets on a separate background-layer surface for each monitor, with keyboard focus available on demand. Track monitor connections, disconnections and geometry changes without relying on GNOME Shell, using the same Layout Manager and desktop preferences.
+- [x] Display desktop icons and widgets on a separate layer-shell surface for each monitor, with keyboard focus available on demand. Track monitor connections, disconnections and geometry changes without relying on GNOME Shell, using the same Layout Manager and desktop preferences.
+
+- [x] On Hyprland, account for different panel positions across monitors during rubber-band selection and drag-and-drop. Keep preferences and shortcuts floating on tiled workspaces and suppress duplicate compositor title bars.
 
 - [x] Pin widgets into layer-shell windows above applications, with monitor-relative placement and on-demand keyboard interaction. Move pinned widgets using their drag handles, with a visual preview while dragging and saved placement when dropped.
 

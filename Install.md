@@ -200,6 +200,12 @@ adw-ding --windowed
 adw-ding --help
 ```
 
+### Hyprland
+
+Launch `adw-ding` inside your Hyprland session so it inherits `HYPRLAND_INSTANCE_SIGNATURE`. The app uses Hyprland’s sockets directly. Runtime rules require Hyprland Lua support. Omarchy and Hyprbars are optional.
+
+No manual window or layer rules are needed. Adw-DING reapplies its rules after a configuration reload and disables them on normal shutdown. If you previously added a global title-bar rule, review its effect on other apps before removing it.
+
 ## Installing distribution packages
 
 Look on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for packages matching your distribution and GNOME version. The current packaging scripts produce these alternatives:

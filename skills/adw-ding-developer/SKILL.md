@@ -43,6 +43,14 @@ The three modes are GNOME desktop, standalone window and Wayland layer-shell des
 - Preserve the GNOME desktop host's initial maximize/map/unmaximize workaround unless a replacement has been tested.
 - Check global shortcuts, focus, input routing, window stacking and multi-monitor lifecycle independently on each backend.
 
+## Hyprland integration
+
+- Keep the conditional loaders in `dependencies/localFiles.js`. The layer-shell backend selects them for Hyprland with `HYPRLAND_INSTANCE_SIGNATURE`. The application owns one generic `HyprlandIPC` instance. Each event subscription owns its socket and returns an unsubscribe callback.
+- Keep runtime Lua rules in `app/integrations/hyprland/hyprlandIntegration.js`. Match layers by backend namespace and windows by the escaped application ID. Associate GTK preferences with the application so the class matches. Guard Hyprbars effects when the plugin is absent.
+- Wait for `hyprlandIntegration.ready` before creating grids. Reapply rules on `configreloaded`. On termination the application holds itself while awaiting `stop()`, then releases in `finally`.
+- Keep separate `AsyncQueue` instances for desktop mutations and Hyprland commands. A desktop mutation can wait for compositor readiness. Sharing a queue can deadlock. Pass deferred callbacks to `runSerializedDesktopMutation` or `runSerializedHyprlandCommand`. Await the returned promise for task errors. The queue’s `ready` promise settles after pending work recovers.
+- `HyprlandMonitorManager` inherits GDK inventory and matches connectors to Hyprland output names. Publish optional absolute logical `offsetX` and `offsetY` in the existing monitor member dictionary. In `WindowManager` use the queued snapshot for both inventory and allocation updates. Keep GTK dimensions and the GDK fallback. Subtracting reserved margins again shrinks the grid twice. Test asymmetric panels and negative output origins.
+
 ## Geometry, layout and persistence
 
 Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager and the content-mode classes. `DesktopGrid` has intermediate classes in `app/desktopGrid.js`: `DrawGrid`, `ControlGrid`, `WidgetGrid`, then `DesktopGrid`. Read the current declarations rather than assuming direct inheritance from `DisplayGrid`.

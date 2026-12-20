@@ -21,6 +21,10 @@ gsettings list-schemas | grep -F org.gnome.shell.extensions.gtk4-ding
 
 If not running, ask or start it only when requested, using the installed launcher's verified help (`adw-ding --help`). On Omarchy/Hyprland and Sway, desktop mode needs layer-shell support; GNOME uses its companion extension. Do not enable GNOME extensions on other compositors. Do not start a second desktop instance to change modes blindly.
 
+## Hyprland desktop checks
+
+Adw-DING manages its own runtime rules. Avoid global Hyprbars changes for an issue confined to this app. Check `hyprctl -j clients` for floating `com.desktop.ding` preferences and `hyprctl -j layers` for the desktop (`adw-ding-desktop`) and pinned widgets (`adw-ding-pinned-widget`). For selection drift, compare the reserved edges in `hyprctl -j monitors` on outputs with different panel positions. Use these checks in desktop mode.
+
 ## Application actions
 
 Use the exact case-sensitive name returned by runtime discovery. Inspect parameter type, enabled status and state before acting:
