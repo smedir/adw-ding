@@ -414,7 +414,7 @@ class DesktopManager {
                 // clear selection
                 this.unselectAll();
             }
-            this.dragManager.startRubberband(X, Y);
+            this.dragManager.startRubberband(X, Y, shiftPressed, controlPressed);
         }
     }
 

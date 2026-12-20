@@ -483,3 +483,5 @@ The application functionality and behavior is consistent with the two other very
 - [x] Fix symbolic-link refresh when the target is missing.
 
 - [x] Optimize desktop geometry updates and recover after partial layout failures.
+
+- [x] Fix regression where rubber band selection with shift, control and alt keys toggling, deselcting icons etc was broken.

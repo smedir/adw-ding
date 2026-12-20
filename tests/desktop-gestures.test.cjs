@@ -185,3 +185,49 @@ test('dismissing a menu with left-click leaves the next right-click menu open', 
     assert.equal(manager.popupmenu, second);
     assert.equal(second.visible, true);
 });
+
+test('rubber-band modifiers apply from press through repeated motion and retreat', () => {
+    const DragManager = vm.runInNewContext(
+        source('dragManager.js').replace(/^(import|export) .*;$/gm, '') + '\nDragManager',
+        {Gdk: {Rectangle: class {
+            constructor(bounds) { Object.assign(this, bounds); }
+        }}});
+    const manager = source('desktopManager.js');
+    const onPressButton = vm.runInNewContext('({' + manager.slice(
+        manager.indexOf('    onPressButton('), manager.indexOf('    async onReleaseButton(')
+    ) + '}).onPressButton');
+
+    function icon(x, isSelected) {
+        return {
+            isSelected,
+            iconRectangle: {intersect: rect => [rect.width >= x]},
+            labelRectangle: {intersect: () => [false]},
+            setSelected() { this.isSelected = true; },
+            unsetSelected() { this.isSelected = false; },
+            toggleSelected() { this.isSelected = !this.isSelected; },
+        };
+    }
+
+    for (const [shift, ctrl, inside, retreat] of [
+        [false, false, [true, true, false], [false, false, false]],
+        [true, false, [true, true, true], [false, false, true]],
+        [false, true, [false, true, true], [true, false, true]],
+        [true, true, [false, false, true], [true, false, true]],
+    ]) {
+        const items = [icon(10, true), icon(20, false), icon(40, true)];
+        const desktop = {
+            _displayList: items, _desktops: [], onPressButton,
+            getCurrentSelection: () => items.filter(item => item.isSelected),
+            unselectAll: () => items.forEach(item => item.unsetSelected()),
+        };
+        const drag = new DragManager(desktop);
+        desktop.dragManager = drag;
+        desktop.onPressButton(0, 0, 0, 0, 1, shift, ctrl);
+        for (const [x, expected] of [[25, inside], [26, inside], [5, retreat], [25, inside]]) {
+            drag.onMotion(x, 10);
+            assert.deepEqual(items.map(item => item.isSelected), expected);
+        }
+        drag.onReleaseButton();
+        assert.deepEqual(items.map(item => item.isSelected), inside);
+    }
+});
