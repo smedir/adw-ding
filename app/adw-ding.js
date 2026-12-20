@@ -267,10 +267,18 @@ const adWDingApp = GObject.registerClass(
             return this.backend.asDesktop;
         }
 
+        handleDesktopGesture(gesture, button) {
+            return this.omarchyIntegration?.handleGesture(gesture, button) ?? false;
+        }
+
         _onActivate() {
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
                 const component = this.backend.component;
+
+                const {OmarchyIntegration} = component;
+                if (OmarchyIntegration)
+                    this.omarchyIntegration = new OmarchyIntegration();
 
                 const {HyprlandIPC, HyprlandIntegration} = component;
                 if (HyprlandIPC) {

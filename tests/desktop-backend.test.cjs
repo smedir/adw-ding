@@ -10,6 +10,9 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
             const backend = await getDesktopBackend([
                 ...ARGV, '-U', 'gtk4-ding@smedius.gitlab.com',
             ]);
+            const expectOmarchy = backend.asDesktop && backend.environment?.isOmarchy;
+            if (Boolean(backend.component?.OmarchyIntegration) !== Boolean(expectOmarchy))
+                throw new Error('Unexpected Omarchy integration selection');
             print(backend.name);
             if (backend.environment?.desktop === 'hyprland')
                 print('hyprland', backend.environment.isOmarchy);

@@ -20,6 +20,7 @@ import {
     DBusUtils,
     GnomeMonitorManager,
     GtkWindowMonitorManager,
+    loadOmarchyIntegration,
     loadHyprlandIPC,
     loadHyprlandIntegration,
     loadHyprlandMonitorManager,
@@ -181,6 +182,11 @@ async function getDesktopBackend(argv) {
 
     switch (backend.name) {
     case 'layer-shell-desktop':
+        if (backend.environment.isOmarchy) {
+            const {OmarchyIntegration} = await loadOmarchyIntegration();
+            backend.component.OmarchyIntegration = OmarchyIntegration;
+        }
+
         if (backend.environment.desktop === 'hyprland' &&
             backend.environment.hyprlandSignature) {
             const {HyprlandIPC} = await loadHyprlandIPC();

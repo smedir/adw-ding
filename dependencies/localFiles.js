@@ -67,6 +67,8 @@ export {WebCola} from './webcola.js';
 export {
     MonitorManager, GnomeMonitorManager, GtkWindowMonitorManager
 } from '../app/monitorManager.js';
+export const loadOmarchyIntegration = () =>
+    import('../app/integrations/omarchyIntegration.js');
 export const loadHyprlandIPC = () =>
     import('../app/integrations/hyprland/hyprlandIPC.js');
 export const loadHyprlandIntegration = () =>
