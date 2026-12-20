@@ -371,7 +371,8 @@ class DesktopActions {
         const displayShellBackgroundMenu =
             Gio.SimpleAction.new('displayShellBackgroundMenu', null);
         displayShellBackgroundMenu.connect('activate', () => {
-            this._DBusUtils.RemoteExtensionControl.showShellBackgroundMenu();
+            if (this._DBusUtils.RemoteExtensionControl.isAvailable)
+                this._DBusUtils.RemoteExtensionControl.showShellBackgroundMenu();
         });
         this._mainApp.add_action(displayShellBackgroundMenu);
 
