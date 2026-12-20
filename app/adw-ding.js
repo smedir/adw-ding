@@ -276,7 +276,9 @@ const adWDingApp = GObject.registerClass(
                 if (HyprlandIPC) {
                     this.hyprlandIPC = new HyprlandIPC();
                     this.hyprlandIntegration = new HyprlandIntegration(
-                        this.hyprlandIPC, this.backend.namespaces
+                        this.hyprlandIPC,
+                        this.backend.namespaces,
+                        this.get_application_id()
                     );
                     this.hyprlandIntegration.start();
                 }

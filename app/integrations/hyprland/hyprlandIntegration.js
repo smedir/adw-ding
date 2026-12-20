@@ -17,40 +17,52 @@
 export {HyprlandIntegration};
 
 class HyprlandIntegration {
-    constructor(ipc, namespaces) {
+    constructor(ipc, namespaces, appId) {
         this._ipc = ipc;
         this._namespaces = namespaces;
+        this._windowClass = appId.replaceAll('.', '[.]');
         this.ready = Promise.resolve();
     }
 
     start() {
         this._unsubscribe = this._ipc.subscribe(event => {
             if (event === 'configreloaded')
-                this._setDesktopRule(true);
+                this._setRules(true);
         });
-        this._setDesktopRule(true);
+        this._setRules(true);
     }
 
     stop() {
         this._unsubscribe();
-        return this._setDesktopRule(false);
+        return this._setRules(false);
     }
 
-    _setDesktopRule(enabled) {
+    _setRules(enabled) {
         const lua = `hl.layer_rule({
             name = "${this._namespaces.desktop}",
             enabled = ${enabled},
             match = { namespace = "^${this._namespaces.desktop}$" },
             order = -1
-        })`;
+        })
+
+        local rule = {
+            name = "${this._namespaces.windows}",
+            enabled = ${enabled},
+            match = { class = "^${this._windowClass}$" },
+            decorate = false
+        }
+        if hl.plugin and hl.plugin.hyprbars then
+            rule["hyprbars:no_bar"] = true
+        end
+        hl.window_rule(rule)`;
 
         this.ready = this.ready.then(() => this._ipc.evaluate(lua))
         .then(reply => {
             if (reply.trim() && reply.trim() !== 'ok')
-                console.warn('Hyprland layer rule:', reply);
+                console.warn('Hyprland rules:', reply);
         }).catch(e => logError(e));
 
-        console.log(`HyprlandIntegration: set desktop rule ${enabled}`);
+        console.log(`HyprlandIntegration: set rules ${enabled}`);
 
         return this.ready;
     }

@@ -69,6 +69,7 @@ const LayerShellDesktopBackend = {
     namespaces: Object.freeze({
         desktop: 'adw-ding-desktop',
         widget: 'adw-ding-pinned-widget',
+        windows: 'adw-ding-windows',
     }),
     asDesktop: true,
     checkSupport() {
