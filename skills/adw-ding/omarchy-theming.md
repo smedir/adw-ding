@@ -24,8 +24,8 @@ Preview prints CSS without writing files. By default the helper previews and ins
 
 | Surface | Scope |
 | --- | --- |
-| `icons` | Pointer hover, selection and keyboard focus. The generated accent token also updates the app's rubber-band selection color when the running code includes the Omarchy color lookup. |
-| `labels` | Filename text and translucent backing, overriding the black/white text preference |
+| `icons` | Pointer hover, icon selection, keyboard focus and drag-selection rectangle. |
+| `labels` | Retained for existing configurations. Filename labels use the app’s transparent background and black/white text preference. |
 | `menus` | All GTK popovers in Adw-DING, including right-click menus, folder and file name hover previews, rename popovers and the archive format picker. Applies Omarchy popup colors, square corners, JetBrainsMono Nerd Font (monospace fallback), theme font size and matching arrows; menu rows also get 28px minimum height and separators. |
 | `widgets` | Native widget selection, pin and add controls. HTML content stays separate. |
 | `preferences` | Adw preferences windows: window and headerbar palette, font, square control corners, suggested actions and focus outlines. WebView preferences content remains HTML and uses the local web widget CSS workflow. |
@@ -33,7 +33,7 @@ Preview prints CSS without writing files. By default the helper previews and ins
 
 Before changing icon selection, hover or keyboard-focus styling, inspect the bundled `data/stylesheet.css` and the widget state classes in `app/desktopIconItem.js`. Preserve combined-state rules: keyboard focus belongs to the outer `.desktop-icon-container`, selection belongs to `#file-item` children, and focused children suppress their own hover/selection fill and outline. When both states apply, give the outer container the selection fill and keep the stronger keyboard ring; this avoids stacked bands. Theme overrides should adapt the bundled state behavior to Omarchy colors, not replace it with isolated selectors.
 
-The generated CSS exposes the palette as GTK named colors, including `adw_ding_omarchy_accent`, and maps standard accent colors for native controls. Adw-DING's rubber-band selection is drawn in code rather than CSS; versions with the matching color lookup read the named accent at startup and after `reloadCSS`. If the source change is not in the installed app yet, restart after updating the package to load it.
+The `icons` surface sets the GTK named color `desktop_icons_rubberband_color` to `@accent_bg_color`. To customize the rectangle independently, put a definition such as `@define-color desktop_icons_rubberband_color #8bcbb1;` after the managed import in `stylesheet-override.css` and reload CSS. The drawing overlay looks up the color each time it draws, using its RGB for the opaque outline and 15% fill. If the name is undefined, the renderer uses the app’s existing selection color.
 
 For one-time styling run, for example, `/usr/bin/python3 "$helper" apply --surfaces icons menus`. It writes an imported palette without installing a hook. If following already, use `refresh` to update the current selection or `freeze` before switching to one-time styling. Keep custom rules in the main override after the import. Check conflicts with existing selectors and verify the requested surface visually.
 

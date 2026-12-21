@@ -79,6 +79,8 @@ hyprctl -j clients
 - Compare the desktop surface origin with the monitor’s logical X/Y plus its left/top reserved space. Test a selection across outputs with a panel on only one screen. Identical panels can hide an offset error.
 - Open both application and widget preferences on a tiled workspace. Check for class `com.desktop.ding`, floating placement and one native title bar. `adw-ding-windows` identifies the rule. If the class is `gjs`, check the window’s GTK application association.
 
+The drag-selection rectangle reads the optional GTK named color `desktop_icons_rubberband_color` from the drawing overlay in `DrawGrid._doDrawRubberBand()`. Keep the base stylesheet free of this definition so `Prefs.selectColor` remains the default. Verify a CSS reload changes the next drag rectangle and removing the definition restores the fallback.
+
 ## Desktop gestures and Omarchy
 
 - Keep click recognition in `ControlGrid` in `app/desktopGrid.js`. GTK supplies the count and timing. Press handles local interactions, release validates `_desktopClick` after hit testing and drag handling, and `stopped` dispatches only released clicks. Clear pending state on cancellation, unpaired release, long press and teardown. GTK can emit `stopped` before release.

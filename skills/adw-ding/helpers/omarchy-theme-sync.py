@@ -55,7 +55,9 @@ def render(theme, surfaces):
 @define-color theme_selected_bg_color {selected};
 @define-color theme_selected_fg_color {fg};''']
     if 'icons' in surfaces:
-        rules.append(f'''box > #file-item:hover, box > #file-item.mimic-hovered {{
+        rules.append(f'''@define-color desktop_icons_rubberband_color @accent_bg_color;
+
+box > #file-item:hover, box > #file-item.mimic-hovered {{
     background-color: alpha({fg}, 0.22);
 }}
 box > #file-item.desktop-icons-selected {{
@@ -77,12 +79,6 @@ box.desktop-icon-container.keyboard-selected > #file-item.desktop-icons-selected
 }}
 box.desktop-icon-container.keyboard-selected > #file-item.desktop-icons-selected {{
     box-shadow: none;
-}}''')
-    if 'labels' in surfaces:
-        rules.append(f'''box > label.file-label, box > label.file-label-dark {{
-    color: {fg};
-    background-color: alpha({bg}, 0.85);
-    text-shadow: 0 1px 2px {bg};
 }}''')
     if 'menus' in surfaces:
         popup = style.get('popups', {})

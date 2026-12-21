@@ -90,19 +90,11 @@ class DrawGrid extends DisplayGrid {
         const width = xFin - xInit;
         const height = yFin - yInit;
 
-        const fillColor = new Gdk.RGBA({
-            red: this.Prefs.selectColor.red,
-            green: this.Prefs.selectColor.green,
-            blue: this.Prefs.selectColor.blue,
-            alpha: 0.15,
-        });
-
-        const outlineColor = new Gdk.RGBA({
-            red: this.Prefs.selectColor.red,
-            green: this.Prefs.selectColor.green,
-            blue: this.Prefs.selectColor.blue,
-            alpha: 1.0,
-        });
+        const [found, color] = this._drawArea.get_style_context()
+            .lookup_color('desktop_icons_rubberband_color');
+        const {red, green, blue} = found ? color : this.Prefs.selectColor;
+        const fillColor = new Gdk.RGBA({red, green, blue, alpha: 0.15});
+        const outlineColor = new Gdk.RGBA({red, green, blue, alpha: 1.0});
 
         this._roundedRectangleDraw(
             xInit,
