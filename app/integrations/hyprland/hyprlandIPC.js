@@ -14,8 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
+import {Gio, GLib} from '../../../dependencies/gi.js';
 
 export {HyprlandIPC};
 
@@ -68,7 +67,13 @@ class HyprlandIPC {
     }
 
     async query(command) {
-        return JSON.parse(await this.request(command, 'j'));
+        try {
+            return JSON.parse(await this.request(command, 'j'));
+        } catch (e) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.TIMED_OUT))
+                logError(e);
+            return null;
+        }
     }
 
     evaluate(code) {

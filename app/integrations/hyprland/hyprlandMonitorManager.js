@@ -42,16 +42,15 @@ class HyprlandMonitorManager extends GtkWindowMonitorManager {
     async _publishMonitors() {
         const pending = this._ipc.query('monitors');
         this._pending = pending;
-        const monitors = await pending.catch(e => {
-            logError(e);
-            return [];
-        });
+        const monitors = await pending;
 
         if (this._pending !== pending)
             return;
 
-        this._offsets.clear();
-        for (const {name, x, y, reserved} of monitors) {
+        if (monitors)
+            this._offsets.clear();
+
+        for (const {name, x, y, reserved} of monitors ?? []) {
             const [left, top] = reserved ?? [];
             if (![x, y, left, top].every(Number.isFinite))
                 continue;
