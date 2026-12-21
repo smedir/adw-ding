@@ -32,6 +32,20 @@ Adw-DING is a GJS ES-module application using GTK4 and libadwaita. GNOME Shell i
 
 Inspect `dependencies/localFiles.js` for the central module export map and `dependencies/gi.js` for GI imports. Follow existing import conventions and avoid introducing circular dependencies. Do not assume a module is available in both the Shell and application processes.
 
+## Action and keybinding changes
+
+Trace `Gio.SimpleAction`, GSettings `create_action` and `add_action` across `app/`, including conditional registrations and selection-dependent handlers. Compare names, activation signatures and state with `org.gtk.Actions.DescribeAll` on the running application. Desktop-file action labels from `gapplication list-actions` are a separate inventory. Keep [the operational action reference](../adw-ding/reference.md#3-registered-gapplication-actions) synchronized with changes.
+
+Keep global registration in the desktop portal. Leave direct compositor shortcuts to the user. Check `GlobalShortcutsPortal.canConfigure` (ready session, version 2 or newer) before expecting a configuration UI. Test registration without a configuration UI on Hyprland and the configure flow on supported GNOME sessions. With the portal unavailable, verify that both enabled actions still work through `gapplication` on the session bus.
+
+Test visibility and pinning together outside edit mode. Start with visible icons and a floating pinned widget. Invoke `toggleVisibility` and confirm that only the grids disappear. Invoke `togglePinnedWidgetsBelowApps` twice, confirming the widget disappears and returns while icons stay hidden. Restore the grids and the user's original stacking preference. Repeat with widgets initially below apps to catch accidental promotion when hiding everything.
+
+Check `app/shortcuts.js` for local accelerators and global candidates, `app/shortcutManager.js` for portal assignments and overrides, and `app/utils/dbusUtils.js` for portal transport. Verify local focus versus global activation with a different app focused. Check compositor bindings for duplicate handling. Trace widget editing through `windowManager.js` and `desktopGrid.js`, and pinned-window policy through `widgetManager.js` and `widgetWindow.js`.
+
+## XDG integration
+
+Trace folder launching through `app/desktopMenu.js` and the `inode/directory` monitor in `app/preferences.js`. Test with another file manager selected while keeping Nautilus available for FileOperations2. Check FileManager1 reveal behavior separately in `app/utils/dbusUtils.js`. For terminal working directories and mail attachments see `app/fileItemMenu.js` and `app/enums.js`. For XDG desktop folder selection and persistence see `app/utils/desktopFolderUtils.js`. See [operational checks](../adw-ding/reference.md#xdg-integration).
+
 ## Backend boundaries
 
 The three modes are GNOME desktop, standalone window and Wayland layer-shell desktop. Preserve the separation between backend policy, window host, grid content and shared desktop behavior.
@@ -94,6 +108,18 @@ Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager 
 - Preserve exact restoration when returning to known geometry, monitor-local placement, intentional user moves, grouping and existing grid/free-placement semantics. Do not let transient geometry changes overwrite canonical user intent.
 - Preserve existing WebCoLa continuous constraint refinement and Hungarian discrete assignment responsibilities. Do not substitute a new placement algorithm without understanding its invariants and regression tests.
 - Exercise monitor disconnect/reconnect, resolution changes, margins, multiple monitors, negative origins and layout transitions. Include widgets when testing layout changes.
+
+## New Document templates
+
+See [the template workflow](../adw-ding/templates.md). Trace GLib special directory lookup in `getTemplatesDir()`, the shared recursive monitor in `app/templatesScriptsManager.js`, and filtering, menu construction and `_newDocument()` in `app/desktopMenu.js`. Check unset and home roots, localized paths, empty and nested menus, hidden entries, extension stripping, live refresh and collision-safe copying. Keep the original file untouched.
+
+## Nearby file sharing
+
+Trace [Send to Mobile Device](../adw-ding/sharing.md) through `app/fileItemMenu.js`, `app/utils/gsConnect.js` and `app/utils/dbusUtils.js`. Check menu-time selection capture, device name collisions, disabled `shareFile`, service loss and mixed selections. Mock device actions for tests. LocalSend integration uses selection scripts outside the native GSConnect path.
+
+## Right-click scripts
+
+See [selection semantics and GNOME references](../adw-ding/scripts.md). Trace the script directory through `getScriptsDir()`, the live directory and submenu monitors in `app/templatesScriptsManager.js`, and the filter and launch path in `app/fileItemMenu.js`. Test file and folder selections, special icons, arguments with whitespace, environment delimiters and menu refresh after renaming or changing permissions. The monitor implementation also serves templates.
 
 ## Icons and file operations
 
@@ -171,7 +197,7 @@ Node tests use mocks and cannot establish real GTK/GJS or compositor behavior. A
 
 ### Omarchy skill registration
 
-In standalone mode (`-Dinstall_mode=app`), Meson installs `scripts/omarchy-skills.sh` beside `skills/` in the configured data directory under `adw-ding/`. The default paths are `/usr/share/adw-ding/omarchy-skills.sh` for Arch packages, `/usr/local/share/adw-ding/omarchy-skills.sh` for system source installs and `~/.local/share/adw-ding/omarchy-skills.sh` for user installs. Extension mode ships the skills without the helper.
+In standalone mode (`-Dinstall_mode=app`), Meson installs `scripts/omarchy-skills.sh` beside `skills/` in the configured data directory under `adw-ding/`. The default paths are `/usr/share/adw-ding/omarchy-skills.sh` for Arch packages, `/usr/local/share/adw-ding/omarchy-skills.sh` for system source installs and `~/.local/share/adw-ding/omarchy-skills.sh` for user installs. Keep the entire skills tree and agent helpers out of extension-mode installs, the companion ZIP and the extensions.gnome.org ZIP. Run `bash tests/extension-packaging.sh` to verify the boundary.
 
 Keep `adw-ding skill install`, `status` and `uninstall` in the early dispatch in `scripts/adw-ding.in`. The launcher invokes the helper through `/bin/bash` before layer-shell preloading or GJS startup. Run `node --test tests/omarchy-skills.test.cjs` as a regular user to check registration in a temporary home and the Arch installation notice.
 

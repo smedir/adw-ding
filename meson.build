@@ -32,6 +32,8 @@ if install_extension
   install_data(extension_files, install_dir: extensions_dir)
 else
   install_data('metadata.json', install_dir: package_dir)
+  # Agent integration belongs exclusively to the standalone app.
+  install_subdir('skills', install_dir: datadir / 'adw-ding')
   install_data('scripts/omarchy-skills.sh', install_dir: datadir / 'adw-ding')
   configure_file(
     input: 'scripts/adw-ding.in',
@@ -60,15 +62,6 @@ install_subdir(
 install_subdir(
   'dependencies',  install_dir: package_dir
 )
-
-install_subdir(
-  'skills',
-  install_dir: get_option('datadir') / 'adw-ding',
-)
-
-if install_extension
-  install_subdir('skills', install_dir: extensions_dir)
-endif
 
 subdir(
   'data'
@@ -107,22 +100,6 @@ if not install_extension
       ),
       compiled_schemas,
       translations[0],
-      files(
-        'skills/adw-ding/SKILL.md',
-        'skills/adw-ding/reference.md',
-        'skills/adw-ding/appearance.md',
-        'skills/adw-ding-developer/SKILL.md',
-        'skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md',
-        'skills/adw-ding-developer/adw-ding-webwidgets/references/Widget_API.md',
-        'skills/adw-ding-developer/adw-ding-webwidgets/references/Widget_CSP_Profiles.md',
-        'skills/adw-ding-developer/adw-ding-webwidgets/helpers/ding-widget.css',
-        'skills/adw-ding-developer/adw-ding-webwidgets/helpers/backEndApp.js',
-        'skills/adw-ding-developer/adw-ding-webwidgets/helpers/widgetHelper.js',
-        'skills/adw-ding-developer/adw-ding-webwidgets/examples/metricsBackend.js',
-        'skills/adw-ding-developer/adw-ding-webwidgets/examples/calendarBackend.js',
-        'skills/adw-ding-developer/adw-ding-webwidgets/examples/backEndApp.js',
-        'skills/adw-ding-developer/adw-ding-webwidgets/examples/frontend.md',
-      ),
     ],
     output: 'extension.zip',
     command: [

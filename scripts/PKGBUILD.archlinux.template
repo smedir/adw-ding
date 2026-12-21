@@ -32,6 +32,7 @@ if [ "$_package_mode" = app ]; then
   depends=('gjs' 'gtk4' 'libadwaita' 'gnome-desktop-4' 'gtk4-layer-shell'
            'gnome-autoar' 'gsettings-desktop-schemas' 'nautilus' 'xdg-user-dirs')
   optdepends=(
+    'python-gobject: optional Omarchy GTK theme synchronization'
     'file-roller: archive manager'
     'sushi: file previews'
     'webkitgtk-6.0: HTML desktop widgets'

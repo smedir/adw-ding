@@ -268,7 +268,7 @@ To export only the full extension ZIP:
 ./scripts/export-zip.sh
 ```
 
-The output is `dist/gtk4-ding@smedius.gitlab.com.zip` (or under `DIST_DIR`). The script recreates its `builddir` and UUID-named staging directory and removes them afterwards. This full ZIP contains the app and bundled skill documentation, but intentionally excludes the compiled GSettings schema. Follow the manual ZIP installation steps above. It is not the app-mode `extension.zip`.
+The output is `dist/gtk4-ding@smedius.gitlab.com.zip` (or under `DIST_DIR`). The script recreates its `builddir` and UUID-named staging directory and removes them afterwards. This full ZIP includes the desktop application and excludes the compiled GSettings schema and agent integration. Follow the manual ZIP installation steps above. It is not the app-mode `extension.zip`.
 
 ## Staged installs and Puppet
 
@@ -403,18 +403,17 @@ Both modes use the `org.gnome.shell.extensions.gtk4-ding` settings schema. The o
 
 ## Installed AI agent skills
 
-The installation includes the operational, application-development and WebWidget skills with their supporting references, helpers and examples. You can point an agent directly to these files without cloning the repository. Loading or registering them with an agent is optional.
+The standalone application includes the operational, application-development and WebWidget skills with their supporting references, helpers and examples. You can point an agent directly to these files without cloning the repository. Loading or registering them with an agent is optional.
 
-Meson installs the skill directory under `<prefix>/<datadir>/adw-ding/skills` in both app and extension modes. With the default `share` data directory, the locations are:
+Meson installs the skill directory under `<prefix>/<datadir>/adw-ding/skills` only in app mode (`-Dinstall_mode=app`). With the default `share` data directory, the locations are:
 
 | Installation | Skill directory |
 | --- | --- |
 | Distribution package (`/usr` prefix) | `/usr/share/adw-ding/skills/` |
 | System source install (`/usr/local` prefix) | `/usr/local/share/adw-ding/skills/` |
 | User source install (`~/.local` prefix) | `~/.local/share/adw-ding/skills/` |
-| Per-user extension bundle | `~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/skills/` |
 
-Extension-mode installs also include a copy inside the extension directory. The generated app-mode companion `extension.zip` and full release extension ZIP include it too. For a custom prefix, data directory or extension installation location, use the corresponding `skills/` directory there.
+Extension-mode installs, the companion `extension.zip` and the full extensions.gnome.org ZIP exclude agent skills, registration scripts and theme synchronization helpers.
 
 Within that directory, open the skill for the task:
 
