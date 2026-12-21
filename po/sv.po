@@ -10,8 +10,9 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-08-20 21:57-0400\n"
-"PO-Revision-Date: 2026-10-15 13:58+0000\n"
-"Last-Translator: Daniel Östervall <snotax@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-21 01:33+0000\n"
+"Last-Translator: Daniel Nylander "
+"<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-maintenance-44-branch/sv/>\n"
 "Language: sv\n"
@@ -19,7 +20,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: app/adwPreferencesWindow.js:171 app/adwPreferencesWindow.js:172
 msgid "Desktop"
@@ -48,14 +49,12 @@ msgid "Settings for the Desktop Program"
 msgstr "Inställningar för skrivbordsprogrammet"
 
 #: app/adwPreferencesWindow.js:202
-#, fuzzy
 msgid "Volumes"
-msgstr "Volymer"
+msgstr "Enheter"
 
 #: app/adwPreferencesWindow.js:203
-#, fuzzy
 msgid "Desktop volumes display"
-msgstr "Skrivbordsvolymer visas"
+msgstr "Visning av enheter på skrivbordet"
 
 #: app/adwPreferencesWindow.js:207
 msgid "Files Settings"
@@ -116,7 +115,6 @@ msgstr "Lägg till nya ikoner till sekundära bildskärmar först, om tillgängl
 
 # TODO: *ON* the desktop?
 #: app/adwPreferencesWindow.js:244
-#, fuzzy
 msgid "Show the personal folder on the desktop"
 msgstr "Visa den personliga mappen på skrivbordet"
 
@@ -126,12 +124,10 @@ msgid "Show the trash icon on the desktop"
 msgstr "Visa papperskorgen på skrivbordet"
 
 #: app/adwPreferencesWindow.js:246
-#, fuzzy
 msgid "Show external drives on the desktop"
 msgstr "Visa externa enheter på skrivbordet"
 
 #: app/adwPreferencesWindow.js:247
-#, fuzzy
 msgid "Show network drives on the desktop"
 msgstr "Visa nätverksenheter på skrivbordet"
 
@@ -140,9 +136,8 @@ msgid "Add new drives to the opposite side of the desktop"
 msgstr "Lägg till nya enheter på den motsatta sidan av skrivbordet"
 
 #: app/adwPreferencesWindow.js:250
-#, fuzzy
 msgid "Highlight the drop grid during Drag and Drop"
-msgstr "Markera släpprutnätet under Dra och släpp"
+msgstr "Markera rutnätet för släppning vid dra och släpp"
 
 #: app/adwPreferencesWindow.js:251
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:90
@@ -150,17 +145,14 @@ msgid "Use Nemo to open folders"
 msgstr "Använd Nemo för att öppna kataloger"
 
 #: app/adwPreferencesWindow.js:252
-#, fuzzy
 msgid "Add an emblem to soft links"
-msgstr "Lägg till ett emblem till mjuka länkar"
+msgstr "Lägg till ett emblem på symboliska länkar"
 
 #: app/adwPreferencesWindow.js:253
-#, fuzzy
 msgid "Use dark text in icon labels"
-msgstr "Använd mörk text i ikonetiketter"
+msgstr "Använd mörk text i ikonernas etiketter"
 
 #: app/adwPreferencesWindow.js:257
-#, fuzzy
 msgid "Action to Open Items"
 msgstr "Åtgärd för att öppna objekt"
 
@@ -193,85 +185,72 @@ msgid "Show a context menu item to delete permanently"
 msgstr "Visa ett menyalternativ för att radera permanent"
 
 #: app/adwPreferencesWindow.js:271
-#, fuzzy
 msgid "Show hidden files"
-msgstr "Visa gömda filer"
+msgstr "Visa dolda filer"
 
 #: app/adwPreferencesWindow.js:272
-#, fuzzy
 msgid "Open folders on drag hover"
-msgstr "Öppna mappar när du drar muspekaren"
+msgstr "Öppna mappar när muspekaren hålls över dem vid dragning"
 
 #: app/adwPreferencesWindow.js:274
-#, fuzzy
 msgid "Website"
-msgstr "Hemsida"
+msgstr "Webbplats"
 
 #: app/adwPreferencesWindow.js:274
-#, fuzzy
 msgid "Visit"
 msgstr "Besök"
 
 #: app/adwPreferencesWindow.js:275
-#, fuzzy
 msgid "Issues"
-msgstr "frågor"
+msgstr "Problem"
 
 #: app/adwPreferencesWindow.js:275
 msgid "Report issues on issue tracker"
-msgstr ""
+msgstr "Rapportera problem i ärendehanteraren"
 
 #: app/adwPreferencesWindow.js:275
-#, fuzzy
 msgid "Report"
 msgstr "Rapportera"
 
 #: app/adwPreferencesWindow.js:276
-#, fuzzy
 msgid "License"
 msgstr "Licens"
 
 #: app/adwPreferencesWindow.js:277
 msgid "Translation"
-msgstr ""
+msgstr "Översättning"
 
 #: app/adwPreferencesWindow.js:277
 msgid "Help translate in your web browser"
-msgstr ""
+msgstr "Hjälp till att översätta i webbläsaren"
 
 #: app/adwPreferencesWindow.js:277
 msgid "Translate"
-msgstr ""
+msgstr "Översätt"
 
 #: app/appChooser.js:54
-#, fuzzy
 msgid "Choose an application to open <b>{foo}</b>"
 msgstr "Välj ett program för att öppna <b>{foo}</b>"
 
 #: app/appChooser.js:62
-#, fuzzy
 msgid "Open Items"
-msgstr "Öppna föremål"
+msgstr "Öppna objekt"
 
 #: app/appChooser.js:64
-#, fuzzy
 msgid "Open Folder"
-msgstr "Öppen mapp"
+msgstr "Öppna mapp"
 
 #: app/appChooser.js:66 app/resources/ui/ding-app-chooser.ui:6
-#, fuzzy
 msgid "Open File"
 msgstr "Öppna fil"
 
 #: app/appChooser.js:106
-#, fuzzy
 msgid "Error changing default application"
-msgstr "Fel vid ändring av standardprogram"
+msgstr "Fel när standardprogrammet skulle ändras"
 
 #: app/appChooser.js:107
-#, fuzzy
 msgid "Error while setting {foo} as default application for {mimetype}"
-msgstr "Fel vid inställning av {foo} som standardapplikation för {mimetype}"
+msgstr "Fel när {foo} skulle ställas in som standardprogram för {mimetype}"
 
 #: app/askRenamePopup.js:49
 msgid "Folder name"
@@ -290,23 +269,20 @@ msgid "Rename"
 msgstr "Byt namn"
 
 #: app/autoAr.js:71
-#, fuzzy
 msgid "AutoAr is not installed"
 msgstr "AutoAr är inte installerat"
 
 #: app/autoAr.js:72
-#, fuzzy
 msgid ""
 "To be able to work with compressed files, install file-roller and/or gir-1.2-"
 "gnomeAutoAr"
 msgstr ""
-"För att kunna arbeta med komprimerade filer, installera file-roller och/"
-"eller gir-1.2-gnomeAutoAr"
+"För att kunna arbeta med komprimerade filer behöver du installera file-"
+"roller och/eller gir-1.2-gnomeAutoAr"
 
 #: app/autoAr.js:203
-#, fuzzy
 msgid "Extracting files"
-msgstr "Extrahera filer"
+msgstr "Extraherar filer"
 
 #: app/autoAr.js:220
 msgid "Compressing files"
@@ -318,12 +294,10 @@ msgid "Cancel"
 msgstr "Avbryt"
 
 #: app/autoAr.js:311 app/autoAr.js:608
-#, fuzzy
 msgid "Enter a password here"
 msgstr "Ange ett lösenord här"
 
 #: app/autoAr.js:354
-#, fuzzy
 msgid "Removing partial file '${outputFile}'"
 msgstr "Tar bort delfilen '${outputFile}'"
 
@@ -336,14 +310,12 @@ msgid "Extracting files into '${outputPath}'"
 msgstr "Extraherar filer till '${outputPath}'"
 
 #: app/autoAr.js:435
-#, fuzzy
 msgid "Extraction completed"
-msgstr "Extraktion avslutad"
+msgstr "Extraheringen är klar"
 
 #: app/autoAr.js:436
-#, fuzzy
 msgid "Extracting '${fullPathFile}' has been completed."
-msgstr "Extraheringen av '${fullPathFile}' har slutförts."
+msgstr "Extraheringen av '${fullPathFile}' är klar."
 
 #: app/autoAr.js:442
 msgid "Extraction cancelled"
@@ -358,9 +330,8 @@ msgid "Passphrase required for ${filename}"
 msgstr "Lösenfras krävs för ${filename}"
 
 #: app/autoAr.js:456
-#, fuzzy
 msgid "Error during extraction"
-msgstr "Fel under extraktion"
+msgstr "Fel vid extrahering"
 
 #: app/autoAr.js:483
 msgid "Compressing files into '${outputFile}'"
@@ -391,41 +362,34 @@ msgid "Error during compression"
 msgstr "Fel under komprimering"
 
 #: app/autoAr.js:547
-#, fuzzy
 msgid "Create archive"
 msgstr "Skapa arkiv"
 
 #: app/autoAr.js:571
-#, fuzzy
 msgid "Archive name"
 msgstr "Arkivnamn"
 
 #: app/autoAr.js:604
-#, fuzzy
 msgid "Password"
 msgstr "Lösenord"
 
 #: app/autoAr.js:617
-#, fuzzy
 msgid "Create"
 msgstr "Skapa"
 
 #: app/autoAr.js:688
-#, fuzzy
 msgid "Compatible with all operating systems."
-msgstr "Kompatibel med alla operativsystem."
+msgstr "Kompatibelt med alla operativsystem."
 
 #: app/autoAr.js:694
 msgid "Password protected .zip, must be installed on Windows and Mac."
 msgstr "Lösenordsskyddad .zip, måste installeras på Windows och Mac."
 
 #: app/autoAr.js:700
-#, fuzzy
 msgid "Smaller archives but Linux and Mac only."
-msgstr "Mindre arkiv men bara Linux och Mac."
+msgstr "Mindre arkiv men endast för Linux och Mac."
 
 #: app/autoAr.js:706
-#, fuzzy
 msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "Mindre arkiv men måste installeras på Windows och Mac."
 
@@ -434,12 +398,10 @@ msgid "GNOME Files not found"
 msgstr "GNOME Filer hittades inte"
 
 #: app/desktopManager.js:135
-#, fuzzy
 msgid "The GNOME Files application is required by Desktop Icons NG."
-msgstr "Programmet GNOME Files krävs av Desktop Icons NG."
+msgstr "Desktop Icons NG kräver programmet GNOME Filer."
 
 #: app/desktopManager.js:799
-#, fuzzy
 msgid "Move"
 msgstr "Flytta"
 
@@ -448,24 +410,20 @@ msgid "Copy"
 msgstr "Kopiera"
 
 #: app/desktopManager.js:801
-#, fuzzy
 msgid "Link"
-msgstr "Länk"
+msgstr "Länka"
 
 #: app/desktopManager.js:804
-#, fuzzy
 msgid "Choose Action for Files"
-msgstr "Välj Åtgärd för filer"
+msgstr "Välj åtgärd för filer"
 
 #: app/desktopManager.js:874 app/desktopManager.js:906
-#, fuzzy
 msgid "Making SymLink Failed"
-msgstr "Att göra SymLink misslyckades"
+msgstr "Det gick inte att skapa en symbolisk länk"
 
 #: app/desktopManager.js:875 app/desktopManager.js:907
-#, fuzzy
 msgid "Could not create symbolic link"
-msgstr "Det gick inte att skapa symbolisk länk"
+msgstr "Det gick inte att skapa en symbolisk länk"
 
 #: app/desktopManager.js:1199
 msgid "Clear current selection before new search"
@@ -480,34 +438,28 @@ msgid "Name"
 msgstr "Namn"
 
 #: app/desktopManager.js:1501
-#, fuzzy
 msgid "Name Z-A"
-msgstr "Namn Z-A"
+msgstr "Namn Ö–A"
 
 #: app/desktopManager.js:1502
-#, fuzzy
 msgid "Modified Time"
-msgstr "Ändrad tid"
+msgstr "Ändringstid"
 
 #: app/desktopManager.js:1503
-#, fuzzy
 msgid "Type"
 msgstr "Typ"
 
 #: app/desktopManager.js:1504
-#, fuzzy
 msgid "Size"
 msgstr "Storlek"
 
 #: app/desktopManager.js:1507
-#, fuzzy
 msgid "Keep Arranged…"
-msgstr "Håll ordning…"
+msgstr "Behåll ordnade…"
 
 #: app/desktopManager.js:1511
-#, fuzzy
 msgid "Keep Stacked by Type…"
-msgstr "Håll staplade efter typ…"
+msgstr "Behåll staplade efter typ…"
 
 #: app/desktopManager.js:1512
 msgid "Sort Home/Drives/Trash…"
@@ -546,12 +498,10 @@ msgid "Arrange By…"
 msgstr "Ordna efter…"
 
 #: app/desktopManager.js:1546
-#, fuzzy
 msgid "Show Desktop In GNOME Files"
-msgstr "Visa skrivbordet i GNOME-filer"
+msgstr "Visa skrivbordet i GNOME Filer"
 
 #: app/desktopManager.js:1547
-#, fuzzy
 msgid "Open In Terminal"
 msgstr "Öppna i terminal"
 
@@ -572,9 +522,8 @@ msgid "Preferences Window is Open"
 msgstr "Inställningsfönstret är öppet"
 
 #: app/desktopManager.js:1601
-#, fuzzy
 msgid "This Window is open. Please switch to the active window."
-msgstr "Detta fönster är öppet. Växla till det aktiva fönstret."
+msgstr "Det här fönstret är öppet. Växla till det aktiva fönstret."
 
 #: app/desktopManager.js:1615
 msgid "Settings"
@@ -593,7 +542,6 @@ msgid "Template Creation Error"
 msgstr "Fel vid skapande av mall"
 
 #: app/desktopManager.js:2604
-#, fuzzy
 msgid "Could not create document"
 msgstr "Det gick inte att skapa dokumentet"
 
@@ -611,23 +559,21 @@ msgid "Can not open this File because it is a Broken Symlink"
 msgstr "Kan inte öppna den här filen eftersom att det är en trasig symlänk"
 
 #: app/fileItem.js:307
-#, fuzzy
 msgid "Opening File Failed"
 msgstr "Det gick inte att öppna filen"
 
 #: app/fileItem.js:309
-#, fuzzy
 msgid "There is no application installed to open \"{foo}\" type of files"
-msgstr "Det finns inget program installerat för att öppna \"{foo}\"-filer"
+msgstr ""
+"Det finns inget installerat program som kan öppna filer av typen \"{foo}\""
 
 #: app/fileItem.js:344 app/gnomeShellDragDrop.js:228
 msgid "Could not open File"
 msgstr "Kunde inte öppna filen"
 
 #: app/fileItem.js:345 app/gnomeShellDragDrop.js:229
-#, fuzzy
 msgid "${appName} can not open files of this Type!"
-msgstr "${appName} kan inte öppna filer av denna typ!"
+msgstr "${appName} kan inte öppna filer av den här typen!"
 
 #: app/fileItem.js:350
 msgid "Broken Desktop File"
@@ -695,12 +641,10 @@ msgid "Open All..."
 msgstr "Öppna alla…"
 
 #: app/fileItemMenu.js:308
-#, fuzzy
 msgid "Run"
-msgstr "Springa"
+msgstr "Kör"
 
 #: app/fileItemMenu.js:310
-#, fuzzy
 msgid "Open with {foo}"
 msgstr "Öppna med {foo}"
 
@@ -721,9 +665,8 @@ msgid "Open All With Other Application..."
 msgstr "Öppna alla med annat program…"
 
 #: app/fileItemMenu.js:332
-#, fuzzy
 msgid "Open With..."
-msgstr "Öppna med..."
+msgstr "Öppna med…"
 
 #: app/fileItemMenu.js:335
 msgid "Launch using Dedicated Graphics Card"
@@ -738,9 +681,8 @@ msgid "Unstack This Type"
 msgstr "Sluta arrangera denna typ"
 
 #: app/fileItemMenu.js:353
-#, fuzzy
 msgid "Run as a Program"
-msgstr "Kör som ett program"
+msgstr "Kör som program"
 
 #: app/fileItemMenu.js:356
 msgid "Scripts"
@@ -751,29 +693,25 @@ msgid "Cut"
 msgstr "Klipp ut"
 
 #: app/fileItemMenu.js:365
-#, fuzzy
 msgid "Move to..."
-msgstr "Flytta till..."
+msgstr "Flytta till…"
 
 #: app/fileItemMenu.js:366
-#, fuzzy
 msgid "Copy to..."
-msgstr "Kopia till..."
+msgstr "Kopiera till…"
 
 #: app/fileItemMenu.js:370
 msgid "Rename…"
 msgstr "Byt namn…"
 
 #: app/fileItemMenu.js:373
-#, fuzzy
 msgid "Create Link..."
-msgstr "Skapa länk..."
+msgstr "Skapa länk…"
 
 #: app/fileItemMenu.js:378
-#, fuzzy
 msgid "Compress {0} folder"
 msgid_plural "Compress {0} folders"
-msgstr[0] "Komprimera mappen {0}"
+msgstr[0] "Komprimera {0} mapp"
 msgstr[1] "Komprimera {0} mappar"
 
 #: app/fileItemMenu.js:385
@@ -783,9 +721,8 @@ msgstr[0] "Komprimera {0} fil"
 msgstr[1] "Komprimera {0} filer"
 
 #: app/fileItemMenu.js:392
-#, fuzzy
 msgid "Email to..."
-msgstr "Mejla till..."
+msgstr "Skicka med e-post till…"
 
 #: app/fileItemMenu.js:397
 msgid "Send to Mobile Device"
@@ -840,43 +777,36 @@ msgid "Open in Terminal"
 msgstr "Öppna i terminal"
 
 #: app/fileItemMenu.js:551
-#, fuzzy
 msgid "Extraction Cancelled"
-msgstr "Extraktion avbruten"
+msgstr "Extraheringen avbröts"
 
 #: app/fileItemMenu.js:552
-#, fuzzy
 msgid "Unable to extract File, no destination folder"
-msgstr "Det går inte att extrahera filen, ingen målmapp"
+msgstr "Det går inte att extrahera filen eftersom målmappen saknas"
 
 #: app/fileItemMenu.js:584
-#, fuzzy
 msgid "Move Cancelled"
 msgstr "Flytten avbröts"
 
 #: app/fileItemMenu.js:585
-#, fuzzy
 msgid "Unable to move Files, no destination folder"
-msgstr "Det går inte att flytta filer, ingen målmapp"
+msgstr "Det går inte att flytta filerna eftersom målmappen saknas"
 
 #: app/fileItemMenu.js:597 app/fileItemMenu.js:625
-#, fuzzy
 msgid "Select Destination"
-msgstr "Välj Destination"
+msgstr "Välj mål"
 
 #: app/fileItemMenu.js:599 app/fileItemMenu.js:627
 msgid "Select"
 msgstr "Välj"
 
 #: app/fileItemMenu.js:671
-#, fuzzy
 msgid "Copy Cancelled"
-msgstr "Kopiering avbruten"
+msgstr "Kopieringen avbröts"
 
 #: app/fileItemMenu.js:672
-#, fuzzy
 msgid "Unable to copy Files, no destination folder"
-msgstr "Det går inte att kopiera filer, ingen målmapp"
+msgstr "Det går inte att kopiera filerna eftersom målmappen saknas"
 
 #: app/fileItemMenu.js:699
 msgid "Can not email a Directory"
@@ -907,24 +837,20 @@ msgid "Command not found"
 msgstr "Kommandot hittades inte"
 
 #: app/resources/ui/ding-app-chooser.ui:47
-#, fuzzy
 msgid "Choose an app to open the selected files."
-msgstr "Välj en app för att öppna de valda filerna."
+msgstr "Välj ett program för att öppna de markerade filerna."
 
 #: app/resources/ui/ding-app-chooser.ui:81
-#, fuzzy
 msgid "Always use for this file type"
-msgstr "Använd alltid för denna filtyp"
+msgstr "Använd alltid för den här filtypen"
 
 #: app/resources/ui/ding-app-chooser.ui:104
-#, fuzzy
 msgid "_Cancel"
-msgstr "_Annullera"
+msgstr "_Avbryt"
 
 #: app/resources/ui/ding-app-chooser.ui:110
-#, fuzzy
 msgid "_Open"
-msgstr "_Öppen"
+msgstr "_Öppna"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:25
 msgid "Icon size"
@@ -1072,18 +998,15 @@ msgstr ""
 "används."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
-#, fuzzy
 msgid "Show new icons on non primary monitor if connected"
-msgstr "Visa nya ikoner på icke primär monitor om den är ansluten"
+msgstr "Visa nya ikoner på den sekundära skärmen om den är ansluten"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
-#, fuzzy
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
 msgstr ""
-"Om en andra monitor är ansluten, placeras nya ikoner på den icke primära "
-"monitorn"
+"Om en andra skärm är ansluten placeras nya ikoner på den sekundära skärmen"
 
 #, fuzzy
 #~ msgid "No Extraction Folder"
