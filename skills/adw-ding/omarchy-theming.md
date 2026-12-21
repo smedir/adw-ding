@@ -17,17 +17,23 @@ Use [omarchy-theme-sync.py](helpers/omarchy-theme-sync.py) for palette changes. 
 ```sh
 helper="$PWD/helpers/omarchy-theme-sync.py"
 /usr/bin/python3 "$helper" status
-/usr/bin/python3 "$helper" preview --surfaces icons labels menus widgets
+/usr/bin/python3 "$helper" preview
 ```
 
-Preview prints CSS without writing files. Select only requested surfaces. With no selection, initial installation uses `icons` and later install/apply operations keep the saved selection. Preview defaults to icons. An explicit list replaces the selection.
+Preview prints CSS without writing files. By default the helper previews and installs every supported surface. An explicit list selects only those surfaces and replaces the saved selection on install/apply. `refresh` keeps the current selection. To extend an existing integration without dropping its current surfaces, pass `--add-surfaces` with the new surface names.
 
 | Surface | Scope |
 | --- | --- |
-| `icons` | Pointer hover, selection and keyboard focus |
+| `icons` | Pointer hover, selection and keyboard focus. The generated accent token also updates the app's rubber-band selection color when the running code includes the Omarchy color lookup. |
 | `labels` | Filename text and translucent backing, overriding the black/white text preference |
-| `menus` | All matching GTK menu popovers in the process, including squared corners and row font size |
-| `widgets` | Native widget selection, pin and add controls. HTML and preferences documents stay separate. |
+| `menus` | All GTK popovers in Adw-DING, including right-click menus, folder and file name hover previews, rename popovers and the archive format picker. Applies Omarchy popup colors, square corners, JetBrainsMono Nerd Font (monospace fallback), theme font size and matching arrows; menu rows also get 28px minimum height and separators. |
+| `widgets` | Native widget selection, pin and add controls. HTML content stays separate. |
+| `preferences` | Adw preferences windows: window and headerbar palette, font, square control corners, suggested actions and focus outlines. WebView preferences content remains HTML and uses the local web widget CSS workflow. |
+| `windows` | Native dialogs and app controls across the process, including shortcut/preferences windows, entries, buttons, selectors and selected rows. It avoids painting the transparent desktop host. |
+
+Before changing icon selection, hover or keyboard-focus styling, inspect the bundled `data/stylesheet.css` and the widget state classes in `app/desktopIconItem.js`. Preserve combined-state rules: keyboard focus belongs to the outer `.desktop-icon-container`, selection belongs to `#file-item` children, and focused children suppress their own hover/selection fill and outline. When both states apply, give the outer container the selection fill and keep the stronger keyboard ring; this avoids stacked bands. Theme overrides should adapt the bundled state behavior to Omarchy colors, not replace it with isolated selectors.
+
+The generated CSS exposes the palette as GTK named colors, including `adw_ding_omarchy_accent`, and maps standard accent colors for native controls. Adw-DING's rubber-band selection is drawn in code rather than CSS; versions with the matching color lookup read the named accent at startup and after `reloadCSS`. If the source change is not in the installed app yet, restart after updating the package to load it.
 
 For one-time styling run, for example, `/usr/bin/python3 "$helper" apply --surfaces icons menus`. It writes an imported palette without installing a hook. If following already, use `refresh` to update the current selection or `freeze` before switching to one-time styling. Keep custom rules in the main override after the import. Check conflicts with existing selectors and verify the requested surface visually.
 
@@ -50,7 +56,7 @@ Validate colors before inserting them into CSS. For a simple generator accept `#
 
 ## Native menu example
 
-Adw-DING uses `Gtk.PopoverMenu` in `app/desktopMenu.js` and `app/fileItemMenu.js`. Inspect actual GTK nodes before applying these candidate selectors. They can affect **all matching menus in the process**. To target only one menu, look for an existing distinguishing ancestor or class. Do not assume a class such as `.omarchy-menu` exists. Removing a popover arrow or adding a missing class may require an application change.
+Adw-DING uses `Gtk.PopoverMenu` for context menus and `Gtk.Popover` for hover previews, rename controls and archive options. The generated `menus` surface styles all GTK popovers in the app. The `windows` surface styles native dialogs and controls throughout the app, while preserving the transparent desktop host. GTK CSS cannot reach WebView HTML or UI owned by another process, such as external portal dialogs. Inspect actual GTK nodes before adding other selectors; these rules can affect every matching popover or control. Removing a popover arrow or adding a missing class may require an application change.
 
 Illustrative Matte Black values for a one-time override follow. Substitute the live palette. Keep the font family inherited unless a verified font is requested.
 
@@ -85,16 +91,20 @@ popover.menu separator {
 /* END ADW-DING MANAGED: menu */
 ```
 
-Verify desktop and file menus separately, including submenu arrows, keyboard focus, icons and disabled items. Keep preferences and WebKit content separate as described in [customization](customization.md#menus-and-preferences).
+Verify desktop and file menus separately, including submenu arrows, keyboard focus, icons and disabled items. Also check the folder hover preview, rename popover and archive format picker. Verify preferences and shortcut windows, dialogs, focus indicators and widget controls. WebKit content remains separate as described in [customization](customization.md#menus-and-preferences).
 
 ## Follow future theme switches
 
-Only when ongoing synchronization is requested, inspect existing theme hooks for duplicate integrations. Use the helper from a stable installed path. For example, to synchronize selection, filename labels and menus:
+Only when ongoing synchronization is requested, inspect existing theme hooks for duplicate integrations. Use the helper from a stable installed path. The default synchronizes every supported surface, including native Adw preferences windows:
 
 ```sh
-/usr/bin/python3 "$helper" install --surfaces icons labels menus
+/usr/bin/python3 "$helper" install
 /usr/bin/python3 "$helper" status
 ```
+
+If an integration already exists and should gain preferences styling while preserving its selected surfaces, run `/usr/bin/python3 "$helper" install --surfaces preferences --add-surfaces`. Use plain `install --surfaces ...` when intentionally replacing the saved selection.
+
+If a previous one-time override consists solely of a `BEGIN ADW-DING MANAGED: menu` block with its matching end marker, inspect it first. When replacing that styling with live colors, use `install --surfaces menus --migrate-menu` on first install. This snapshots the old block and restores it on uninstall. Mixed overrides require manual reconciliation to preserve other rules. Check that later personal declarations do not mask the generated palette.
 
 The helper manages one Bash hook at `~/.config/omarchy/hooks/theme-set.d/50-adw-ding` directly so it can back up and roll back the hook and styles together. Do not install a second hook. The hook runs `refresh` using the packaged helper and original XDG paths. It rereads the active files after each switch, ignoring the slug. No watcher, startup task or daemon runs between changes. Re-run install after relocating the helper.
 
@@ -106,4 +116,4 @@ For user operations the helper prints the [recovery snapshot](recovery.md) path 
 
 - To keep the current colors, run `/usr/bin/python3 "$helper" freeze`. This removes the managed hook and retains the palette and import.
 - To undo integration, run `/usr/bin/python3 "$helper" uninstall` before removing the package. This removes the managed hook, palette, import and receipt. It preserves other rules, unrelated hooks and recovery history. An initially absent override is removed only if no other content remains.
-- For a full reset, uninstall integration first, then follow [appearance recovery](recovery.md) for remaining personal overrides. If normal removal is blocked by manual changes, preserve them and consult the snapshot. Never delete the entire hook directory.
+- For stock GNOME/libadwaita styling, uninstall integration first, then remove the active `stylesheet-override.css` (or move it to a backup) and reload CSS. See [appearance recovery](recovery.md) for remaining personal overrides. If normal removal is blocked by manual changes, preserve them and consult the snapshot. Never delete the entire hook directory.

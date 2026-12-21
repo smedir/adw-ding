@@ -79,6 +79,31 @@ class ThemeSyncTest(unittest.TestCase):
         self.run_helper('uninstall')
         self.assertFalse(self.files['override'].exists())
 
+    def test_menu_migration_and_recolor(self):
+        static = (b'/* BEGIN ADW-DING MANAGED: menu */\n'
+                  b'popover.menu > contents { color: red; }\n'
+                  b'/* END ADW-DING MANAGED: menu */\n')
+        override = self.files['override']
+        override.write_bytes(static + self.original)
+        self.run_helper('install', '--surfaces', 'menus', '--migrate-menu', success=False)
+        self.assertEqual(override.read_bytes(), static + self.original)
+        override.write_bytes(static)
+        self.run_helper('install', '--surfaces', 'menus', '--migrate-menu')
+        self.assertEqual(override.read_bytes(), sync.IMPORT)
+        first = self.files['palette'].read_text()
+        self.assertIn('JetBrainsMono Nerd Font', first)
+        self.assertIn('min-height: 28px', first)
+        self.assertIn('border-color: #112233', first)
+        self.assertIn('alpha(#ffffff, 0.25)', first)
+        self.colors.write_text('accent="#445566"\nforeground="#222222"\nbackground="#eeeeee"\n')
+        self.run_helper('light', hook=True)
+        second = self.files['palette'].read_text()
+        self.assertEqual(second, first.replace('#112233', '#445566')
+                         .replace('#ffffff', '#222222').replace('#101010', '#eeeeee'))
+        override.write_bytes(sync.IMPORT + self.original)
+        self.run_helper('uninstall')
+        self.assertEqual(override.read_bytes(), static + self.original)
+
     def test_validation(self):
         self.files['override'].write_text('label { color: ; }')
         self.run_helper('install', success=False)

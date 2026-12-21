@@ -2,6 +2,8 @@
 
 Use this before **every** appearance change, including undo, resets and installing or disabling theme synchronization. The agent maintains these records. Adw-DING itself does not create them. Never assume an earlier conversation or installation saved a backup.
 
+**Return to stock GNOME/libadwaita styling:** Remove the active Adw-DING override, `~/.config/com.desktop.ding/stylesheet-override.css` (use `$XDG_CONFIG_HOME` if set). Moving it to a backup has the same effect. If Omarchy sync is installed, run the helper’s `uninstall` command first to retire the hook; uninstall may restore earlier custom CSS. Then move any remaining override aside and run `gapplication action com.desktop.ding reloadCSS` in the desktop session, or restart Adw-DING. The app then uses its bundled CSS and the current system libadwaita theme.
+
 ## Choose the recovery scope
 
 | Request | Result |
