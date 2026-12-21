@@ -40,11 +40,13 @@ class HyprlandIntegration {
                 this.enableRules();
         });
         this.enableRules();
+        console.log('Hyprland integration started');
     }
 
     async stop() {
         this._unsubscribe();
         await this.disableRules();
+        console.log('Hyprland integration stopped');
     }
 
     enableRules() {
@@ -80,9 +82,8 @@ class HyprlandIntegration {
         hl.window_rule(rule)`;
 
         const reply = await this._ipc.evaluate(lua);
+
         if (reply.trim() && reply.trim() !== 'ok')
             console.warn('Hyprland rules:', reply);
-
-        console.log(`HyprlandIntegration: set rules ${enabled}`);
     }
 }

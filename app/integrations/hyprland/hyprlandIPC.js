@@ -70,7 +70,8 @@ class HyprlandIPC {
         try {
             return JSON.parse(await this.request(command, 'j'));
         } catch (e) {
-            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.TIMED_OUT))
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.TIMED_OUT) &&
+                !e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.WOULD_BLOCK))
                 logError(e);
             return null;
         }
