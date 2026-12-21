@@ -425,3 +425,24 @@ Within that directory, open the skill for the task:
 | `adw-ding-webwidgets` | `adw-ding-developer/adw-ding-webwidgets/SKILL.md` | Creating and adapting HTML/CSS/JavaScript widgets |
 
 For example, with a distribution package, ask your agent to read `/usr/share/adw-ding/skills/adw-ding/SKILL.md` for desktop customization, or `/usr/share/adw-ding/skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md` to create a widget. If your agent requires skills to be copied into its own directory, preserve each skill's supporting files and relative directory structure.
+
+### Optional Omarchy registration
+
+With the standalone application on Omarchy, run these commands as your regular user.
+No graphical session is needed.
+
+```sh
+adw-ding skill install
+adw-ding skill status
+```
+
+Installation links all three skills individually, including `adw-ding-webwidgets`, in existing
+skill directories for Agents (`~/.agents/skills`), Claude, Codex, Pi, Gemini, Hermes and
+its profiles. It creates no agent directories. Run it again after adding an agent or profile.
+Existing files, directories and unrelated links are preserved. A conflict makes installation
+return a nonzero exit code. Status lists installed, missing, broken and conflicting entries.
+
+**Before removing the application package or changing its prefix**, run
+`adw-ding skill uninstall` with the current launcher. This removes only links pointing
+directly to this installation's packaged skills, including broken links. Package removal
+leaves your home directory untouched.

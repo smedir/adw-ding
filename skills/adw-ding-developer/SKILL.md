@@ -169,6 +169,12 @@ The application ID is `com.desktop.ding`. The project supports extension-bundled
 
 Node tests use mocks and cannot establish real GTK/GJS or compositor behavior. Add focused regression tests for the owning subsystem, and explicitly identify necessary runtime checks. Layout, geometry, storage, clipboard, drop shutdown, icon metadata and symlink behavior have existing test areas worth consulting.
 
+### Omarchy skill registration
+
+In standalone mode (`-Dinstall_mode=app`), Meson installs `scripts/omarchy-skills.sh` beside `skills/` in the configured data directory under `adw-ding/`. The default paths are `/usr/share/adw-ding/omarchy-skills.sh` for Arch packages, `/usr/local/share/adw-ding/omarchy-skills.sh` for system source installs and `~/.local/share/adw-ding/omarchy-skills.sh` for user installs. Extension mode ships the skills without the helper.
+
+Keep `adw-ding skill install`, `status` and `uninstall` in the early dispatch in `scripts/adw-ding.in`. The launcher invokes the helper through `/bin/bash` before layer-shell preloading or GJS startup. Run `node --test tests/omarchy-skills.test.cjs` as a regular user to check registration in a temporary home and the Arch installation notice.
+
 ## WebWidget Development
 
 For creating, modifying, debugging, or reviewing

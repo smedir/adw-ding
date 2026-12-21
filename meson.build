@@ -32,10 +32,14 @@ if install_extension
   install_data(extension_files, install_dir: extensions_dir)
 else
   install_data('metadata.json', install_dir: package_dir)
+  install_data('scripts/omarchy-skills.sh', install_dir: datadir / 'adw-ding')
   configure_file(
     input: 'scripts/adw-ding.in',
     output: 'adw-ding',
-    configuration: {'APP_SCRIPT': join_paths(package_dir, app_dir, 'adw-ding.js')},
+    configuration: {
+      'APP_SCRIPT': join_paths(package_dir, app_dir, 'adw-ding.js'),
+      'DING_DATA': datadir / 'adw-ding',
+    },
     install: true,
     install_dir: get_option('bindir'),
     install_mode: 'rwxr-xr-x',

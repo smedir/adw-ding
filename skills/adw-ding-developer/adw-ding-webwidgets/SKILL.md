@@ -20,6 +20,12 @@ description: Create, modify, debug and package Adw-DING desktop web widgets usin
 - `examples/calendarBackend.js` and `examples/metricsBackend.js`: native backend implementations; adjacent `backEndApp.js` satisfies their imports. These are backend examples, not complete installable widgets.
 - `examples/frontend.md`: frontend and preferences patterns.
 
+### Finding this skill on Omarchy
+
+The standalone application's `omarchy-skills.sh` helper sits beside `skills/` under `/usr/share/adw-ding/` (Arch), `/usr/local/share/adw-ding/` (system source install) or `~/.local/share/adw-ding/` (user install). The packaged skill lives at `skills/adw-ding-developer/adw-ding-webwidgets/` relative to that directory.
+
+Run `adw-ding skill status` to check discovery. On request, `adw-ding skill install` links all three skills for the regular user and exposes this one directly as `adw-ding-webwidgets`. These commands manage agent documentation only. Use the widget workflow above to install a widget.
+
 ## Widget layout
 Use `widget.json`, a verified HTML entry point (normally `index.html`), local JS/CSS/assets, optional `prefs.html`, and optional backend files. The manifest may declare `prefs`, `pinnable` (default false), and `chrome` with `showPrefsButton`, `showCloseButton`, `showMoveButton`, `showPinButton` (each defaults true). Preserve the exact required fields and backend declaration from a working manifest. Use relative paths within the widget root. No symlinks or traversal. The host serves resources via `ding-widget://` and owns outer rounding/clipping. Keep the outer background radius zero.
 

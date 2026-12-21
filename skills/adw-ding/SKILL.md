@@ -21,6 +21,20 @@ gsettings list-schemas | grep -F org.gnome.shell.extensions.gtk4-ding
 
 If not running, ask or start it only when requested, using the installed launcher's verified help (`adw-ding --help`). On Omarchy/Hyprland and Sway, desktop mode needs layer-shell support; GNOME uses its companion extension. Do not enable GNOME extensions on other compositors. Do not start a second desktop instance to change modes blindly.
 
+## Optional Omarchy skill registration
+
+The standalone launcher can manage agent skills without a graphical session. Run `adw-ding skill status` as the regular user to inspect links. Only on request, run `adw-ding skill install` to link all three skills in existing agent skill directories. Run `adw-ding skill uninstall` before removing the application or changing its installation prefix.
+
+The launcher calls `omarchy-skills.sh` beside the packaged `skills/` directory. If the helper is missing, check the path for the launcher in use.
+
+| Installation | Helper |
+| --- | --- |
+| Arch package | `/usr/share/adw-ding/omarchy-skills.sh` |
+| System source install | `/usr/local/share/adw-ding/omarchy-skills.sh` |
+| User source install | `~/.local/share/adw-ding/omarchy-skills.sh` |
+
+Extension-only installations omit the helper.
+
 ## Hyprland desktop checks
 
 Adw-DING manages its own runtime rules. Avoid global Hyprbars changes for an issue confined to this app. Check `hyprctl -j clients` for floating `com.desktop.ding` preferences and `hyprctl -j layers` for the desktop (`adw-ding-desktop`) and pinned widgets (`adw-ding-pinned-widget`). For selection drift, compare the reserved edges in `hyprctl -j monitors` on outputs with different panel positions. Use these checks in desktop mode.
