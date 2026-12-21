@@ -25,6 +25,12 @@ If not running, ask or start it only when requested, using the installed launche
 
 Adw-DING manages its own runtime rules. Avoid global Hyprbars changes for an issue confined to this app. Check `hyprctl -j clients` for floating `com.desktop.ding` preferences and `hyprctl -j layers` for the desktop (`adw-ding-desktop`) and pinned widgets (`adw-ding-pinned-widget`). For selection drift, compare the reserved edges in `hyprctl -j monitors` on outputs with different panel positions. Use these checks in desktop mode.
 
+## Omarchy desktop gestures
+
+For wallpaper or theme selection on Omarchy, direct the user to double-click empty desktop space. The left button opens backgrounds and the right button opens themes. A single right-click opens the Adw-DING menu after GTK finishes counting clicks. Adw-DING delegates the pickers to Omarchy Shell. Its own CSS overrides are separate.
+
+If neither picker opens, check desktop mode, Hyprland detection, `OMARCHY_PATH` and `command -v omarchy-shell` in the launch environment. Windowed mode skips this integration. On GNOME, holding the right button requests the Shell background menu when the companion extension is available.
+
 ## Application actions
 
 Use the exact case-sensitive name returned by runtime discovery. Inspect parameter type, enabled status and state before acting:

@@ -51,6 +51,38 @@ The three modes are GNOME desktop, standalone window and Wayland layer-shell des
 - Keep separate `AsyncQueue` instances for desktop mutations and Hyprland commands. A desktop mutation can wait for compositor readiness. Sharing a queue can deadlock. Pass deferred callbacks to `runSerializedDesktopMutation` or `runSerializedHyprlandCommand`. Await the returned promise for task errors. The queue’s `ready` promise settles after pending work recovers.
 - `HyprlandMonitorManager` inherits GDK inventory and matches connectors to Hyprland output names. Publish optional absolute logical `offsetX` and `offsetY` in the existing monitor member dictionary. In `WindowManager` use the queued snapshot for both inventory and allocation updates. Keep GTK dimensions and the GDK fallback. Subtracting reserved margins again shrinks the grid twice. Test asymmetric panels and negative output origins.
 
+### Hyprland runtime checks
+
+Run these read-only checks in the session where Adw-DING is running.
+
+```sh
+hyprctl -j monitors
+hyprctl -j layers
+hyprctl -j clients
+```
+
+- Expect one `adw-ding-desktop` surface per output on the bottom layer. Pinned widgets and their drag previews share `adw-ding-pinned-widget` on the top layer. The desktop rule’s `order = -1` sets reservation priority.
+- Compare the desktop surface origin with the monitor’s logical X/Y plus its left/top reserved space. Test a selection across outputs with a panel on only one screen. Identical panels can hide an offset error.
+- Open both application and widget preferences on a tiled workspace. Check for class `com.desktop.ding`, floating placement and one native title bar. `adw-ding-windows` identifies the rule. If the class is `gjs`, check the window’s GTK application association.
+
+## Desktop gestures and Omarchy
+
+- Keep click recognition in `ControlGrid` in `app/desktopGrid.js`. GTK supplies the count and timing. Press handles local interactions, release validates `_desktopClick` after hit testing and drag handling, and `stopped` dispatches only released clicks. Clear pending state on cancellation, unpaired release, long press and teardown. GTK can emit `stopped` before release.
+- Route a single right-click through `DesktopManager.onReleaseButton()` and double-clicks through the application’s `handleDesktopGesture()`. Keep icon, widget and rubber-band interactions local. Guard the GNOME Shell menu action with `RemoteExtensionControl.isAvailable`.
+- The layer-shell backend loads `OmarchyIntegration` through `dependencies/localFiles.js` when `environment.isOmarchy` is true. The app constructs it independently of `HyprlandIntegration`. Keep executable discovery and picker mappings in `app/integrations/omarchyIntegration.js`. Pass argument arrays to `Gio.Subprocess` and await completion asynchronously.
+
+### Omarchy gesture checks
+
+Check the launch environment for a nonempty `OMARCHY_PATH` and run `command -v omarchy-shell` in the same session. The startup log should report `omarchy-hyprland` and `layer-shell-desktop`. If the app starts at login, its environment can differ from your terminal’s.
+
+Test on empty desktop space without Shift or Ctrl. Release both clicks and let GTK finish the sequence before starting the next test.
+
+- Right-click once, dismiss the menu with a left-click, then right-click again. The menu should reopen.
+- Double-click with the right button. Only the theme picker should appear. Double-click with the left button to open the background picker.
+- Drag a selection rectangle and release. No picker should open.
+
+A missing executable leaves the gestures inactive. If the command starts but fails, check the application log for `Omarchy image picker failed`. Run `node --test tests/desktop-gestures.test.cjs tests/desktop-backend.test.cjs` to check gesture dispatch and backend selection without opening the pickers.
+
 ## Geometry, layout and persistence
 
 Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager and the content-mode classes. `DesktopGrid` has intermediate classes in `app/desktopGrid.js`: `DrawGrid`, `ControlGrid`, `WidgetGrid`, then `DesktopGrid`. Read the current declarations rather than assuming direct inheritance from `DisplayGrid`.

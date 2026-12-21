@@ -206,6 +206,10 @@ Launch `adw-ding` inside your Hyprland session so it inherits `HYPRLAND_INSTANCE
 
 No manual window or layer rules are needed. Adw-DING reapplies its rules after a configuration reload and disables them on normal shutdown. If you previously added a global title-bar rule, review its effect on other apps before removing it.
 
+#### Omarchy desktop gestures
+
+Adw-DING detects Omarchy when the desktop is Hyprland and `OMARCHY_PATH` is set. Launch in desktop mode with `omarchy-shell` on the application’s `PATH`. Adw-DING looks up the executable at startup. No extra keybindings or shell plugins are required. The pickers are optional and unavailable in `--windowed` mode.
+
 ## Installing distribution packages
 
 Look on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for packages matching your distribution and GNOME version. The current packaging scripts produce these alternatives:

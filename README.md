@@ -107,9 +107,11 @@ adw-ding is a Gtk4/libadwaita application with separate backends for standalone 
 
 On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
 
-On Hyprland, Adw-DING places the desktop above background wallpapers and accounts for panels when you drag or select icons across monitors. Preferences and shortcuts open as floating windows with their own title bars. Adw-DING applies these rules at runtime and leaves your Hyprland configuration files unchanged. See [Hyprland setup](Install.md#hyprland) and [live checks](DEBUGGING.md#hyprland).
-
 Start standalone desktop mode with the installed `adw-ding` launcher, which preloads gtk4-layer-shell before GTK starts. This mode requires gtk4-layer-shell and its introspection data. Add the launcher to your compositor's startup configuration to run it at login. If layer-shell support is unavailable, desktop startup fails; `adw-ding --windowed` provides an explicit windowed mode for testing.
+
+On Hyprland, Adw-DING places the desktop above background wallpapers and accounts for panels when you drag or select icons across monitors. Preferences and shortcuts open as floating windows with their own title bars. Adw-DING applies these rules at runtime and leaves your Hyprland configuration files unchanged. See [Hyprland setup](Install.md#hyprland).
+
+On Omarchy hyprland, Adw-DING forwards left and right double-clicks on empty desktop space to the actions assigned to those gestures in the current Omarchy release.
 
 On GNOME Shell, which lacks layer-shell support, a small companion extension launches adw-ding, integrates its desktop windows with the shell, and passes monitor geometry and usable-area margins to the application. This extension is used both when the application is bundled with the extension and when it is installed separately.
 

@@ -236,6 +236,8 @@ The application functionality and behavior is consistent with the two other very
 
 - [x] Pin widgets into layer-shell windows above applications, with monitor-relative placement and on-demand keyboard interaction. Move pinned widgets using their drag handles, with a visual preview while dragging and saved placement when dropped.
 
+- [x] Open Omarchy’s background picker with a left double-click on empty desktop space and its theme picker with a right double-click. A single right-click still opens the desktop context menu.
+
 **FIXES**
 
 - [x] Fix Gtk4 Icon Rendering Code to at least render generic correct icons at the correct size.
