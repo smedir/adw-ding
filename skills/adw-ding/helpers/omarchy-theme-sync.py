@@ -17,10 +17,6 @@ import tomllib
 
 APP = 'com.desktop.ding'
 SURFACES = ('icons', 'labels', 'menus', 'widgets', 'preferences', 'windows')
-IMPORT = b'''/* BEGIN ADW-DING MANAGED: omarchy-import */
-@import url("adw-ding-omarchy.css");
-/* END ADW-DING MANAGED: omarchy-import */
-'''
 
 
 def color(value, fallback=None):
@@ -271,26 +267,18 @@ def replace(path, data, mode):
             name.unlink(missing_ok=True)
 
 
-def validate(directory, override, generated):
-    # Use siblings so existing relative imports still resolve.
+def validate(generated):
     import gi
     gi.require_version('Gtk', '4.0')
     from gi.repository import Gtk
 
-    directory.mkdir(parents=True, exist_ok=True)
     errors = []
-    with tempfile.NamedTemporaryFile(dir=directory, suffix='.css') as css, \
-            tempfile.NamedTemporaryFile(dir=directory, suffix='.css') as combined:
-        if generated is not None:
-            css.write(generated)
-            css.flush()
-            override = override.replace(IMPORT, IMPORT.replace(
-                b'adw-ding-omarchy.css', os.fsencode(Path(css.name).name)))
-        combined.write(override)
-        combined.flush()
-        provider = Gtk.CssProvider()
-        provider.connect('parsing-error', lambda _, section, err: errors.append(str(err)))
-        provider.load_from_path(combined.name)
+    provider = Gtk.CssProvider()
+    provider.connect(
+        'parsing-error', lambda _, section, error: errors.append(str(error))
+    )
+
+    provider.load_from_data(generated)
     if errors:
         raise ValueError('GTK CSS validation failed: ' + '; '.join(errors))
 
@@ -324,14 +312,14 @@ class Integration:
     def __init__(self):
         home = Path.home()
         self.theme = home / '.local/state/omarchy/current/theme'
-        self.config = Path(os.getenv('XDG_CONFIG_HOME') or home / '.config') / APP
+        config_home = Path(os.getenv('XDG_CONFIG_HOME') or home / '.config')
+        self.config = config_home / APP
         self.history = Path(os.getenv('XDG_STATE_HOME') or home / '.local/state') / 'adw-ding/appearance-history'
         if not self.config.is_absolute() or not self.history.is_absolute():
             raise ValueError('XDG config and state directories must be absolute')
         self.state = self.history.parent / 'omarchy-sync'
         self.files = {
-            'palette': self.config / 'adw-ding-omarchy.css',
-            'override': self.config / 'stylesheet-override.css',
+            'palette': self.config / 'themes' / 'omarchy.css',
             'hook': home / '.config/omarchy/hooks/theme-set.d/50-adw-ding',
             'receipt': self.state / 'sync.json',
         }
@@ -344,21 +332,16 @@ class Integration:
                 f'export XDG_CONFIG_HOME={config} XDG_STATE_HOME={state}\n'
                 f'exec /usr/bin/python3 {helper} refresh\n').encode()
 
-    def run(self, command, surfaces, migrate_menu=False, add_surfaces=False):
+    def run(self, command, surfaces, add_surfaces=False):
         before = {key: read(path) for key, path in self.files.items()}
         receipt = json.loads(before['receipt']) if before['receipt'] else None
-        if migrate_menu and (receipt or command != 'install' or 'menus' not in (surfaces or [])):
-            raise ValueError('Use --migrate-menu only on first install with --surfaces menus')
         if not receipt:
             if command in ('refresh', 'freeze', 'uninstall', 'status'):
                 print('No managed Adw-DING theme integration.')
                 return
             if before['hook'] is not None or before['palette'] is not None:
                 raise ValueError('Unmanaged hook or palette exists. Inspect before installing.')
-            if any(token in (before['override'] or b'') for token in
-                   (b'adw-ding-omarchy.css', b'ADW-DING MANAGED: omarchy-import')):
-                raise ValueError('Existing theme import detected. Inspect before installing.')
-            receipt = {'originally_absent': before['override'] is None}
+            receipt = {}
         else:
             if command == 'refresh' and not receipt['hook']:
                 return  # A queued hook must not undo a freeze.
@@ -367,19 +350,12 @@ class Integration:
             for key in ('hook', 'palette'):
                 if digest(before[key]) != receipt[key]:
                     raise ValueError(f'Missing or modified {key}. Preserving local changes.')
-            if (before['override'] or b'').count(IMPORT) != 1:
-                raise ValueError('Managed import missing or edited. Preserving local changes.')
         if command == 'status':
             print('Following' if receipt['hook'] else 'Frozen', ', '.join(receipt['surfaces']))
             return
         after = before.copy()
         if command == 'uninstall':
-            original = receipt.get('static_menu', '').encode()
-            remainder = before['override'].replace(IMPORT, original, 1)
-            if b'adw-ding-omarchy.css' in remainder:
-                raise ValueError('Another import references the managed palette.')
-            after.update(hook=None, palette=None, receipt=None,
-                         override=None if not remainder and receipt['originally_absent'] else remainder)
+            after.update(hook=None, palette=None, receipt=None)
         else:
             chosen = surfaces or receipt.get('surfaces', list(SURFACES))
             if add_surfaces and receipt:
@@ -390,30 +366,21 @@ class Integration:
                 after['hook'] = self.hook()
             elif command in ('apply', 'freeze'):
                 after['hook'] = None
-            if before['receipt'] is None:
-                personal = before['override'] or b''
-                if migrate_menu:
-                    # Only migrate a standalone managed block. Never discard adjacent rules.
-                    start = b'/* BEGIN ADW-DING MANAGED: menu */'
-                    end = b'/* END ADW-DING MANAGED: menu */'
-                    if (not personal.startswith(start) or not personal.rstrip().endswith(end)
-                            or personal.count(start) != 1 or personal.count(end) != 1):
-                        raise ValueError('Expected exactly one standalone managed menu block')
-                    receipt['static_menu'] = personal.decode()
-                    personal = b''
-                after['override'] = IMPORT + personal
             receipt.update(surfaces=chosen, hook=digest(after['hook']),
                            palette=digest(after['palette']))
             after['receipt'] = encoded(receipt)
 
-        if command != 'freeze':
-            validate(self.config, after['override'] or b'', after['palette'])
+        if command not in ('freeze', 'uninstall'):
+            validate(after['palette'])
         self.commit(command, before, after)
         if command != 'freeze':
             print(reload_css())
 
     def commit(self, command, before, after):
-        order = ('hook', 'override', 'palette', 'receipt') if command == 'uninstall' else self.files
+        order = self.files
+        if command == 'uninstall':
+            order = ('hook', 'palette', 'receipt')
+
         changes = [key for key in order if before[key] != after[key]]
         if not changes:
             return
@@ -473,11 +440,7 @@ def main():
     parser.add_argument('--surfaces', nargs='+', choices=SURFACES)
     parser.add_argument('--add-surfaces', action='store_true',
                         help='Add selected surfaces to an existing integration')
-    parser.add_argument('--migrate-menu', action='store_true',
-                        help='Replace a standalone managed menu override and restore it on uninstall')
     args = parser.parse_args()
-    if args.migrate_menu and args.command != 'install':
-        parser.error('--migrate-menu requires install')
     if args.surfaces and args.command not in ('preview', 'apply', 'install'):
         parser.error('--surfaces requires preview, apply or install')
     if os.geteuid() == 0:
@@ -494,7 +457,7 @@ def main():
     app.history.mkdir(parents=True, exist_ok=True)
     with (app.state / 'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        app.run(args.command, args.surfaces, args.migrate_menu, args.add_surfaces)
+        app.run(args.command, args.surfaces, args.add_surfaces)
 
 
 if __name__ == '__main__':

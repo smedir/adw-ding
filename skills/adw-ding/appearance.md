@@ -33,9 +33,9 @@ Adw-DING uses two distinct styling layers: native GTK4 widgets and embedded HTML
 *   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_resource()` at runtime.
 
 ### User-Override Stylesheet
-*   **Path:** `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css` for desktop mode. Windowed tests use the application ID `com.desktop.dingtest` and a separate directory.
+*   **Path:** `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css` in desktop mode. Windowed mode uses `com.desktop.dingtest`.
 *   **Purpose:** Allows users to override application styles without modifying source code or rebuilding resources.
-*   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_path()` if the file exists; otherwise, an empty string is loaded.
+*   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_path()` if the file exists.
 
 ### HTML Widget Stylesheets
 
@@ -91,24 +91,50 @@ The host dynamically applies these classes to the `<body>` of HTML widgets to re
 
 ## 3. CSS Provider Loading & Precedence
 
-CSS providers are registered in `app/preferences.js` (`_initLocalCSSprovider`) using `Gtk.StyleContext.add_provider_for_display()`.
+For a property set by multiple layers, the highest GTK provider priority wins.
 
-1.  **Application Priority:** `Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION`
-    *   Loaded from the bundled GResource (`/com/desktop/ding/stylesheet.css`).
-2.  **User Priority:** `Gtk.STYLE_PROVIDER_PRIORITY_USER`
-    *   Loaded from `~/.config/com.desktop.ding/stylesheet-override.css`.
+| Priority | CSS layer |
+| --- | --- |
+| 600 | Bundled application stylesheet and generated selection colors |
+| 610 | Optional stylesheet for the detected desktop (`themes/<desktop>.css`) |
+| 620 | Personal overrides (`stylesheet-override.css`) |
 
-**Precedence Rule:** In GTK4, higher priority values override lower ones. Therefore, the user override file (`USER`) always takes precedence over the bundled application stylesheet (`APPLICATION`).
+The application ID is `com.desktop.ding` in desktop mode and
+`com.desktop.dingtest` in windowed mode. When `XDG_CONFIG_HOME` is
+unset or empty, it defaults to `~/.config`.
 
-## 4. Runtime Stylesheet Monitoring & Reloading
+```text
+$XDG_CONFIG_HOME/<application-id>/
+├── stylesheet-override.css
+└── themes/
+    ├── omarchy.css
+    ├── hyprland.css
+    ├── gnome.css
+    ├── cosmic.css
+    └── sway.css
+```
 
-Adw-DING does **not** implement an automatic file watcher for the user override CSS. Changes to `stylesheet-override.css` are not applied until explicitly reloaded.
+All files are optional. Adw-DING loads the lowercase filename matching the
+detected desktop. Omarchy selects only `omarchy.css`. If the matching file is
+absent, the bundled styling and any personal rules in `stylesheet-override.css` still apply.
 
-### Manual Reload Mechanism
-A `SimpleAction` named `reloadCSS` is registered in `app/preferences.js` (`_createReloadCSSAction`). Activating this action calls `_loadCSSOverride()`, which:
-1.  Checks if `~/.config/com.desktop.ding/stylesheet-override.css` exists.
-2.  If it exists, calls `_cssOverrideProvider.load_from_path(cssOverridePath)`.
-3.  If it does not exist, loads an empty string to clear previous overrides.
+### Use another desktop’s theme
+
+To use another desktop’s Adw-DING stylesheet, put the matching import at the
+top of `stylesheet-override.css`, before any personal rules.
+
+| Preferred stylesheet | Current desktop | Line to add |
+| --- | --- | --- |
+| GNOME | Omarchy | `@import url("themes/gnome.css");` |
+| Omarchy | GNOME | `@import url("themes/omarchy.css");` |
+
+The chosen file must exist in the `themes/` directory beside `stylesheet-override.css`.
+Save `stylesheet-override.css` and click **Reload** in Preferences.
+
+## 4. Reloading stylesheets
+
+Activate `reloadCSS` after editing. Each disk provider reloads independently.
+Deleting its file clears that layer. A parse error keeps its last valid rules.
 
 ### Triggering a Reload
 You can trigger a reload without restarting the application via D-Bus:

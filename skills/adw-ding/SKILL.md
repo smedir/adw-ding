@@ -22,6 +22,7 @@ Use this map before choosing a command. For “what can I do with my desktop?”
 | “Add a clock” or “move my widgets” | [Widgets and layout](#widgets-and-layout). Use the WebWidget skill for creating a new widget. |
 | “Open folders in another app”, “change terminal” or “mail these files” | [File manager, terminal, mail and desktop directory](reference.md#xdg-integration) |
 | “Make labels readable”, “square the menus” or “restyle one widget” | [Customization recipes](customization.md) and [live GTK CSS](appearance.md) |
+| “Use GNOME styling on Omarchy” or “use Omarchy styling on GNOME” | [Use another desktop’s stylesheet](appearance.md#use-another-desktops-theme) |
 | “Match Omarchy”, “follow theme changes” or “restore defaults” | [Theme helper](omarchy-theming.md) and [recovery](recovery.md) |
 | “Change wallpaper” or “pick a theme” on Omarchy | [Desktop gestures](#omarchy-desktop-gestures) |
 | “Which actions are available?” or “why is a control disabled?” | [Live discovery](#application-actions) and [action reference](reference.md#3-registered-gapplication-actions) |
@@ -29,7 +30,7 @@ Use this map before choosing a command. For “what can I do with my desktop?”
 
 ## Appearance recovery
 
-Before changing appearance, follow [backup and recovery](recovery.md). Create a private timestamped snapshot and manifest for every styling operation, including settings and hooks. Use this history across conversations. Validate CSS before activation and roll back failed changes automatically. For “undo”, preserve personal styling. For an explicit default GTK reset, back up and deactivate the whole app override, stop its managed theme hook and reload. Never reset unrelated desktop data.
+Before changing appearance, follow [backup and recovery](recovery.md). Create a private timestamped snapshot and manifest for every styling operation, including settings and hooks. Use this history across conversations. Validate CSS before activation and roll back failed changes automatically. For “undo”, preserve personal styling. For an explicit default GTK reset, back up personal CSS and the active desktop stylesheet, deactivate both, stop any managed theme hook and reload. Never reset unrelated desktop data.
 
 ## Global shortcuts and desktop visibility
 

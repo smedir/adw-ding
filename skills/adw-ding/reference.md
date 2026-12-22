@@ -283,4 +283,4 @@ gsettings set org.gnome.desktop.interface show-hidden-files true
 
 ## Appearance control
 
-Candidate parameterless action `reloadCSS` reloads the user stylesheet. Verify runtime availability before invoking. See [appearance.md](appearance.md) for paths, selectors, live reload and rollback.
+Candidate parameterless action `reloadCSS` reloads the detected desktop stylesheet and personal CSS independently. Verify runtime availability before invoking. See [appearance.md](appearance.md) for paths, selectors, live reload and rollback.

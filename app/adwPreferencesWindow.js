@@ -158,6 +158,7 @@ const CssOverrideGroup = GObject.registerClass(
 class CssOverrideGroup extends Adw.PreferencesGroup {
     constructor(params = {}) {
         super({});
+        this.applicationId = params.applicationId;
         this.set_title(_('CSS Override'));
         this.set_description(_('Customise the appearance of desktop icons with CSS'));
         const warningLabel = new Gtk.Label();
@@ -218,7 +219,9 @@ class CssOverrideGroup extends Adw.PreferencesGroup {
     openUserCssOverrideFile() {
         const configDir = GLib.get_user_config_dir();
         const cssFile = Gio.File.new_for_path(
-            GLib.build_filenamev([configDir, appID, 'stylesheet-override.css'])
+            GLib.build_filenamev([
+                configDir, this.applicationId, 'stylesheet-override.css',
+            ])
         );
 
         // Create directory if it doesn't exist
@@ -580,6 +583,8 @@ class AdwPreferencesWindow extends DingPreferencesWindow {
         this.nautilusSettings = nautilusSettings;
         this.gtkSettings = gtkSettings;
 
+        this.applicationId = actiongroup?.get_application_id() ?? appID;
+
         if (!actiongroup)
             this.getRemoteActions();
         else
@@ -709,6 +714,7 @@ class AdwPreferencesWindow extends DingPreferencesWindow {
         aboutFrame.add(this.shortcutGroup);
 
         this.cssOverrideGroup = new CssOverrideGroup({
+            applicationId: this.applicationId,
             remoteActions: this.remoteActions,
         });
         this.cssOverrideGroup.set_visible(false); // Initially hidden

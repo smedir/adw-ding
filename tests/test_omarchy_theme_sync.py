@@ -30,8 +30,12 @@ class ThemeSyncTest(unittest.TestCase):
         self.palette('#112233')
         self.app.config.mkdir(parents=True)
         self.files = self.app.files
+        desktop_config = home / 'config' / 'com.desktop.ding'
+        self.assertEqual(self.files['palette'],
+                         desktop_config / 'themes' / 'omarchy.css')
+        self.custom_css = desktop_config / 'stylesheet-override.css'
         self.original = b'label {color: white;}\r\n'
-        self.files['override'].write_bytes(self.original)
+        self.custom_css.write_bytes(self.original)
 
     def palette(self, accent):
         self.colors.write_text(f'accent="{accent}"\nforeground="#ffffff"\nbackground="#101010"\n')
@@ -47,7 +51,7 @@ class ThemeSyncTest(unittest.TestCase):
         self.assertFalse(self.app.state.exists())
         self.run_helper('install', '--surfaces', *sync.SURFACES)
         self.run_helper('install')
-        self.assertEqual(self.files['override'].read_bytes(), sync.IMPORT + self.original)
+        self.assertEqual(self.custom_css.read_bytes(), self.original)
         self.assertIn('Following', self.run_helper('status'))
         self.assertEqual(len(list(self.app.history.iterdir())), 1)
         self.assertTrue(os.access(self.files['hook'], os.X_OK))
@@ -56,7 +60,7 @@ class ThemeSyncTest(unittest.TestCase):
         self.assertIn('#aa3344', self.files['palette'].read_text())
         self.assertIn('#112233', (self.app.state / 'previous.css').read_text())
         self.assertEqual(len(list(self.app.history.iterdir())), 1)
-        with self.files['override'].open('ab') as stream:
+        with self.custom_css.open('ab') as stream:
             stream.write(b'/* later */')
         self.run_helper('freeze')
         self.assertFalse(self.files['hook'].exists())
@@ -65,31 +69,25 @@ class ThemeSyncTest(unittest.TestCase):
         self.assertIn('#aa3344', self.files['palette'].read_text())
         self.run_helper('uninstall')
         self.run_helper('uninstall')
-        self.assertEqual(self.files['override'].read_bytes(), self.original + b'/* later */')
+        self.assertEqual(
+            self.custom_css.read_bytes(), self.original + b'/* later */'
+        )
+
         self.assertFalse(self.files['palette'].exists())
         first = sorted(self.app.history.glob('*/manifest.json'))
         self.assertEqual({json.loads(p.read_text())['operation'] for p in first},
                          {'install', 'freeze', 'uninstall'})
 
     def test_apply_absent_override(self):
-        self.files['override'].unlink()
+        self.custom_css.unlink()
         self.run_helper('apply', '--surfaces', 'labels')
         self.assertFalse(self.files['hook'].exists())
         self.assertNotIn('popover', self.files['palette'].read_text())
         self.run_helper('uninstall')
-        self.assertFalse(self.files['override'].exists())
+        self.assertFalse(self.custom_css.exists())
 
-    def test_menu_migration_and_recolor(self):
-        static = (b'/* BEGIN ADW-DING MANAGED: menu */\n'
-                  b'popover.menu > contents { color: red; }\n'
-                  b'/* END ADW-DING MANAGED: menu */\n')
-        override = self.files['override']
-        override.write_bytes(static + self.original)
-        self.run_helper('install', '--surfaces', 'menus', '--migrate-menu', success=False)
-        self.assertEqual(override.read_bytes(), static + self.original)
-        override.write_bytes(static)
-        self.run_helper('install', '--surfaces', 'menus', '--migrate-menu')
-        self.assertEqual(override.read_bytes(), sync.IMPORT)
+    def test_menu_recolor(self):
+        self.run_helper('install', '--surfaces', 'menus')
         first = self.files['palette'].read_text()
         self.assertIn('JetBrainsMono Nerd Font', first)
         self.assertIn('min-height: 28px', first)
@@ -100,15 +98,9 @@ class ThemeSyncTest(unittest.TestCase):
         second = self.files['palette'].read_text()
         self.assertEqual(second, first.replace('#112233', '#445566')
                          .replace('#ffffff', '#222222').replace('#101010', '#eeeeee'))
-        override.write_bytes(sync.IMPORT + self.original)
-        self.run_helper('uninstall')
-        self.assertEqual(override.read_bytes(), static + self.original)
 
     def test_validation(self):
-        self.files['override'].write_text('label { color: ; }')
-        self.run_helper('install', success=False)
-        self.assertFalse(self.files['palette'].exists())
-        self.files['override'].write_bytes(self.original)
+        self.custom_css.write_text('label { color: ; }')
         self.run_helper('install')
         before = self.files['palette'].read_bytes()
         self.palette('invalid')
@@ -126,10 +118,11 @@ class ThemeSyncTest(unittest.TestCase):
         self.run_helper('install', success=False)
         self.assertEqual(hook.read_text(), 'echo user')
         hook.unlink()
-        self.files['override'].unlink()
-        self.files['override'].symlink_to('missing')
+        palette = self.files['palette']
+        palette.parent.mkdir()
+        palette.symlink_to('missing')
         self.run_helper('install', success=False)
-        self.assertTrue(self.files['override'].is_symlink())
+        self.assertTrue(palette.is_symlink())
 
     def test_reload_only_for_running_enabled_action(self):
         from gi.repository import Gio, GLib
@@ -165,7 +158,7 @@ class ThemeSyncTest(unittest.TestCase):
         self.assertIn('16px', generated)
         self.assertIn('0.17', generated)
         with self.assertRaises(ValueError):
-            sync.validate(self.app.config, sync.IMPORT, b'label {color: ;}')
+            sync.validate(b'label {color: ;}')
 
     def test_write_failure(self):
         self.app.history.mkdir(parents=True)
@@ -179,7 +172,7 @@ class ThemeSyncTest(unittest.TestCase):
         with patch.object(sync, 'replace', fail_hook), self.assertRaises(OSError):
             self.app.run('install', None)
         self.assertFalse(self.files['palette'].exists())
-        self.assertEqual(self.files['override'].read_bytes(), self.original)
+        self.assertEqual(self.custom_css.read_bytes(), self.original)
         manifest, = self.app.history.glob('*/manifest.json')
         self.assertEqual(json.loads(manifest.read_text())['status'], 'rolled-back')
 

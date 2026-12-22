@@ -157,6 +157,21 @@ Keep slice discovery lazy in `DBusUtils.movePidToScope()`. The application start
 
 Keep persistent widget state separate from transient host windows. Preserve instance identity, lifecycle cleanup, pin/unpin transitions, stacking and drag behavior. Do not treat widgets as ordinary automatically sorted icons. Verify floating and below-apps behavior in the affected backend. Preserve CSP boundaries and message validation; do not weaken security policy merely to make a widget load.
 
+## GTK CSS provider precedence
+
+`Preferences` in `app/preferences.js` assigns fixed priorities on the display.
+From lowest to highest:
+
+1. **600** — bundled `stylesheet.css` and generated selection colors.
+2. **610** — optional `themes/<filename>` selected by `environment.themeFile`
+   in `app/desktopBackend.js`.
+3. **620** — optional personal overrides in `stylesheet-override.css`.
+
+Keep each disk stylesheet in its own provider. The `reloadCSS` action refreshes
+both independently. Removing a file clears its layer, while a parse error keeps
+its last valid provider. See the [appearance guide](../adw-ding/appearance.md)
+for configuration paths and supported filenames.
+
 ## GJS and GTK conventions
 
 - Use existing ES-module and GI import patterns. Preserve GObject registration, properties, signals, virtual methods and lifecycle contracts.

@@ -2,7 +2,7 @@
 
 Use this before **every** appearance change, including undo, resets and installing or disabling theme synchronization. The agent maintains these records. Adw-DING itself does not create them. Never assume an earlier conversation or installation saved a backup.
 
-**Return to stock GNOME/libadwaita styling:** Remove the active Adw-DING override, `~/.config/com.desktop.ding/stylesheet-override.css` (use `$XDG_CONFIG_HOME` if set). Moving it to a backup has the same effect. If Omarchy sync is installed, run the helper’s `uninstall` command first to retire the hook; uninstall may restore earlier custom CSS. Then move any remaining override aside and run `gapplication action com.desktop.ding reloadCSS` in the desktop session, or restart Adw-DING. The app then uses its bundled CSS and the current system libadwaita theme.
+**Return to stock GNOME/libadwaita styling:** Remove the active Adw-DING override, `~/.config/com.desktop.ding/stylesheet-override.css` (use `$XDG_CONFIG_HOME` if set). Moving it to a backup has the same effect. If Omarchy sync is installed, run the helper’s `uninstall` command first to retire the hook and generated palette. Back up and move aside any remaining active desktop stylesheet in `themes/` and the personal override and run `gapplication action com.desktop.ding reloadCSS` in the desktop session, or restart Adw-DING. The app then uses its bundled CSS and the current system libadwaita theme.
 
 ## Choose the recovery scope
 
@@ -11,7 +11,7 @@ Use this before **every** appearance change, including undo, resets and installi
 | “Undo that” | Reverse the most recent relevant successful change. Preserve earlier styling. |
 | “Undo everything you changed” | Reverse recorded agent edits in scope, newest first, back to the user's previous appearance. Preserve unrelated user edits. |
 | “My desktop looks broken” | Inspect the last change, CSS diagnostics and active hook first. Recover the affected surface from its last known good version. Check visibility separately if the desktop is missing. |
-| “Stop following Omarchy” | Disable the identified hook. Keep the current palette if the user wants to freeze it. Remove the managed import as well if they want the previous appearance. |
+| “Stop following Omarchy” | Disable the identified hook. Keep the current palette if the user wants to freeze it. Uninstall the managed palette if they want the previous appearance. |
 | “Restore default GTK appearance” | Back up and deactivate the entire app override, including user rules, and stop its managed theme writer. This exposes the bundled CSS under the current system theme. |
 | “Reset icon size” or “restore default labels” | Reset only the requested appearance keys and remove only conflicting styling in scope. |
 
@@ -19,7 +19,7 @@ Clarify whether “reset everything” means undo agent changes or remove person
 
 ## Before writing
 
-1. Identify the user, application ID and actual paths. The desktop override defaults to `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css`. Windowed tests use `com.desktop.dingtest`. Check symlinks including broken ones before testing file existence. Preserve links and their targets separately. Never overwrite a link target owned by another theme manager.
+1. Identify the user, application ID and actual paths. The desktop override defaults to `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css`. Windowed mode uses the `com.desktop.dingtest` directory. Check symlinks including broken ones before testing file existence. Preserve links and their targets separately. Never overwrite a link target owned by another theme manager.
 2. Make a private, unique timestamped directory outside the live configuration. Use a new one for each operation. Keep earlier snapshots intact. For example, in a subshell or dedicated script:
 
    ```sh
@@ -36,7 +36,7 @@ Clarify whether “reset everything” means undo agent changes or remove person
 
 ## Validate and roll back
 
-Parse proposed native CSS before activation. Keep the candidate beside the live stylesheet so relative imports resolve. For a generated palette, validate the candidate and test the combined override with the candidate import before committing. With GTK4 PyGObject available, the following reads a candidate path from its first argument without installing a provider on a display.
+Parse proposed native CSS before activation. Keep the candidate beside the live stylesheet so relative imports resolve. Validate generated theme CSS and personal CSS independently. With GTK4 PyGObject available, the following reads a candidate path from its first argument without installing a provider on a display.
 
 ```python
 import sys
@@ -60,5 +60,5 @@ Treat diagnostics conservatively. If validation fails, leave the working files i
 - Snapshot the current state first so recovery itself is reversible. Stop an affected [theme hook](omarchy-theming.md#stop-following-the-theme) before restoring files. Wait for in-flight generation under the same lock. Restore dependencies before their imports. Re-enable a previously active hook last only when appropriate.
 - Compare live files with recorded after versions. If unchanged, restore the original bytes, permissions or symlink. Remove an originally absent file only if it is still wholly owned by the operation. If later edits exist, reverse just the matching managed block or diff. Preserve other content. Resolve overlapping user changes before replacing them.
 - Restore a previously unset key with `gsettings reset SCHEMA KEY`. For an explicit prior value, use typed `Gio.Settings.set_value` or the corresponding `gsettings set` and verify the result. Use a key reset for a requested factory default. Never use a schema-wide reset.
-- For an explicit full GTK reset, move the override itself aside after backup. If it is a symlink, move only the link. The running app clears its override provider when [reloadCSS](appearance.md#live-workflow) finds no file. For a partial reset keep the file and remove only the intended blocks. For web CSS follow [widget rollback and restart](customization.md#apply-widget-css-changes). Track the original widget ID, scope and whether a complete local shadow copy was added. Restoring its CSS alone leaves the system definition shadowed.
+- For an explicit full GTK reset, back up and move aside both the active desktop stylesheet and the personal override. If it is a symlink, move only the link. The running app clears its override provider when [reloadCSS](appearance.md#live-workflow) finds no file. For a partial reset keep the file and remove only the intended blocks. For web CSS follow [widget rollback and restart](customization.md#apply-widget-css-changes). Track the original widget ID, scope and whether a complete local shadow copy was added. Restoring its CSS alone leaves the system definition shadowed.
 - If history is missing, inspect managed markers, existing backups and hook ownership. Remove only clearly attributable changes within scope. Explain any original values that cannot be reconstructed. Never claim an exact restoration from guessed defaults.

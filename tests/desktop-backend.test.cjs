@@ -13,6 +13,14 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
             const expectOmarchy = backend.asDesktop && backend.environment?.isOmarchy;
             if (Boolean(backend.component?.OmarchyIntegration) !== Boolean(expectOmarchy))
                 throw new Error('Unexpected Omarchy integration selection');
+            if (backend.environment) {
+                const {desktop, themeFile, isOmarchy} = backend.environment;
+                const themes = ['gnome', 'hyprland', 'cosmic', 'sway'];
+                const expected = themes.includes(desktop)
+                    ? (isOmarchy ? 'omarchy' : desktop) + '.css' : null;
+                if (themeFile !== expected)
+                    throw new Error('Unexpected theme file: ' + themeFile);
+            }
             print(backend.name);
             if (backend.environment?.desktop === 'hyprland')
                 print('hyprland', backend.environment.isOmarchy);
@@ -24,6 +32,7 @@ test('desktop selection before GTK startup only special-cases GNOME', t => {
     `;
     for (const [desktop, args, expected, overrides] of [
         ['ubuntu:GNOME', ['--asdesktop'], 'gnome-desktop'],
+        ['vendor', [], 'layer-shell-desktop'],
         ['COSMIC', [], 'layer-shell-desktop\ncosmic'],
         ['vendor:COSMIC:GNOME', [], 'layer-shell-desktop\ncosmic'],
         ['sway:wlroots', [], 'layer-shell-desktop\nsway'],
