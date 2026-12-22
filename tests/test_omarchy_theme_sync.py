@@ -89,9 +89,9 @@ class ThemeSyncTest(unittest.TestCase):
     def test_menu_recolor(self):
         self.run_helper('install', '--surfaces', 'menus')
         first = self.files['palette'].read_text()
-        self.assertIn('JetBrainsMono Nerd Font', first)
+        self.assertIn('font-family: monospace', first)
         self.assertIn('min-height: 28px', first)
-        self.assertIn('border-color: #112233', first)
+        self.assertIn('border-color: alpha(#112233, 1)', first)
         self.assertIn('alpha(#ffffff, 0.25)', first)
         self.colors.write_text('accent="#445566"\nforeground="#222222"\nbackground="#eeeeee"\n')
         self.run_helper('light', hook=True)
@@ -151,7 +151,7 @@ class ThemeSyncTest(unittest.TestCase):
     def test_popup_tokens_and_generated_validation(self):
         (self.app.theme / 'shell.toml').write_text(
             '[hyprland]\nactive-border="#ef0123"\n[popups]\nborder="hyprland.active-border"\n'
-            '[font]\nbase-size=16\n[menu]\nselected-background-alpha=0.17\n')
+            '[font]\nbase-size=16\n[controls]\nhover-cursor-fill-alpha=0.17\n')
         self.run_helper('apply', '--surfaces', 'menus')
         generated = self.files['palette'].read_text()
         self.assertIn('#ef0123', generated)
@@ -159,6 +159,33 @@ class ThemeSyncTest(unittest.TestCase):
         self.assertIn('0.17', generated)
         with self.assertRaises(ValueError):
             sync.validate(b'label {color: ;}')
+
+    def test_theme_scopes_and_close_states(self):
+        (self.app.theme / 'shell.toml').write_text(
+            '[controls]\nhover-cursor-color="#010203"\n'
+            'pressed-color="accent"\npressed-fill-alpha=0.37\n'
+            '[tooltip]\ntext="#abcdef"\n'
+            '[popups]\nborder="rgba(123456ff) rgba(654321ff) 45deg"\n'
+            'border-width="1 2"\nborder-width-left=3\n'
+            '[menu]\nselected-text="#deadbe"\n'
+        )
+        css = sync.render(self.app.theme, ['menus']).decode()
+        self.assertIn('linear-gradient(45deg', css)
+        self.assertIn('border-width: 1px 2px 1px 3px', css)
+        self.assertNotIn('#abcdef', css)
+        windows_css = sync.render(self.app.theme, ['windows']).decode()
+        self.assertIn('#abcdef', windows_css)
+        self.assertNotIn('#deadbe', css)
+        self.assertNotIn('button.close', css)
+        sync.validate(css.encode())
+        self.run_helper('install', '--surfaces', 'preferences')
+        first = self.files['palette'].read_text()
+        self.assertIn('window.preferences windowcontrols > button.close', first)
+        self.assertIn('alpha(#010203, 0.08)', first)
+        self.assertIn('alpha(#112233, 0.37)', first)
+        self.palette('#445566')
+        self.run_helper('new-theme', hook=True)
+        self.assertIn('alpha(#445566, 0.37)', self.files['palette'].read_text())
 
     def test_write_failure(self):
         self.app.history.mkdir(parents=True)
