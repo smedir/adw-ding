@@ -295,10 +295,12 @@ class WebWidgetContext {
             this._widgetManager.getSurfaceWindow(inst.monitorIndex);
 
         const window = new Gtk.Window({
+            application: this._mainApp,
             title: _('Widget Preferences'),
             default_width: defaultWidth,
             default_height: defaultHeight,
         });
+        window.set_titlebar(new Gtk.HeaderBar());
         const closeShortcut = new Gtk.ShortcutController({
             propagation_phase: Gtk.PropagationPhase.CAPTURE,
         });

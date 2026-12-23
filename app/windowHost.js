@@ -105,19 +105,16 @@ class LayerShellWindowHost extends WindowHost {
         const {Edge, KeyboardMode, Layer} = Gtk4LayerShell;
         this.window.set_name('desktopwindow');
         Gtk4LayerShell.init_for_window(this.window);
+        const namespace = options.application.backend.namespaces.desktop;
+        Gtk4LayerShell.set_namespace(this.window, namespace);
         Gtk4LayerShell.set_monitor(this.window, this.monitor);
 
         switch (options.application.environment?.desktop) {
+        case 'hyprland':
         case 'cosmic':
         case 'sway':
             Gtk4LayerShell.set_layer(this.window, Layer.BOTTOM);
             break;
-        case 'hyprland':
-            if (options.application.environment.isOmarchy) {
-                Gtk4LayerShell.set_layer(this.window, Layer.BOTTOM);
-                break;
-            }
-            // Fall through
         default:
             Gtk4LayerShell.set_layer(this.window, Layer.BACKGROUND);
         }
