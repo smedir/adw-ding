@@ -20,6 +20,18 @@ description: Create, modify, debug and package Adw-DING desktop web widgets usin
 - `examples/calendarBackend.js` and `examples/metricsBackend.js`: native backend implementations; adjacent `backEndApp.js` satisfies their imports. These are backend examples, not complete installable widgets.
 - `examples/frontend.md`: frontend and preferences patterns.
 
+### Finding this skill on Omarchy
+
+The standalone application's `omarchy-skills.sh` helper sits beside `skills/` under `/usr/share/adw-ding/` (Arch), `/usr/local/share/adw-ding/` (system source install) or `~/.local/share/adw-ding/` (user install). The packaged skill lives at `skills/adw-ding-developer/adw-ding-webwidgets/` relative to that directory.
+
+Run `adw-ding skill status` to check discovery. On request, `adw-ding skill install` links all three skills for the regular user and exposes this one directly as `adw-ding-webwidgets`. These commands manage agent documentation only. Use the widget workflow above to install a widget.
+
+## Restyle an existing widget
+
+Match the manifest ID, including the size variant. `app/widgetRegistry.js` scans `$XDG_DATA_HOME/<app-id>/widgets` (normally `~/.local/share/com.desktop.ding/widgets`) before system roots in `XDG_DATA_DIRS` order. A valid local definition overrides the whole system definition with the same ID. Edit its linked CSS in place after backup. If only the system version exists, copy its complete trusted directory to the user root, keeping the ID. Reserve a unique ID for new widgets. Never edit packaged files for a personal customization.
+
+Trace actual stylesheet links from the main page and separate preferences page. Shared CSS changes affect every instance of that definition. Refresh registry discovery for new or removed overrides. After editing or rolling back widget content, save pending edits and prefer cycling **Show desktop widgets** off, waiting for teardown, then back on. This restarts all widget hosts. Leave an initially disabled display disabled. For preferences-only changes, reopen the preferences window. GTK `reloadCSS` does not refresh WebKit and `closeWidget` deletes the instance. See [the operational workflow](../../adw-ding/customization.md#edit-a-specific-webwidget) for restart scope and recovery.
+
 ## Widget layout
 Use `widget.json`, a verified HTML entry point (normally `index.html`), local JS/CSS/assets, optional `prefs.html`, and optional backend files. The manifest may declare `prefs`, `pinnable` (default false), and `chrome` with `showPrefsButton`, `showCloseButton`, `showMoveButton`, `showPinButton` (each defaults true). Preserve the exact required fields and backend declaration from a working manifest. Use relative paths within the widget root. No symlinks or traversal. The host serves resources via `ding-widget://` and owns outer rounding/clipping. Keep the outer background radius zero.
 

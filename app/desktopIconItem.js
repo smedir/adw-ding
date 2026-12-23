@@ -19,7 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {GObject, Gtk, Gdk, Gio, Graphene, Gsk, GLib, Pango, GdkPixbuf}
+import {GObject, Gtk, Gdk, Gio, Graphene, GLib, Pango, GdkPixbuf}
     from '../dependencies/gi.js';
 
 import {_} from '../dependencies/gettext.js';
@@ -1001,9 +1001,9 @@ class DesktopIconItem {
         const emblemSnapshot = Gtk.Snapshot.new();
         const rect = new Graphene.Rect();
         rect.init(2, 2, emblemWidth - 4, emblemHeight - 4);
-        const rr = new Gsk.RoundedRect();
-        rr.init_from_rect(rect, 5);
-        emblemSnapshot.append_color(this.Prefs.hoverColor, rect);
+        const white = new Gdk.RGBA();
+        white.parse('#ffffff');
+        emblemSnapshot.append_color(white, rect);
         emblemIcon.snapshot(emblemSnapshot, emblemWidth, emblemHeight);
         const emblemNode = emblemSnapshot.to_node();
 

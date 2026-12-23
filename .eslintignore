@@ -1,2 +1,5 @@
 # Preserve the unmodified upstream WebCoLa bundle.
 dependencies/webcola.js
+
+# LibreTranslate is maintained in its own Git repository.
+subprojects/libretranslate/

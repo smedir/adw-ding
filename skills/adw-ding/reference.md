@@ -1,16 +1,12 @@
-# Candidate control inventory — verify at runtime
+# Adw-DING operational control reference
 
-Source: local agent report for commit `36c49165f6b64717d31d5e9426b4167028bf4269`. Names, signatures, defaults, prerequisites and effects below are candidates, not independently tested. The accompanying SKILL.md takes precedence. Do not use internal extension interfaces for ordinary control.
-
-# Adw-DING Operational Control Reference
-
-This document provides a complete operational control reference for **Adw-DING** (Gtk4 Desktop Icons NG), an application that renders icons on the GNOME desktop using GTK4 and Layer Shell. It is designed to be used by an AI agent or system administrator for remote control, debugging, and configuration.
+The application action inventory was checked against source revision `db056773`. Registration and enablement vary with the build, features, backend and selection. Verify against the running instance using [live discovery](SKILL.md#application-actions). Other defaults and interfaces are candidates to verify against the installed version.
 
 ## 1. Application Identity & Entry Points
 
-*   **Application ID**: `com.desktop.ding`
+*   **Application ID**: `com.desktop.ding` (desktop) or `com.desktop.dingtest` (windowed)
 *   **D-Bus Service Name**: `com.desktop.dingextension` (Extension side) / `com.desktop.ding` (App side)
-*   **Executable**: `app/adw-ding` (Shell script wrapper that preloads GTK4 Layer Shell if available) or `gjs app/adw-ding.js` directly.
+*   **Executable**: Use the installed `adw-ding` launcher to preserve layer-shell preloading.
 *   **D-Bus Object Path**: `/com/desktop/ding` (for GApplication actions), `/org/desktop/ding/extension` (for extension control).
 
 ## 2. Command-Line Options
@@ -42,22 +38,25 @@ adw-ding --desktop "0:0:1920:1080:1:0:0:0:0:1"
 
 ## 3. Registered GApplication Actions
 
-Adw-DING exposes numerous actions via its GApplication interface. These can be triggered remotely via D-Bus or `gapplication`.
+The tables cover application action registrations in `app/`. GTK widget actions and desktop-file launch shortcuts have separate namespaces. `null` means no activation parameter. Signatures `s` and `as` mean string and array of strings. Treat shortcut labels as defaults. See [global shortcut setup](SKILL.md#global-shortcuts-and-desktop-visibility).
 
 ### 3.1 Visibility & Core Control
 | Action Name | Parameter Type | Description | State/Effects |
 | :--- | :--- | :--- | :--- |
-| `toggleVisibility` | `null` | Toggles the visibility of all desktop icons and widgets. | Reversible UI toggle. Global shortcut: `<Super><Shift>D`. |
+| `toggleVisibility` | `null` | Hide or restore desktop grids. Floating pinned widgets stay visible. | Reversible UI toggle. Preferred portal shortcut: `<Super><Shift>D`. |
 | `changeDesktopIconSettings` | `null` | Opens the Adw-DING Preferences window. | Opens GUI. |
 | `showShortcutViewer` | `null` | Displays the keyboard shortcuts reference dialog. | Opens GUI. |
+| `reloadCSS` | `null` | Reload the GTK override stylesheet. | Does not reload WebKit HTML. |
+| `changeDesktop` | `null` | Choose a desktop folder. | Changes the displayed directory. |
+| `restoreDefaultDesktop` | `null` | Restore the default desktop folder. | Check enabled state first. |
 
 ### 3.2 Layout & Arrangement
 | Action Name | Parameter Type | Description | State/Effects |
 | :--- | :--- | :--- | :--- |
 | `cleanUpIcons` | `null` | Sorts all icons on the desktop according to the current arrange order. | Changes icon arrangement; filesystem effects not established. Requires `keep-arranged` to be false or overridden. |
-| `keep-arranged` | `boolean` | Enables/disables automatic icon arrangement. | Stateful: Synced with GSettings key `keep-arranged`. |
-| `keep-stacked` | `boolean` | Enables/disables stacking of identical file types. | Stateful: Synced with GSettings key `keep-stacked`. |
-| `sort-special-folders` | `boolean` | Enables/disables sorting of Home/Trash/Drives. | Stateful: Synced with GSettings key `sort-special-folders`. |
+| `keep-arranged` | `null` | Enables/disables automatic icon arrangement. | Stateful: Synced with GSettings key `keep-arranged`. |
+| `keep-stacked` | `null` | Enables/disables stacking of identical file types. | Stateful: Synced with GSettings key `keep-stacked`. |
+| `sort-special-folders` | `null` | Enables/disables sorting of Home/Trash/Drives. | Stateful: Synced with GSettings key `sort-special-folders`. |
 | `arrangeaction` | `string` | Sets the icon arrangement order. | **Stateful**: Values: `"NAME"`, `"DESCENDINGNAME"`, `"MODIFIEDTIME"`, `"KIND"`, `"SIZE"`. |
 | `arrangeByName` | `null` | Triggers `arrangeaction` with value `"NAME"`. | Convenience wrapper. |
 | `arrangeByDescendingName` | `null` | Triggers `arrangeaction` with value `"DESCENDINGNAME"`. | Convenience wrapper. |
@@ -83,13 +82,13 @@ Adw-DING exposes numerous actions via its GApplication interface. These can be t
 ### 3.4 System Integration
 | Action Name | Parameter Type | Description | State/Effects |
 | :--- | :--- | :--- | :--- |
-| `showDesktopInFiles` | `null` | Opens the desktop directory in the default file manager (Nautilus). | Launches external app. |
+| `showDesktopInFiles` | `null` | Opens the desktop directory through the default URI handler. | Launches external app. |
 | `openDesktopInTerminal` | `null` | Opens a terminal at the desktop directory. | Launches external app. |
 | `changeBackGround` | `null` | Opens the GNOME Background settings panel. | Launches external app. |
 | `changeDisplaySettings` | `null` | Opens the GNOME Display settings panel. | Launches external app. |
 | `displayShellBackgroundMenu` | `null` | Triggers the GNOME Shell background context menu at the cursor. | Requires extension D-Bus service. |
-| `createDesktopShortcut` | `a{sv}` | Creates a desktop shortcut for an application. | **Parameterized**: Takes a dictionary of app info (e.g., `{'filename': 's'}`). |
-| `newDocument` | `string` | Creates a new document from a template. | **Parameterized**: Takes template name string. |
+| `createDesktopShortcut` | `a{sv}` | Creates a desktop shortcut for an application. | **Parameterized**: Handler reads `uri`, `X` and `Y`. Verify source and placement. |
+| `newDocument` | `string` | Copies a [New Document template](templates.md) into the desktop folder. | **Parameterized**: Takes a template file path. |
 
 ### 3.5 Widget Controls (Requires `show-desktop-widgets` enabled)
 | Action Name | Parameter Type | Description | State/Effects |
@@ -99,9 +98,38 @@ Adw-DING exposes numerous actions via its GApplication interface. These can be t
 | `closeWidget` | `null` | Removes the currently selected widget instance. | **Destructive**: Deletes widget state. |
 | `updatePinnedWindowPosition` | `(sii)` | Updates the position of a pinned widget window. | **Parameterized**: Takes `(instanceId, x, y)`. |
 | `toggleWidgetLayer` | `null` | Toggles the widget layer visibility (above/below icons). | Visual toggle. Shortcut: `<Control><Shift>L`. |
-| `lowerWidgetLayer` | `null` | Moves the widget layer below application windows. | Z-order change. |
-| `raiseWidgetLayer` | `null` | Moves the widget layer above application windows. | Z-order change. |
-| `togglePinnedWidgetsBelowApps` | `null` | Toggles whether pinned widgets stay below app windows. | Stateful: Synced with GSettings `keep-pinned-widgets-below-apps`. Shortcut: `<Control><Shift>W`. |
+| `lowerWidgetLayer` | `null` | Return to desktop icon interaction on all grids. | Z-order change. |
+| `raiseWidgetLayer` | `null` | Raise widgets above icons for editing on all grids. | Z-order change. |
+| `togglePinnedWidgetsBelowApps` | `null` | Float or lower all pinned widgets, including while desktop grids are hidden. | Flips GSettings `keep-pinned-widgets-below-apps`. Preferred global Super+Shift+W. Local shortcut: `<Control><Shift>W`. |
+
+### 3.6 Keyboard navigation and file context
+
+These actions depend on the focused grid, active item, selection, or menu state. An enabled action can still have no target. Verify the target before any requested operation. Never invoke these as probes or bind a destructive action to a global shortcut.
+
+| Actions | Parameter | Purpose |
+| --- | --- | --- |
+| `toggleKeyboardSelection`, `chooseIconLeft`, `chooseIconRight`, `chooseIconUp`, `chooseIconDown`, `menuKeyPressed` | `null` | Desktop keyboard navigation and context menu |
+| `openOneFileAction`, `openMultipleFileAction`, `openInNewWindow`, `doopenwith` | `null` | Open active or selected items |
+| `stackunstack` | `s` | Toggle a stack by content type |
+| `properties`, `showinfiles`, `openinterminal` | `null` | Inspect or navigate from an item |
+| `docut`, `docopy`, `dorename`, `bulkCopy`, `bulkMove`, `makeLinks`, `newfolderfromselection` | `null` | Clipboard and file operations |
+| `movetotrash`, `deletepermanantly`, `emptytrash` | `null` | Destructive operations. Preserve the exact spelling of `deletepermanantly`. |
+| `eject`, `unmount` | `null` | Disconnect volumes |
+| `extractautoar`, `extracthere`, `extractto`, `compressfiles` | `null` | Archive operations |
+| `sendto` | `null` | Compose mail with selected files via `xdg-email` |
+| `sendfiles` | `s` | [GSConnect](sharing.md) device name. Sends the files captured when building the device menu. |
+| `graphicslaunch`, `runasaprogram`, `allowdisallowlaunching` | `null` | Launch or change trust. Respect executable trust checks. |
+| `onScriptClicked` | `s` | [Run a trusted script](scripts.md) on the current selection. The argument is the script path. |
+| `desktopAction` | `as` | Desktop entry action with path, action name and action |
+
+### 3.7 Internal coordination
+
+Inventory only. Leave these to the application and its companion.
+
+| Actions | Parameter | Owner |
+| --- | --- | --- |
+| `updateGridWindows` | `av` | Monitor geometry synchronization |
+| `textEntryAccelsTurnOn`, `textEntryAccelsTurnOff` | `null` | Text entry accelerator management |
 
 ## 4. Public D-Bus Interfaces
 
@@ -124,11 +152,52 @@ Adw-DING exposes numerous actions via its GApplication interface. These can be t
 *   **Interface**: `org.gtk.Actions` (Standard GApplication D-Bus interface)
 *   **Usage**: Actions can be activated remotely using the standard GDBus action group mechanism.
 
-Use `gapplication list-actions com.desktop.ding` and `gapplication action com.desktop.ding ACTION [PARAMETER]`. For D-Bus, introspect the actual object first. Standard `org.gtk.Actions.Activate` takes `s`, `av`, `a{sv}`; for a verified parameterless action use:
+Discover with `org.gtk.Actions.List` or `org.gtk.Actions.DescribeAll`. Invoke with `gapplication action com.desktop.ding ACTION [PARAMETER]`. For D-Bus, introspect the actual object first. Standard `org.gtk.Actions.Activate` takes `s`, `av`, `a{sv}`; for a verified parameterless action use:
 
 ```sh
 gdbus call --session --dest com.desktop.ding --object-path /com/desktop/ding --method org.gtk.Actions.Activate toggleVisibility '[]' '{}'
 ```
+
+## XDG integration
+
+Run as the graphical user. Capture existing values before requested changes, preserve unrelated configuration and verify afterward. Desktop IDs identify installed launchers and can differ from executable names.
+
+```sh
+xdg-mime query default inode/directory
+gio mime inode/directory
+xdg-user-dir DESKTOP
+xdg-terminal-exec --print-id
+xdg-mime query default x-scheme-handler/mailto
+command -v xdg-email
+```
+
+### Folder opening and Nautilus services
+
+- **Open a directory.** Ordinary folder opens and `showDesktopInFiles` follow the default handler for local directories. To make another installed file manager the default, use `xdg-mime default "$desktop_id" inode/directory` with its verified desktop ID. Check both XDG and GIO afterward. A compositor shortcut that explicitly launches a particular file manager is independent.
+- **Reveal a selection.** `showinfiles` uses `org.freedesktop.FileManager1.ShowItems`. The service owner can differ from the MIME default. The separate `openInNewWindow` action depends on GNOME Files being the default. Check runtime enablement.
+- **Move, copy, trash, undo or redo.** Keep Nautilus installed and available for session-bus activation. Adw-DING uses `org.gnome.Nautilus.FileOperations2` on `org.gnome.Nautilus` at `/org/gnome/Nautilus/FileOperations2`. A visible Nautilus window is unnecessary. If folders open but moves fail, check the service independently. Do not switch the MIME handler back as a repair or move files as a probe.
+
+### Default terminal
+
+`openDesktopInTerminal` uses the current desktop directory. `openinterminal` uses the active directory item. Both route through `launchTerminal()`, which prefers `xdg-terminal-exec` and falls back to discovered terminal desktop entries if unavailable or spawning fails. Verify the working directory as well as which terminal opens.
+
+On Omarchy use `omarchy default terminal` to inspect and, for example, `omarchy default terminal kitty` when requested and installed. Back up a customized `~/.config/xdg-terminals.list` first because the setter rewrites it. Elsewhere inspect `${XDG_CONFIG_HOME:-$HOME/.config}/xdg-terminals.list` and desktop-specific overrides. Prefer the chosen terminal's installed desktop ID in the applicable list and preserve fallback entries. Check `xdg-terminal-exec --print-id` where supported. Changing a shell's `$TERMINAL` alone does not establish the app's choice.
+
+### Desktop folder
+
+Check `xdg-user-dir DESKTOP` and the `XDG_DESKTOP_DIR` entry in `${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs`. Adw-DING reads this entry with a GLib special-directory fallback. Check that the path exists and is the intended folder, especially when it resolves to the home directory. Never assume an English folder name.
+
+Use `changeDesktop` for the chooser or `restoreDefaultDesktop` for the localized default. For an explicitly requested existing directory, back up the config and use `xdg-user-dirs-update --set DESKTOP "$absolute_path"` if available. Recheck the path and displayed contents. Changing the XDG location affects other applications and does not move the old files. Keep file migration a separate decision.
+
+### Templates folder
+
+Resolve `xdg-user-dir TEMPLATES` separately from `DESKTOP`. Use the [template guide](templates.md) for menu discovery, disabled roots, reusable documents and one-time copies.
+
+### Email attachments
+
+The utility is `xdg-email` from `xdg-utils`. For a requested default mail app, use `xdg-mime default "$desktop_id" x-scheme-handler/mailto` with the verified launcher ID. A working mail link does not establish attachment support, particularly with webmail.
+
+The `sendto` action uses `xdg-email` with repeated `--attach` arguments. Confirm the selection first. A directory prompts for ZIP creation and needs `zip`. Opening a composer neither sends mail nor confirms that the attachments arrived. Check the draft before reporting success.
 
 ## 5. User-Controllable GSettings Keys
 
@@ -156,7 +225,7 @@ gdbus call --session --dest com.desktop.ding --object-path /com/desktop/ding --m
 | `free-position-icons` | Boolean | `false` | Allow free positioning of icons outside the grid. |
 | `keep-pinned-widgets-below-apps` | Boolean | `false` | Keep pinned widgets below application windows. |
 | `show-desktop-widgets` | Boolean | `false` | Enable desktop widgets layer. |
-| `globalshortcutoverrides` | Dict of Strings (`a{ss}`) | `{}` | User-defined global shortcut overrides by action name. |
+| `globalshortcutoverrides` | Dict of Strings (`a{ss}`) | `{}` | Portal assignments by action name. Verify current registration in the shortcut viewer. |
 | `togglevisibility` | Array of Strings (`as`) | `[]` | **Legacy**. Keyboard shortcuts for toggle visibility. |
 | `shortcutoverrides` | Dict of Strings (`a{ss}`) | `{}` | User-defined application shortcut overrides. |
 
@@ -188,18 +257,18 @@ gsettings set org.gnome.desktop.interface show-hidden-files true
 2.  **App Cleanup**: If installed locally (not in `/usr`), the app removes its temporary `.desktop` file and icon cache updates during shutdown (`_onShutdown`).
 
 ### Visibility Control
-*   **Toggle**: `toggleVisibility` action or `<Super><Shift>D`.
-*   **State**: Managed by `windowManager._hidden`. When hidden, all desktop grids are hidden.
+*   **Toggle**: `toggleVisibility` action or the confirmed portal shortcut (preferred `<Super><Shift>D`).
+*   **State**: Managed by `windowManager._hidden`. Floating pinned windows are independent of grid visibility. Lowering them while grids are hidden hides them too. Toggle their stacking again to bring them back without restoring icons. See [portal setup and direct commands](SKILL.md#portal-registration-and-fallback).
 
 ## 7. Compositor-Specific Restrictions
 
 1.  **Wayland Requirement**: Adw-DING's desktop mode **requires** a Wayland session. It explicitly checks for `GdkWayland.WaylandDisplay` and fails if running on X11 without layer shell support.
 2.  **Layer Shell Support**: The compositor must support the `zwp_linux_layer_shell_v1` protocol. If unsupported, it falls back to windowed mode or GNOME Shell extension integration (if available).
-3.  **GNOME Shell Extension**: Full functionality (geometry updates, D-Bus control) depends on the `gtk4-ding@smedius.gitlab.com` GNOME Shell extension being active. Without it, the app runs in a limited standalone mode.
+3.  **GNOME Shell Extension**: The companion provides Shell-specific integration. The layer-shell backend can export application actions independently.
 
 ## 8. Widget Controls & Layout
 
-*   **Widget Layer**: Managed by `widgetManager.js`. Widgets are rendered in a separate layer below icons (or above apps if configured).
+*   **Widget Layer**: Managed by `widgetManager.js`. Raising the edit layer changes desktop stacking relative to icons. GNOME can also synchronize with its Shell companion. Use the pinned-widget preference for app-window stacking.
 *   **Pinned Widgets**: Can be pinned to specific locations. Their positions can be updated via the `updatePinnedWindowPosition` action.
 
 ## 9. Destructive Actions & Prerequisites
@@ -212,7 +281,6 @@ gsettings set org.gnome.desktop.interface show-hidden-files true
 | `doUndo` / `doRedo` | **High**: Reverts/applies file operations. | Undo/Redo history available via Nautilus FileOperations2. |
 | `toggleVisibility` | **Low**: Hides UI. | None. |
 
-This reference covers all operational controls, interfaces, and configuration options for Adw-DING as of commit `36c49165f6b64717d31d5e9426b4167028bf4269`.
 ## Appearance control
 
-Candidate parameterless action `reloadCSS` reloads the user stylesheet. Verify runtime availability before invoking. See [appearance.md](appearance.md) for paths, selectors, live reload and rollback.
+Candidate parameterless action `reloadCSS` reloads the detected desktop stylesheet and personal CSS independently. Verify runtime availability before invoking. See [appearance.md](appearance.md) for paths, selectors, live reload and rollback.

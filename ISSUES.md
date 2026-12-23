@@ -38,7 +38,7 @@ Please report errors, and if you can fix it, please do so. See Contributing belo
 
 You can override the default CSS file to change app appearance. This can break the app or display, please be mindfull.
 
-  - User override file: `~/.config/<application-id>/stylesheet-override.css` (currently `~/.config/com.desktop.ding/stylesheet-override.css`).
+  - User override file: `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css`.
   - Loaded automatically on app start and when the “Reload CSS” action is triggered.
   - To reload without restarting: in Preferences, Option-click the “More” tab to expose the hidden “Reload CSS” action.
   - The overrides are applied at a higher 'User' priority than the 'Application' priority of the basseline CSS.

@@ -1,6 +1,6 @@
-# Operational verification and safe theming
+# Adw-DING appearance and live GTK overrides
 
-The inventory below comes from the local source investigation at commit `36c49165f6b64717d31d5e9426b4167028bf4269`; it is not a runtime-tested or guaranteed exhaustive selector list. Verify dynamic classes with GTK Inspector or current source (`git grep -nE 'add_css_class|remove_css_class|set_css_classes|set_name|css_classes|css_name' -- app data`). Inspect `data/stylesheet.css` and UI definitions for additional selectors. Locate installed resources through the package manifest; do not assume a loose installed stylesheet exists. Check the actual configuration path if XDG_CONFIG_HOME is customized.
+See [customization recipes](customization.md) for intent, per-feature edits and undo, and [Omarchy theming](omarchy-theming.md) for palette integration. Verify dynamic classes with GTK Inspector or current source (`git grep -nE 'add_css_class|remove_css_class|set_css_classes|set_name|css_classes|css_name' -- app data`). Inspect `data/stylesheet.css` and UI definitions for additional selectors. Locate installed resources through the package manifest; do not assume a loose installed stylesheet exists. Check the actual configuration path if XDG_CONFIG_HOME is customized.
 
 ## Graphical CSS editor (Easter egg)
 
@@ -14,17 +14,13 @@ Repeat steps 4 and 5 to try changes without restarting Adw-DING. **Reload** runs
 
 ## Live workflow
 
-1. Discover `reloadCSS` with `gapplication list-actions com.desktop.ding` and inspect its enabled state and signature with `gdbus call --session --dest com.desktop.ding --object-path /com/desktop/ding --method org.gtk.Actions.Describe reloadCSS` (verify object path by introspection).
+Use the [persistent recovery procedure](recovery.md) before changing files or settings. Validate candidates before activation. Restore only the requested scope.
+
+1. Discover `reloadCSS` with the [live action query](SKILL.md#application-actions) and inspect its enabled state and signature with `gdbus call --session --dest com.desktop.ding --object-path /com/desktop/ding --method org.gtk.Actions.Describe reloadCSS` (verify object path by introspection).
 2. Inspect existing override file and any symlink. Preserve its contents and back it up before editing. Do not overwrite a theme-managed symlink or unrelated rules. Create the parent directory if necessary. Apply narrowly scoped GTK CSS, preferably in a marked managed block; preserve all other user rules. Never write the bundled resource or global GTK stylesheet for an app-only request.
-3. After editing, run `gapplication action com.desktop.ding reloadCSS` if verified enabled and parameterless. No restart is required according to the report. Reload again after each edit; a file watcher is not reported.
+3. After editing, run `gapplication action com.desktop.ding reloadCSS` if verified enabled and parameterless. Reload after each edit or restoration. No restart is needed.
 4. Check for CSS parsing errors in application logs where available and verify the visible result. A successful action call alone does not prove CSS was accepted. Restore the backup and reload if the change fails. If no override existed originally, remove only the file created for this operation when rolling back.
-5. For Omarchy theme changes, generate scoped CSS from the active palette and reload explicitly after the theme update. Do not install hooks or change global theme configuration without approval. Do not assume GTK accent changes propagate automatically; verify.
-
-The examples below are candidates. GTK CSS support depends on the installed GTK version; HTML widget DOM selectors do not work in GTK CSS. Do not modify packaged HTML widget files to achieve native styling. The `.active` overlay example requires confirming that class exists.
-
-# Adw-DING CSS Customization Reference
-
-This document provides a source-report-derived technical reference for customizing the appearance of **Adw-DING** (Desktop Icons New Generation) using GTK4 CSS and HTML widget styling, based on the pinned source commit `36c49165f6b64717d31d5e9426b4167028bf4269`.
+5. For a persistent theme integration, follow the [hook workflow](omarchy-theming.md#follow-future-theme-switches) only when requested.
 
 ## 1. Application CSS Files & Resource Paths
 
@@ -37,13 +33,16 @@ Adw-DING uses two distinct styling layers: native GTK4 widgets and embedded HTML
 *   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_resource()` at runtime.
 
 ### User-Override Stylesheet
-*   **Path:** `~/.config/com.desktop.ding/stylesheet-override.css`
+*   **Path:** `${XDG_CONFIG_HOME:-$HOME/.config}/com.desktop.ding/stylesheet-override.css` in desktop mode. Windowed mode uses `com.desktop.dingtest`.
 *   **Purpose:** Allows users to override application styles without modifying source code or rebuilding resources.
-*   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_path()` if the file exists; otherwise, an empty string is loaded.
+*   **Loading Mechanism:** Loaded via `Gtk.CssProvider.load_from_path()` if the file exists.
 
 ### HTML Widget Stylesheets
-HTML widgets (e.g., Weather, Clock) use standard web CSS but are styled by a shared host stylesheet:
-*   **Shared Host Helper:** `Widget Helpers/ding-widget.css`
+
+For [widget-specific overrides and restart](customization.md#edit-a-specific-webwidget), resolve the active user-first manifest ID and edit the CSS its HTML loads. The app override affects GTK only.
+
+HTML widgets and their separate preferences documents choose which web stylesheets to import.
+*   **Optional helper:** `adw-ding-webwidgets/helpers/ding-widget.css` in the developer skill
 *   **Per-Widget Files:** `<widget_dir>/ding-widget.css`, `<widget_dir>/style.css`, etc.
 *   **Injection:** A transparency stylesheet is injected into every widget's WebView to ensure it blends with the desktop background:
     ```css
@@ -63,21 +62,21 @@ HTML widgets (e.g., Weather, Clock) use standard web CSS but are styled by a sha
 | `#errorstate.background` | Error State Window | Red-tinted background for error states. |
 | `#testwindow.background` | Test/Windowed Mode | Black background for standalone test windows. |
 | `box > #file-item` | Icon Container | Padding, border-radius (5px), and base styling for icon items. |
-| `box > #file-item:hover` | Hover State | Semi-transparent foreground color overlay on hover. |
+| `box > #file-item:hover`, `box > #file-item.mimic-hovered` | Hover State | Semi-transparent foreground color overlay on hover. |
 | `box > #file-item.desktop-icons-selected` | Selection State | Semi-transparent background color overlay for selected icons. |
 | `box.desktop-icon-container.keyboard-selected` | Keyboard Focus | Inset box-shadow and background to indicate keyboard focus. |
-| `box > label.file-label` | Icon Labels (Light) | White text with black text-shadow for readability. |
-| `box > label.file-label-dark` | Icon Labels (Dark) | Black text with white text-shadow for readability. |
+| `box > label.file-label` | White label preference | White text with black text-shadow for readability. |
+| `box > label.file-label-dark` | Black label preference | Black text with white text-shadow for readability. |
 | `.widget-picker-row` | Widget Picker UI | Padding and styling for the "Add Widget" dialog rows. |
 | `.widget-picker-row-alt:not(:selected)` | Widget Picker Rows | Subtle background tint for alternating rows. |
 | `#ding-widget.dragging` | Draggable Widget | Blue outline, slight scale transform, and background tint during drag. |
-| `#ding-widget.ding-widget-selected` | Selected Widget | Blue-tinted box-shadow and background for selected widgets. |
+| `#ding-widget.ding-widget-selected` | Selected Widget | Accent-tinted box-shadow and background for selected widgets. |
 | `#ding-widget-close-button` | Widget Close Button | Circular button styling with hover states. |
 | `#ding-widget-pin-button` | Widget Pin Button | Circular button; adds `.pinned` class when active. |
 | `#ding-widget-add-button` | Add Widget Button | Large circular button for the widget grid overlay. |
 | `#ding-pinned-overlay-controls` | Pinned Overlay Controls | Floating control bar styling (opacity transitions). |
 
-### HTML Widget DOM State Classes (`Widget Helpers/ding-widget.css`)
+### HTML Widget DOM State Classes (`app/widgetApi.js`)
 The host dynamically applies these classes to the `<body>` of HTML widgets to reflect state:
 *   `body[data-theme="dark"]` / `body[data-theme="light"]`: System theme hint.
 *   `body.ding-selected`: Widget is currently selected.
@@ -86,29 +85,56 @@ The host dynamically applies these classes to the `<body>` of HTML widgets to re
 *   `body.ding-reduced-motion`: System "Reduce Animations" setting is enabled.
 *   `html[dir="rtl"]`: Text direction override for RTL languages.
 
-**Conditional Visibility Helpers:**
+**Conditional visibility helpers when the optional CSS is loaded**
+
 *   `.ding-only-edit` / `.ding-only-selected` / `.ding-only-pinned`: Elements with these classes are hidden by default and shown only when the corresponding body class is present.
 
 ## 3. CSS Provider Loading & Precedence
 
-CSS providers are registered in `app/preferences.js` (`_initLocalCSSprovider`) using `Gtk.StyleContext.add_provider_for_display()`.
+For a property set by multiple layers, the highest GTK provider priority wins.
 
-1.  **Application Priority:** `Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION`
-    *   Loaded from the bundled GResource (`/com/desktop/ding/stylesheet.css`).
-2.  **User Priority:** `Gtk.STYLE_PROVIDER_PRIORITY_USER`
-    *   Loaded from `~/.config/com.desktop.ding/stylesheet-override.css`.
+| Priority | CSS layer |
+| --- | --- |
+| 600 | Bundled application stylesheet and generated selection colors |
+| 610 | Optional stylesheet for the detected desktop (`themes/<desktop>.css`) |
+| 620 | Personal overrides (`stylesheet-override.css`) |
 
-**Precedence Rule:** In GTK4, higher priority values override lower ones. Therefore, the user override file (`USER`) always takes precedence over the bundled application stylesheet (`APPLICATION`).
+The application ID is `com.desktop.ding` in desktop mode and
+`com.desktop.dingtest` in windowed mode. When `XDG_CONFIG_HOME` is
+unset or empty, it defaults to `~/.config`.
 
-## 4. Runtime Stylesheet Monitoring & Reloading
+```text
+$XDG_CONFIG_HOME/<application-id>/
+├── stylesheet-override.css
+└── themes/
+    ├── omarchy.css
+    ├── hyprland.css
+    ├── gnome.css
+    ├── cosmic.css
+    └── sway.css
+```
 
-Adw-DING does **not** implement an automatic file watcher for the user override CSS. Changes to `stylesheet-override.css` are not applied until explicitly reloaded.
+All files are optional. Adw-DING loads the lowercase filename matching the
+detected desktop. Omarchy selects only `omarchy.css`. If the matching file is
+absent, the bundled styling and any personal rules in `stylesheet-override.css` still apply.
 
-### Manual Reload Mechanism
-A `SimpleAction` named `reloadCSS` is registered in `app/preferences.js` (`_createReloadCSSAction`). Activating this action calls `_loadCSSOverride()`, which:
-1.  Checks if `~/.config/com.desktop.ding/stylesheet-override.css` exists.
-2.  If it exists, calls `_cssOverrideProvider.load_from_path(cssOverridePath)`.
-3.  If it does not exist, loads an empty string to clear previous overrides.
+### Use another desktop’s theme
+
+To use another desktop’s Adw-DING stylesheet, put the matching import at the
+top of `stylesheet-override.css`, before any personal rules.
+
+| Preferred stylesheet | Current desktop | Line to add |
+| --- | --- | --- |
+| GNOME | Omarchy | `@import url("themes/gnome.css");` |
+| Omarchy | GNOME | `@import url("themes/omarchy.css");` |
+
+The chosen file must exist in the `themes/` directory beside `stylesheet-override.css`.
+Save `stylesheet-override.css` and click **Reload** in Preferences.
+
+## 4. Reloading stylesheets
+
+Activate `reloadCSS` after editing. Each disk provider reloads independently.
+Deleting its file clears that layer. A parse error keeps its last valid rules.
 
 ### Triggering a Reload
 You can trigger a reload without restarting the application via D-Bus:
@@ -119,103 +145,19 @@ gapplication action com.desktop.ding reloadCSS
 ## 5. Theme Colors, Variables & Appearance
 
 ### Dynamic Color Injection
-The file `data/stylesheet.css` defines custom CSS variables that depend on the system theme:
-```css
-@define-color desktop_icons_bg_color @theme_selected_accent_color;
-@define-color desktop_icons_fg_color @theme_selected_fg_color;
-```
-*Note:* The source comments indicate these colors are dynamically injected into `Gdk.Display` CSS by JavaScript code in `DesktopManager` before the stylesheet is loaded, with fallbacks if the theme variables do not exist.
+The opening color declarations in `data/stylesheet.css` are comments. In `app/preferences.js`, `_configureSelectionColor()` reads the libadwaita accent RGBA when available or looks up `accent_bg_color`. `_configureHoverColor()` looks up `accent_fg_color`. Both have fallbacks. `_setCSSColors()` publishes `@desktop_icons_bg_color` and `@desktop_icons_fg_color` through a GTK CSS provider. These are selection and hover colors, independent of filename text color.
 
 ### Dark/Light Appearance
 *   **GTK Side:** Relies on Adwaita's automatic dark mode detection via `Adw.StyleManager`.
 *   **HTML Widgets:** The host explicitly sets `body[data-theme="dark"]` or `light` based on `this._preferences.darkmode`. Widget authors can use this attribute to switch color palettes.
 
 ### Selection & Hover Styling
-*   **Selection:** Uses `alpha(@desktop_icons_bg_color, 0.3)` for selected icons and widgets.
+*   **Selection:** Uses `alpha(@desktop_icons_bg_color, 0.3)` for selected icons. Selected widgets use 0.12 background alpha and 0.9 shadow alpha.
 *   **Hover:** Uses `alpha(@desktop_icons_fg_color, 0.3)` for hover states.
 *   **Keyboard Focus:** Draws an inset box-shadow (`inset 0 0 0 2px alpha(@desktop_icons_fg_color, 0.6)`) on the container when focused via keyboard navigation.
 
-## 6. GTK CSS vs. HTML Widget CSS Differences
+## 6. Styling boundaries
 
-| Feature | GTK CSS (`data/stylesheet.css`) | HTML Widget CSS (`ding-widget.css`) |
-| :--- | :--- | :--- |
-| **Target** | Native `Gtk.Widget` actors (buttons, windows, labels). | WebKit2 WebView content (HTML/CSS). |
-| **State Handling** | Uses GTK widget classes (`.selected`, `.hovered`). | Uses DOM attributes/classes (`body[data-theme]`, `body.ding-selected`). |
-| **Theming** | Inherits from Adwaita/GTK theme engine. | Must explicitly handle dark/light via CSS selectors or JS. |
-| **Transparency** | Managed by GTK window compositor. | Explicitly forced via injected `!important` rules in `widgetApi.js`. |
-| **Animations** | Uses GTK animations (e.g., `shadow-descend`). | Uses standard CSS `@keyframes` and `transition`. |
-
-## 7. GTK4 CSS Limitations & Unsupported Properties
-
-When writing custom CSS for Adw-DING, be aware of GTK4's limitations compared to web CSS:
-*   **Pseudo-classes:** Not all widgets support `:hover` or `:active` without specific flags (e.g., `can-target`).
-*   **Custom Properties:** While `var()` is supported in modern GTK4, complex fallbacks may behave differently than in browsers.
-*   **Box Shadows:** Support varies by theme engine; some Adwaita themes may ignore or flatten `box-shadow`.
-*   **Transforms:** `transform: scale()` and `translate()` are supported but may interact unpredictably with GTK's layout system if not used carefully on fixed-size actors.
-*   **Background Images:** `background-image` is supported but must reference valid resources or file paths; web URLs are generally ignored unless explicitly handled by the theme engine.
-
-## 8. Practical CSS Examples for Customization
-
-Create or edit `~/.config/com.desktop.ding/stylesheet-override.css`.
-
-### Example 1: Change Icon Label Colors
-```css
-/* Force white labels regardless of theme */
-box > label.file-label,
-box > label.file-label-dark {
-    color: #ffffff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-}
-```
-
-### Example 2: Modify Widget Chrome Buttons
-```css
-/* Make pin button red when active */
-#ding-widget-pin-button.pinned {
-    background-color: #e01b24;
-}
-
-/* Remove border-radius from add button */
-#ding-widget-add-button {
-    border-radius: 0px;
-}
-```
-
-### Example 3: Adjust Widget Grid Overlay
-```css
-/* Make the pinned overlay controls more opaque */
-#ding-pinned-overlay-controls.active {
-    opacity: 1.0;
-    background-color: rgba(0, 0, 0, 0.5);
-}
-```
-
-### Example 4: HTML Widget Theme Override
-If you want to force a specific look on all HTML widgets regardless of system theme:
-```css
-/* This requires injecting into the widget's own CSS or using a browser extension-like approach, 
-   as GTK cannot directly style WebKit content. However, you can influence it via the host state classes 
-   if the widget respects them. */
-
-body[data-theme="dark"] .some-widget-class {
-    background: #1a1a1a;
-}
-```
-
-## 9. External Theme Managers (e.g., Omarchy)
-
-Theme managers like **Omarchy** typically manage GTK themes, icons, and cursors via `~/.config/gtk-4.0/settings.ini` or similar configuration files. They do not natively manage Adw-DING's specific override path.
-
-### How to Integrate
-1.  **Manual Symlink:** You can symlink your theme manager's CSS output to DING's override path:
-    ```bash
-    # Only after backing up existing overrides and obtaining approval:
-ln -s /path/to/omarchy/output.css ~/.config/com.desktop.ding/stylesheet-override.css
-    ```
-2.  **Accent Color Reliance:** Since Adw-DING uses `@theme_selected_accent_color` for selection and hover states, changing the system accent color via Omarchy will automatically update DING's selection colors without needing a CSS override.
-3.  **Widget Styling:** For HTML widgets, you would need to modify the individual widget's `ding-widget.css` or `style.css` files directly, as they are not controlled by the GTK theme engine.
-
-### Restoring Defaults
-To restore default styling:
-1.  Back up and rename `~/.config/com.desktop.ding/stylesheet-override.css`.
-2.  Trigger a reload via D-Bus (see Section 4).
+- GTK styles native nodes such as icon labels, popover rows, widget frames and controls. Check node names and ancestry in the target process. Browser layout properties and DOM selectors do not apply here.
+- WebKit styles the HTML widget and its preference form independently. The host provides a light/dark hint and transparent document background. A child element may still paint a solid card. See [web CSS examples](customization.md#html-content-and-webwidget-preferences).
+- For external themes, read the [Omarchy palette mapping](omarchy-theming.md#read-the-current-design). Automatic light/dark detection alone does not synchronize selection, hover, font or popup colors.

@@ -20,6 +20,7 @@ import {
     DBusUtils,
     GnomeMonitorManager,
     GtkWindowMonitorManager,
+    loadOmarchyIntegration,
     loadHyprlandIPC,
     loadHyprlandIntegration,
     loadHyprlandMonitorManager,
@@ -114,7 +115,9 @@ function detectDesktopEnvironment() {
         GLib.getenv('XDG_SESSION_DESKTOP') ||
         GLib.getenv('DESKTOP_SESSION') || '').toLowerCase().split(':');
 
-    let desktop = ['cosmic', 'sway', 'hyprland', 'gnome']
+    const supportedDesktops = ['cosmic', 'sway', 'hyprland', 'gnome'];
+
+    let desktop = supportedDesktops
         .find(name => desktopNames.includes(name)) || desktopNames[0];
 
     if (!desktop) {
@@ -126,6 +129,10 @@ function detectDesktopEnvironment() {
 
     const isOmarchy = desktop === 'hyprland' && Boolean(GLib.getenv('OMARCHY_PATH'));
 
+    const themeName = isOmarchy ? 'omarchy' : desktop;
+    const themeFile = supportedDesktops.includes(desktop)
+        ? `${themeName}.css` : null;
+
     let sessionType = GLib.getenv('XDG_SESSION_TYPE')?.toLowerCase();
     if (!sessionType) {
         if (GLib.getenv('WAYLAND_DISPLAY'))
@@ -135,7 +142,7 @@ function detectDesktopEnvironment() {
     }
 
     return Object.freeze({
-        desktop, sessionType, isOmarchy, hyprlandSignature,
+        desktop, sessionType, isOmarchy, hyprlandSignature, themeFile,
     });
 }
 
@@ -181,6 +188,11 @@ async function getDesktopBackend(argv) {
 
     switch (backend.name) {
     case 'layer-shell-desktop':
+        if (backend.environment.isOmarchy) {
+            const {OmarchyIntegration} = await loadOmarchyIntegration();
+            backend.component.OmarchyIntegration = OmarchyIntegration;
+        }
+
         if (backend.environment.desktop === 'hyprland' &&
             backend.environment.hyprlandSignature) {
             const {HyprlandIPC} = await loadHyprlandIPC();

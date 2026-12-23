@@ -90,19 +90,11 @@ class DrawGrid extends DisplayGrid {
         const width = xFin - xInit;
         const height = yFin - yInit;
 
-        const fillColor = new Gdk.RGBA({
-            red: this.Prefs.selectColor.red,
-            green: this.Prefs.selectColor.green,
-            blue: this.Prefs.selectColor.blue,
-            alpha: 0.15,
-        });
-
-        const outlineColor = new Gdk.RGBA({
-            red: this.Prefs.selectColor.red,
-            green: this.Prefs.selectColor.green,
-            blue: this.Prefs.selectColor.blue,
-            alpha: 1.0,
-        });
+        const [found, color] = this._drawArea.get_style_context()
+            .lookup_color('desktop_icons_rubberband_color');
+        const {red, green, blue} = found ? color : this.Prefs.selectColor;
+        const fillColor = new Gdk.RGBA({red, green, blue, alpha: 0.15});
+        const outlineColor = new Gdk.RGBA({red, green, blue, alpha: 1.0});
 
         this._roundedRectangleDraw(
             xInit,
@@ -215,6 +207,7 @@ class ControlGrid extends DrawGrid {
     }
 
     stopDragHandling() {
+        this._resetDesktopClick();
         this._stopSpringLoadedTimer();
         this.dragIsOverGrid = false;
 
@@ -374,25 +367,39 @@ class ControlGrid extends DrawGrid {
         this._buttonClick.set_exclusive(true);
         this._buttonLongClick.set_exclusive(true);
         this._buttonClick.group(this._buttonLongClick);
-        this._longHandled = false;
 
         this._buttonLongClick.connect('pressed', (actor, x, y) => {
-            this._longHandled = true;
+            this._resetDesktopClick();
             this._doGestureLongPress(actor, x, y);
         });
 
-        this._buttonLongClick.connect('cancelled', _actor => {
-            this._longHandled = false;
-        });
+        // this._desktopClick carries state between signals and is null when idle.
+        // On press     {button, nPress, isShift, isCtrl, released: false}
+        // On release   {...currentClick, X, Y, x, y, released: true}
+        //
+        // Gtk.GestureClick signal       Grid action
+        // pressed                      Handle local input and start tracking the click.
+        // released                     Finish local handling and validate the click.
+        // stopped                      Dispatch the completed desktop gesture.
+        // cancel                       Discard the pending click.
+        // unpaired-release             Clear state if a popover consumed the press.
+        this._buttonClick.connect('cancel', () => this._resetDesktopClick());
+
+        this._buttonClick.connect(
+            'unpaired-release',
+            () => this._resetDesktopClick()
+        );
+
+        this._buttonClick.connect(
+            'stopped',
+            () => this._onDesktopClickStopped()
+        );
 
         this._buttonClick.connect('pressed', (actor, nPress, x, y) => {
             this._doGesturePress(actor, nPress, x, y);
         });
 
         this._buttonClick.connect('released', (actor, nPress, x, y) => {
-            if (this._longHandled)
-                this._longHandled = false;
-
             this._doGestureRelease(actor, nPress, x, y);
         });
 
@@ -448,7 +455,36 @@ class ControlGrid extends DrawGrid {
             clickRectangle.intersect(clickedItem.labelRectangle)[0];
     }
 
+    _resetDesktopClick() {
+        this._desktopClick = null;
+    }
+
+    _onDesktopClickStopped() {
+        const currentClick = this._desktopClick;
+        this._resetDesktopClick();
+
+        // GTK can stop counting before the button is released.
+        if (!currentClick?.released)
+            return;
+
+        const {button, nPress, X, Y, x, y, isShift, isCtrl} = currentClick;
+
+        const doubleClick = nPress === 2;
+        const singleRightClick = nPress === 1 && button === 3;
+
+        if (doubleClick) {
+            this._desktopManager
+                .mainApp.handleDesktopGesture('double-click', button);
+        } else if (singleRightClick) {
+            this._desktopManager
+                .onReleaseButton(X, Y, x, y, button, isShift, isCtrl, this)
+                .catch(logError);
+        }
+    }
+
     _doGesturePress(actor, nPress, x, y) {
+        const previousClick = this._desktopClick;
+        this._resetDesktopClick();
         if (this._desktopManager.closePopUps())
             return;
 
@@ -475,11 +511,35 @@ class ControlGrid extends DrawGrid {
             return;
         }
 
+        const isSecondPress = nPress === 2;
+        const previousClickWasReleased = previousClick?.released === true;
+        const sameButton = previousClick?.button === button;
+
+        const previousClickHadModifiers =
+            Boolean(previousClick?.isShift || previousClick?.isCtrl);
+
+        const currentClickHasModifiers = isShift || isCtrl;
+
+        const isValidSecondClick = isSecondPress &&
+            previousClickWasReleased &&
+            sameButton &&
+            !previousClickHadModifiers &&
+            !currentClickHasModifiers;
+
+        const isLeftOrRightButton = button === 1 || button === 3;
+        const isFirstPress = nPress === 1;
+        const isValidClick = isFirstPress || isValidSecondClick;
+
+        if (isLeftOrRightButton && isValidClick) {
+            this._desktopClick =
+                {button, nPress, isShift, isCtrl, released: false};
+        }
+
         this._desktopManager
             .onPressButton(X, Y, x, y, button, isShift, isCtrl, this, timestamp);
     }
 
-    async _doGestureRelease(actor, nPress, x, y) {
+    _doGestureRelease(actor, nPress, x, y) {
         const button = actor.get_current_button();
         const state = this._buttonClick.get_current_event_state();
         const isCtrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
@@ -489,6 +549,9 @@ class ControlGrid extends DrawGrid {
         const clickItem = this._fileAt(x, y);
         const clickItemClickable = this._clickItemClickable(clickItem, X, Y);
 
+        if (clickItemClickable || this._dragManager.selectionRectangle)
+            this._resetDesktopClick();
+
         if (clickItemClickable && !this._dragManager.rubberBand) {
             clickItem._onReleaseButton(
                 actor, nPress, X, Y, x, y, isShift, isCtrl);
@@ -497,9 +560,17 @@ class ControlGrid extends DrawGrid {
 
         this._dragManager.onReleaseButton();
 
-        await this._desktopManager
-            .onReleaseButton(X, Y, x, y, button, isShift, isCtrl, this)
-            .catch(logError);
+        const currentClick = this._desktopClick;
+        if (!currentClick)
+            return;
+
+        const sameButton = currentClick.button === button;
+        const samePressCount = currentClick.nPress === nPress;
+        const shiftUnchanged = currentClick.isShift === isShift;
+        const ctrlUnchanged = currentClick.isCtrl === isCtrl;
+
+        if (sameButton && samePressCount && shiftUnchanged && ctrlUnchanged)
+            this._desktopClick = {...currentClick, X, Y, x, y, released: true};
     }
 
     _setDropDestination(widget) {
