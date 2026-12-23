@@ -371,7 +371,8 @@ class DesktopActions {
         const displayShellBackgroundMenu =
             Gio.SimpleAction.new('displayShellBackgroundMenu', null);
         displayShellBackgroundMenu.connect('activate', () => {
-            this._DBusUtils.RemoteExtensionControl.showShellBackgroundMenu();
+            if (this._DBusUtils.RemoteExtensionControl.isAvailable)
+                this._DBusUtils.RemoteExtensionControl.showShellBackgroundMenu();
         });
         this._mainApp.add_action(displayShellBackgroundMenu);
 
@@ -1077,25 +1078,26 @@ class DesktopBackgroundMenu {
         await this._desktopActions.updateClipboard()
             .catch(e => console.error(e, 'Error updating clipboard'));
         this._createDesktopBackgroundGioMenu();
-        this.popupmenu =
-            Gtk.PopoverMenu.new_from_model(this.desktopBackgroundGioMenu);
-        this.popupmenu.set_parent(grid.iconContainer);
+        const menu = Gtk.PopoverMenu.new_from_model(this.desktopBackgroundGioMenu);
+        this.popupmenu = menu;
+        menu.set_parent(grid.iconContainer);
         const menuLocation = new Gdk.Rectangle({x, y, width: 1, height: 1});
-        this.popupmenu.set_pointing_to(menuLocation);
+        menu.set_pointing_to(menuLocation);
         const menuGtkPosition = grid.getIntelligentPosition(menuLocation);
         if (menuGtkPosition !== null)
-            this.popupmenu.set_position(menuGtkPosition);
-        this.popupmenu.set_has_arrow(false);
-        this.popupmenu.popup();
-        this.popupmenu.connect('closed', () => {
+            menu.set_position(menuGtkPosition);
+        menu.set_has_arrow(false);
+        menu.connect('closed', () => {
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                this.popupmenu.unparent();
-                this.popupmenu = null;
-                if (this.popupmenuclosed)
-                    this.popupmenuclosed(true);
-                this.popupmenuclosed = null;
+                menu.unparent();
+                if (this.popupmenu === menu) {
+                    this.popupmenu = null;
+                    this.popupmenuclosed?.(true);
+                    this.popupmenuclosed = null;
+                }
                 return GLib.SOURCE_REMOVE;
             });
         });
+        menu.popup();
     }
 }

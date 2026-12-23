@@ -1,5 +1,10 @@
 #!/bin/sh
 
+if [ "$1" = skill ]; then
+    shift
+    exec /bin/bash "@DING_DATA@/omarchy-skills.sh" "$@"
+fi
+
 script="@APP_SCRIPT@"
 layer_shell=$(ldconfig -p 2>/dev/null |
     awk '$1 == "libgtk4-layer-shell.so.0" { print $NF; exit }')

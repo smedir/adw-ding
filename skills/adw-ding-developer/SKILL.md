@@ -32,6 +32,20 @@ Adw-DING is a GJS ES-module application using GTK4 and libadwaita. GNOME Shell i
 
 Inspect `dependencies/localFiles.js` for the central module export map and `dependencies/gi.js` for GI imports. Follow existing import conventions and avoid introducing circular dependencies. Do not assume a module is available in both the Shell and application processes.
 
+## Action and keybinding changes
+
+Trace `Gio.SimpleAction`, GSettings `create_action` and `add_action` across `app/`, including conditional registrations and selection-dependent handlers. Compare names, activation signatures and state with `org.gtk.Actions.DescribeAll` on the running application. Desktop-file action labels from `gapplication list-actions` are a separate inventory. Keep [the operational action reference](../adw-ding/reference.md#3-registered-gapplication-actions) synchronized with changes.
+
+Keep global registration in the desktop portal. Leave direct compositor shortcuts to the user. Check `GlobalShortcutsPortal.canConfigure` (ready session, version 2 or newer) before expecting a configuration UI. Test registration without a configuration UI on Hyprland and the configure flow on supported GNOME sessions. With the portal unavailable, verify that both enabled actions still work through `gapplication` on the session bus.
+
+Test visibility and pinning together outside edit mode. Start with visible icons and a floating pinned widget. Invoke `toggleVisibility` and confirm that only the grids disappear. Invoke `togglePinnedWidgetsBelowApps` twice, confirming the widget disappears and returns while icons stay hidden. Restore the grids and the user's original stacking preference. Repeat with widgets initially below apps to catch accidental promotion when hiding everything.
+
+Check `app/shortcuts.js` for local accelerators and global candidates, `app/shortcutManager.js` for portal assignments and overrides, and `app/utils/dbusUtils.js` for portal transport. Verify local focus versus global activation with a different app focused. Check compositor bindings for duplicate handling. Trace widget editing through `windowManager.js` and `desktopGrid.js`, and pinned-window policy through `widgetManager.js` and `widgetWindow.js`.
+
+## XDG integration
+
+Trace folder launching through `app/desktopMenu.js` and the `inode/directory` monitor in `app/preferences.js`. Test with another file manager selected while keeping Nautilus available for FileOperations2. Check FileManager1 reveal behavior separately in `app/utils/dbusUtils.js`. For terminal working directories and mail attachments see `app/fileItemMenu.js` and `app/enums.js`. For XDG desktop folder selection and persistence see `app/utils/desktopFolderUtils.js`. See [operational checks](../adw-ding/reference.md#xdg-integration).
+
 ## Backend boundaries
 
 The three modes are GNOME desktop, standalone window and Wayland layer-shell desktop. Preserve the separation between backend policy, window host, grid content and shared desktop behavior.
@@ -51,6 +65,40 @@ The three modes are GNOME desktop, standalone window and Wayland layer-shell des
 - Keep separate `AsyncQueue` instances for desktop mutations and Hyprland commands. A desktop mutation can wait for compositor readiness. Sharing a queue can deadlock. Pass deferred callbacks to `runSerializedDesktopMutation` or `runSerializedHyprlandCommand`. Await the returned promise for task errors. The queue’s `ready` promise settles after pending work recovers.
 - `HyprlandMonitorManager` inherits GDK inventory and matches connectors to Hyprland output names. Publish optional absolute logical `offsetX` and `offsetY` in the existing monitor member dictionary. In `WindowManager` use the queued snapshot for both inventory and allocation updates. Keep GTK dimensions and the GDK fallback. Subtracting reserved margins again shrinks the grid twice. Test asymmetric panels and negative output origins.
 
+### Hyprland runtime checks
+
+Run these read-only checks in the session where Adw-DING is running.
+
+```sh
+hyprctl -j monitors
+hyprctl -j layers
+hyprctl -j clients
+```
+
+- Expect one `adw-ding-desktop` surface per output on the bottom layer. Pinned widgets and their drag previews share `adw-ding-pinned-widget` on the top layer. The desktop rule’s `order = -1` sets reservation priority.
+- Compare the desktop surface origin with the monitor’s logical X/Y plus its left/top reserved space. Test a selection across outputs with a panel on only one screen. Identical panels can hide an offset error.
+- Open both application and widget preferences on a tiled workspace. Check for class `com.desktop.ding`, floating placement and one native title bar. `adw-ding-windows` identifies the rule. If the class is `gjs`, check the window’s GTK application association.
+
+The drag-selection rectangle reads the optional GTK named color `desktop_icons_rubberband_color` from the drawing overlay in `DrawGrid._doDrawRubberBand()`. Keep the base stylesheet free of this definition so `Prefs.selectColor` remains the default. Verify a CSS reload changes the next drag rectangle and removing the definition restores the fallback.
+
+## Desktop gestures and Omarchy
+
+- Keep click recognition in `ControlGrid` in `app/desktopGrid.js`. GTK supplies the count and timing. Press handles local interactions, release validates `_desktopClick` after hit testing and drag handling, and `stopped` dispatches only released clicks. Clear pending state on cancellation, unpaired release, long press and teardown. GTK can emit `stopped` before release.
+- Route a single right-click through `DesktopManager.onReleaseButton()` and double-clicks through the application’s `handleDesktopGesture()`. Keep icon, widget and rubber-band interactions local. Guard the GNOME Shell menu action with `RemoteExtensionControl.isAvailable`.
+- The layer-shell backend loads `OmarchyIntegration` through `dependencies/localFiles.js` when `environment.isOmarchy` is true. The app constructs it independently of `HyprlandIntegration`. Keep executable discovery and picker mappings in `app/integrations/omarchyIntegration.js`. Pass argument arrays to `Gio.Subprocess` and await completion asynchronously.
+
+### Omarchy gesture checks
+
+Check the launch environment for a nonempty `OMARCHY_PATH` and run `command -v omarchy-shell` in the same session. The startup log should report `omarchy-hyprland` and `layer-shell-desktop`. If the app starts at login, its environment can differ from your terminal’s.
+
+Test on empty desktop space without Shift or Ctrl. Release both clicks and let GTK finish the sequence before starting the next test.
+
+- Right-click once, dismiss the menu with a left-click, then right-click again. The menu should reopen.
+- Double-click with the right button. Only the theme picker should appear. Double-click with the left button to open the background picker.
+- Drag a selection rectangle and release. No picker should open.
+
+A missing executable leaves the gestures inactive. If the command starts but fails, check the application log for `Omarchy image picker failed`. Run `node --test tests/desktop-gestures.test.cjs tests/desktop-backend.test.cjs` to check gesture dispatch and backend selection without opening the pickers.
+
 ## Geometry, layout and persistence
 
 Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager and the content-mode classes. `DesktopGrid` has intermediate classes in `app/desktopGrid.js`: `DrawGrid`, `ControlGrid`, `WidgetGrid`, then `DesktopGrid`. Read the current declarations rather than assuming direct inheritance from `DisplayGrid`.
@@ -62,6 +110,18 @@ Start with `LayoutManager`, `WindowManager`, `DisplayGrid`, the monitor manager 
 - Preserve exact restoration when returning to known geometry, monitor-local placement, intentional user moves, grouping and existing grid/free-placement semantics. Do not let transient geometry changes overwrite canonical user intent.
 - Preserve existing WebCoLa continuous constraint refinement and Hungarian discrete assignment responsibilities. Do not substitute a new placement algorithm without understanding its invariants and regression tests.
 - Exercise monitor disconnect/reconnect, resolution changes, margins, multiple monitors, negative origins and layout transitions. Include widgets when testing layout changes.
+
+## New Document templates
+
+See [the template workflow](../adw-ding/templates.md). Trace GLib special directory lookup in `getTemplatesDir()`, the shared recursive monitor in `app/templatesScriptsManager.js`, and filtering, menu construction and `_newDocument()` in `app/desktopMenu.js`. Check unset and home roots, localized paths, empty and nested menus, hidden entries, extension stripping, live refresh and collision-safe copying. Keep the original file untouched.
+
+## Nearby file sharing
+
+Trace [Send to Mobile Device](../adw-ding/sharing.md) through `app/fileItemMenu.js`, `app/utils/gsConnect.js` and `app/utils/dbusUtils.js`. Check menu-time selection capture, device name collisions, disabled `shareFile`, service loss and mixed selections. Mock device actions for tests. LocalSend integration uses selection scripts outside the native GSConnect path.
+
+## Right-click scripts
+
+See [selection semantics and GNOME references](../adw-ding/scripts.md). Trace the script directory through `getScriptsDir()`, the live directory and submenu monitors in `app/templatesScriptsManager.js`, and the filter and launch path in `app/fileItemMenu.js`. Test file and folder selections, special icons, arguments with whitespace, environment delimiters and menu refresh after renaming or changing permissions. The monitor implementation also serves templates.
 
 ## Icons and file operations
 
@@ -96,6 +156,21 @@ Keep slice discovery lazy in `DBusUtils.movePidToScope()`. The application start
 - `app/widgetWebContext.js`, `app/widgetApi.js`: shared WebKit runtime, messaging, widget API and content security policy.
 
 Keep persistent widget state separate from transient host windows. Preserve instance identity, lifecycle cleanup, pin/unpin transitions, stacking and drag behavior. Do not treat widgets as ordinary automatically sorted icons. Verify floating and below-apps behavior in the affected backend. Preserve CSP boundaries and message validation; do not weaken security policy merely to make a widget load.
+
+## GTK CSS provider precedence
+
+`Preferences` in `app/preferences.js` assigns fixed priorities on the display.
+From lowest to highest:
+
+1. **600** — bundled `stylesheet.css` and generated selection colors.
+2. **610** — optional `themes/<filename>` selected by `environment.themeFile`
+   in `app/desktopBackend.js`.
+3. **620** — optional personal overrides in `stylesheet-override.css`.
+
+Keep each disk stylesheet in its own provider. The `reloadCSS` action refreshes
+both independently. Removing a file clears its layer, while a parse error keeps
+its last valid provider. See the [appearance guide](../adw-ding/appearance.md)
+for configuration paths and supported filenames.
 
 ## GJS and GTK conventions
 
@@ -136,6 +211,12 @@ Check `<prefix>/bin/adw-ding` and `<prefix>/share/com.desktop.ding/extension.zip
 The application ID is `com.desktop.ding`. The project supports extension-bundled and standalone application packaging; inspect current UUIDs and staging rules rather than hardcoding assumptions. Preserve resource paths, schema installation, launcher behavior, companion extension integration and AppArmor policy. Distribution scripts cover Arch, Debian, RPM and extension bundles. Do not publish packages as part of a routine code change.
 
 Node tests use mocks and cannot establish real GTK/GJS or compositor behavior. Add focused regression tests for the owning subsystem, and explicitly identify necessary runtime checks. Layout, geometry, storage, clipboard, drop shutdown, icon metadata and symlink behavior have existing test areas worth consulting.
+
+### Omarchy skill registration
+
+In standalone mode (`-Dinstall_mode=app`), Meson installs `scripts/omarchy-skills.sh` beside `skills/` in the configured data directory under `adw-ding/`. The default paths are `/usr/share/adw-ding/omarchy-skills.sh` for Arch packages, `/usr/local/share/adw-ding/omarchy-skills.sh` for system source installs and `~/.local/share/adw-ding/omarchy-skills.sh` for user installs. Keep the entire skills tree and agent helpers out of extension-mode installs, the companion ZIP and the extensions.gnome.org ZIP. Run `bash tests/extension-packaging.sh` to verify the boundary.
+
+Keep `adw-ding skill install`, `status` and `uninstall` in the early dispatch in `scripts/adw-ding.in`. The launcher invokes the helper through `/bin/bash` before layer-shell preloading or GJS startup. Run `node --test tests/omarchy-skills.test.cjs` as a regular user to check registration in a temporary home and the Arch installation notice.
 
 ## WebWidget Development
 

@@ -206,6 +206,10 @@ Launch `adw-ding` inside your Hyprland session so it inherits `HYPRLAND_INSTANCE
 
 No manual window or layer rules are needed. Adw-DING reapplies its rules after a configuration reload and disables them on normal shutdown. If you previously added a global title-bar rule, review its effect on other apps before removing it.
 
+#### Omarchy desktop gestures
+
+Adw-DING detects Omarchy when the desktop is Hyprland and `OMARCHY_PATH` is set. Launch in desktop mode with `omarchy-shell` on the application’s `PATH`. Adw-DING looks up the executable at startup. No extra keybindings or shell plugins are required. The pickers are optional and unavailable in `--windowed` mode.
+
 ## Installing distribution packages
 
 Look on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for packages matching your distribution and GNOME version. The current packaging scripts produce these alternatives:
@@ -264,7 +268,7 @@ To export only the full extension ZIP:
 ./scripts/export-zip.sh
 ```
 
-The output is `dist/gtk4-ding@smedius.gitlab.com.zip` (or under `DIST_DIR`). The script recreates its `builddir` and UUID-named staging directory and removes them afterwards. This full ZIP contains the app and bundled skill documentation, but intentionally excludes the compiled GSettings schema. Follow the manual ZIP installation steps above. It is not the app-mode `extension.zip`.
+The output is `dist/gtk4-ding@smedius.gitlab.com.zip` (or under `DIST_DIR`). The script recreates its `builddir` and UUID-named staging directory and removes them afterwards. This full ZIP includes the desktop application and excludes the compiled GSettings schema and agent integration. Follow the manual ZIP installation steps above. It is not the app-mode `extension.zip`.
 
 ## Staged installs and Puppet
 
@@ -399,18 +403,17 @@ Both modes use the `org.gnome.shell.extensions.gtk4-ding` settings schema. The o
 
 ## Installed AI agent skills
 
-The installation includes the operational, application-development and WebWidget skills with their supporting references, helpers and examples. You can point an agent directly to these files without cloning the repository. Loading or registering them with an agent is optional.
+The standalone application includes the operational, application-development and WebWidget skills with their supporting references, helpers and examples. You can point an agent directly to these files without cloning the repository. Loading or registering them with an agent is optional.
 
-Meson installs the skill directory under `<prefix>/<datadir>/adw-ding/skills` in both app and extension modes. With the default `share` data directory, the locations are:
+Meson installs the skill directory under `<prefix>/<datadir>/adw-ding/skills` only in app mode (`-Dinstall_mode=app`). With the default `share` data directory, the locations are:
 
 | Installation | Skill directory |
 | --- | --- |
 | Distribution package (`/usr` prefix) | `/usr/share/adw-ding/skills/` |
 | System source install (`/usr/local` prefix) | `/usr/local/share/adw-ding/skills/` |
 | User source install (`~/.local` prefix) | `~/.local/share/adw-ding/skills/` |
-| Per-user extension bundle | `~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/skills/` |
 
-Extension-mode installs also include a copy inside the extension directory. The generated app-mode companion `extension.zip` and full release extension ZIP include it too. For a custom prefix, data directory or extension installation location, use the corresponding `skills/` directory there.
+Extension-mode installs, the companion `extension.zip` and the full extensions.gnome.org ZIP exclude agent skills, registration scripts and theme synchronization helpers.
 
 Within that directory, open the skill for the task:
 
@@ -421,3 +424,24 @@ Within that directory, open the skill for the task:
 | `adw-ding-webwidgets` | `adw-ding-developer/adw-ding-webwidgets/SKILL.md` | Creating and adapting HTML/CSS/JavaScript widgets |
 
 For example, with a distribution package, ask your agent to read `/usr/share/adw-ding/skills/adw-ding/SKILL.md` for desktop customization, or `/usr/share/adw-ding/skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md` to create a widget. If your agent requires skills to be copied into its own directory, preserve each skill's supporting files and relative directory structure.
+
+### Optional Omarchy registration
+
+With the standalone application on Omarchy, run these commands as your regular user.
+No graphical session is needed.
+
+```sh
+adw-ding skill install
+adw-ding skill status
+```
+
+Installation links all three skills individually, including `adw-ding-webwidgets`, in existing
+skill directories for Agents (`~/.agents/skills`), Claude, Codex, Pi, Gemini, Hermes and
+its profiles. It creates no agent directories. Run it again after adding an agent or profile.
+Existing files, directories and unrelated links are preserved. A conflict makes installation
+return a nonzero exit code. Status lists installed, missing, broken and conflicting entries.
+
+**Before removing the application package or changing its prefix**, run
+`adw-ding skill uninstall` with the current launcher. This removes only links pointing
+directly to this installation's packaged skills, including broken links. Package removal
+leaves your home directory untouched.

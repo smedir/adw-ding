@@ -269,7 +269,9 @@ class Preferences {
         this._configureSelectionColor();
         this._configureHoverColor();
         this._setCSSColors();
-        this._initLocalCSSprovider();
+        this.loadApplicationCss(600);
+        this._reloadCss();
+        this._createReloadCSSAction();
         this._monitorDesktopSettings();
         this._monitorTerminalSettings();
         this._loadInitialWidgetState();
@@ -684,59 +686,89 @@ class Preferences {
         this._desktopManager?.onAnimationChanged();
     }
 
-    _initLocalCSSprovider() {
-        const cssProvider = new Gtk.CssProvider();
+    loadApplicationCss(priority) {
+        const provider = new Gtk.CssProvider();
         const resourcePath = this._mainApp.get_resource_base_path();
-
-        cssProvider.load_from_resource(`${resourcePath}/stylesheet.css`);
-
-        // Load user-local stylesheet override from config directory
-        this._cssOverrideProvider = new Gtk.CssProvider();
-        this._loadCSSOverride();
+        provider.load_from_resource(`${resourcePath}/stylesheet.css`);
 
         Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(),
-            cssProvider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            Gdk.Display.get_default(), provider, priority
         );
-
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(),
-            this._cssOverrideProvider,
-            Gtk.STYLE_PROVIDER_PRIORITY_USER
-        );
-
-        this._createReloadCSSAction();
     }
 
-    _loadCSSOverride() {
-        const configDir = GLib.get_user_config_dir();
+    _reloadCss() {
+        this.loadDesktopThemeCss(this._mainApp.environment, 610);
+        this.loadCustomCss(620);
+    }
 
-        const cssOverridePath = GLib.build_filenamev([
-            configDir,
+    loadDesktopThemeCss(environment, priority) {
+        if (!environment?.themeFile)
+            return;
+
+        this._desktopThemeProvider = this._loadCssFile(
+            ['themes', environment.themeFile],
+            priority,
+            this._desktopThemeProvider
+        );
+    }
+
+    loadCustomCss(priority) {
+        this._customCssProvider = this._loadCssFile(
+            ['stylesheet-override.css'], priority, this._customCssProvider
+        );
+    }
+
+    _loadCssFile(pathParts, priority, previousProvider) {
+        const path = GLib.build_filenamev([
+            GLib.get_user_config_dir(),
             this._mainApp.get_application_id(),
-            'stylesheet-override.css',
+            ...pathParts,
         ]);
 
-        const overrideFile = Gio.File.new_for_path(cssOverridePath);
-        const overrideExists = overrideFile.query_exists(null);
-
-        if (!overrideExists) {
-            this._cssOverrideProvider.load_from_string('');
-            return;
-        }
+        const file = Gio.File.new_for_path(path);
+        const display = Gdk.Display.get_default();
+        let provider = null;
 
         try {
-            this._cssOverrideProvider.load_from_path(cssOverridePath);
-            console.info('Loaded CSS override file');
-        } catch (e) {
-            console.error(`Failed to load CSS override: ${e}`);
+            file.query_info(
+                'standard::type', Gio.FileQueryInfoFlags.NONE, null
+            );
+
+            provider = new Gtk.CssProvider();
+            let parseError;
+
+            provider.connect('parsing-error', (_provider, _section, error) => {
+                if (error.domain === Gtk.css_parser_error_quark())
+                    parseError = error;
+            });
+
+            provider.load_from_path(path);
+
+            if (parseError)
+                throw parseError;
+
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, priority
+            );
+        } catch (error) {
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                console.error(`Failed to load ${path}: ${error.message}`);
+                return previousProvider;
+            }
         }
+
+        if (previousProvider) {
+            Gtk.StyleContext.remove_provider_for_display(
+                display, previousProvider
+            );
+        }
+
+        return provider;
     }
 
     _createReloadCSSAction() {
         const reloadCSSAction = Gio.SimpleAction.new('reloadCSS', null);
-        reloadCSSAction.connect('activate', this._loadCSSOverride.bind(this));
+        reloadCSSAction.connect('activate', this._reloadCss.bind(this));
         this._mainApp.add_action(reloadCSSAction);
     }
 

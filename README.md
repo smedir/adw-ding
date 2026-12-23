@@ -1,4 +1,12 @@
-#  adw-ding Desktop Icons application
+# Adw-DING — A programmable desktop for Wayland
+
+**A clean workspace, with a traditional desktop one shortcut away.**
+
+Arrange files across monitors, pin interactive widgets above your apps, and add your own actions to the desktop’s right-click menu.
+
+Prefer a clean workspace? Press a global shortcut to bring back your desktop icons and widgets exactly where you left them. Press it again to hide them. Your windows stay tiled, and you can keep your favorite floating widgets in sight either way.
+
+[Install Adw-DING](Install.md) · [Explore widgets](Desktop_Widgets.md) · [See all features](FEATURES.md)
 
 <table>
   <tr>
@@ -37,33 +45,53 @@
 
 ## What is it?
 
-adw-ding is a desktop application for Wayland that renders desktop icons and widgets. It can run independently as a desktop surface on any Wayland compositor that supports the layer-shell protocol. On GNOME Shell, which lacks layer-shell support, a companion extension provides integration to run it as a desktop surface. It can also run in a windowed mode as a normal application.
+Adw-DING brings desktop icons and interactive widgets to Wayland. On Hyprland, Sway and other compositors that support layer shell, it runs as a standalone application. On GNOME, a companion extension integrates the desktop with GNOME Shell. You can also run Adw-DING in a regular window.
 
-Built with Gtk4 and libadwaita, adw-ding includes a Layout Manager that remembers and adapts desktop arrangements, supporting different multi monitor configurations. The application has been extensively rewritten and restructured, with new features, fixes and enhancements, and is developed independently from the original DING project.
+Built with GTK4 and libadwaita, Adw-DING is developed independently of the original DING project.
 
 ## Overview of capabilities
 
-Adw-DING provides the familiar desktop file and folder functions, with additional integration with GNOME Shell and GNOME Files. Icons can be placed freely or snapped to a grid, and files can be copied, moved, linked, opened and dragged between the desktop, GNOME Files and supported docks.
+| What you want to do | How Adw-DING helps |
+| --- | --- |
+| **Show or hide desktop icons on demand** | Switch between a clean workspace and a desktop full of files with one hotkey. Adw-DING requests **Super+Shift+D** for this [global shortcut](skills/adw-ding/SKILL.md#global-shortcuts-and-desktop-visibility). Check **Show Shortcuts** for your assigned keys. |
+| **Keep your layout when you undock** | Place icons freely or snap them to a grid. The [Layout Manager](#layout-manager) remembers where your icons and widgets belong when you reconnect a monitor. |
+| **Keep a sticky note handy** | Pin a **Sticky Note** checklist above your apps. With the desktop hidden, use a second shortcut to hide all floating widgets and bring them back when you need them. |
+| **See what’s happening at a glance** | Check today’s events in **Calendar**, local conditions in **Weather**, and the current track in **Media Player**. |
+| **Collect files and ideas** | Drag files between windows and the desktop. Drop browser links, text or images, paste symbolic links, and organize files into stacks. |
+| **Make the right-click menu your own** | Right-click empty space to create meeting notes from a [template](skills/adw-ding/templates.md). Right-click selected files to run a [script](skills/adw-ding/scripts.md) on them together. |
+| **Send files to your phone** | Choose a paired GSConnect device on GNOME, or add a [LocalSend script](skills/adw-ding/sharing.md) to the menu. |
+| **Change the look** | [Style labels, highlights and menus](skills/adw-ding/customization.md) with live GTK CSS overrides. The standalone package includes an optional [Omarchy theme helper](skills/adw-ding/omarchy-theming.md). |
+| **Build your own widgets** | Use [HTML, CSS and JavaScript](Desktop_Widgets.md) to create a widget with its own preferences and an optional native backend. |
+| **Control your desktop in plain language** | The standalone package includes [optional agent skills](#ai-agent-integration) for desktop controls, customization and widget creation. |
 
-- Drop or paste browser links, text, and images onto the desktop, with link titles and supplied custom icons. Use Paste as Link to create symbolic links to copied local files.
-- Improved file drag actions, placement, and GNOME Shell drag completion, with Nautilus-style item count badges.
-- Multiple-monitor desktop icons, customizable icon sizes and grid or free positioning, with a new Layout Manager to remember arrangements.
-- HTML desktop widgets that can be placed on the desktop or pinned into floating windows.
-- [AI agent integration](#ai-agent-integration) for desktop control, appearance customization and creating your own widgets through bundled skills.
+<details>
+<summary>Follow Omarchy theme changes automatically</summary>
 
-New features and fixes are listed in [FEATURES.md](FEATURES.md), and the full release history is in [HISTORY.md](HISTORY.md).
+With the standalone package, run the following as your desktop user. Adjust the prefix for a local install. The helper requires Python 3.11+, PyGObject and GTK4.
+
+```sh
+helper=/usr/share/adw-ding/skills/adw-ding/helpers/omarchy-theme-sync.py
+python3 "$helper" install --surfaces icons menus
+```
+
+Run `python3 "$helper" uninstall` before removing the package.
+
+</details>
+
+See [all features](FEATURES.md) and the [release history](HISTORY.md).
 
 ## AI agent integration
 
-Adw-DING supports AI-assisted desktop control and customization through its bundled [operational skill](skills/adw-ding/SKILL.md). This gives AI assistants instructions for launching and controlling the application, managing desktop icons and widgets, and changing its appearance. Point your assistant to this file to give it the application-specific guidance needed to carry out requests such as "launch adw-ding", "make my desktop icons larger", or "change the icon label colors".
+**Adw-DING works without an AI service, account or model.** The standalone package includes optional skills that teach a compatible assistant how to use the desktop’s existing controls. Both GNOME extension ZIPs and extension-only installations exclude these skills and their helpers.
 
-The skill covers application actions for desktop visibility, widget layers and preferences, along with GSettings for persistent settings. It explains how to discover the controls supported by the running application and how to launch it on layer-shell compositors or through its GNOME companion extension.
+On Omarchy, run `adw-ding skill install` as your regular user to register the skills with supported agents. On other desktops, point your assistant to the [installed skills](Install.md#installed-ai-agent-skills). Try asking:
 
-The accompanying [appearance guide](skills/adw-ding/appearance.md) documents user CSS overrides, icon labels, selection colors and widget controls, with examples for customization. Native GTK styling can be reloaded through the application's `reloadCSS` action without restarting adw-ding. HTML widget styling is covered separately because it uses web CSS rather than GTK CSS.
+- “Make my filenames easier to read against this wallpaper.”
+- “Add a meeting notes template to my right-click menu.”
+- “Show me how to hide the icons but keep my clock above my apps.”
+- “Build a countdown widget for my next project deadline.”
 
-You can also use an AI agent to create a widget from an idea or adapt an existing web UI. The [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md) supplies API guidance, reusable helpers and examples for HTML/CSS/JavaScript widgets and optional native backends. See [AI-assisted widget creation](Desktop_Widgets.md#ai-assisted-widget-creation) for a starting prompt and workflow.
-
-**AI is entirely optional. No AI service, account or model is required to install or use Adw-DING.** The bundled skills are documentation for users who choose to work with an AI assistant. See [installed skill locations](Install.md#installed-ai-agent-skills) to use them without cloning the repository.
+The [desktop control guide](skills/adw-ding/SKILL.md) covers shortcuts, file operations and preferences. The [appearance guide](skills/adw-ding/appearance.md) explains live GTK styling and [how to undo changes](skills/adw-ding/recovery.md). For custom widgets, start with the [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md) and [example workflow](Desktop_Widgets.md#ai-assisted-widget-creation).
 
 ## Layout Manager
 
@@ -83,7 +111,7 @@ See [Layout_Manager_Design.md](Layout_Manager_Design.md) for the design, profile
 
 Adw-DING provides a desktop web-widget layer across supported desktops, including GNOME, Hyprland. Widgets use a pure HTML/CSS/JavaScript web stack independent of the desktop environment, with WebKit as their rendering dependency and no desktop-specific toolkit required by the widget frontend. They run in WebKit WebViews with a shared WebContext and a confined `ding-widget://` resource scheme, on per-monitor layers you can toggle above or below icons.
 
-- The current widget set includes Today, Weather, World Clock, Metrics, Media Player, and Sticky Note widgets.
+- Available widgets include Sticky Note, Media Player, Calendar (Today), Weather, World Clock and Metrics.
 - Widgets support preferences via `widget.json` `prefs` paths (any subdirectory) and per-instance config (overwrites on save).
 - Widgets can now be pinned out of the normal desktop widget container into floating widget windows and returned back again. Pinned widgets keep their monitor-relative placement when moved into the floating layer.
 - Added an option in Settings/Tweaks to keep pinned widgets in windows below all applications, directly over the icon layer, instead of floating dock-like windows. A configurable shortcut moves pinned windows between the two layers.
@@ -107,9 +135,11 @@ adw-ding is a Gtk4/libadwaita application with separate backends for standalone 
 
 On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
 
-On Hyprland, Adw-DING places the desktop above background wallpapers and accounts for panels when you drag or select icons across monitors. Preferences and shortcuts open as floating windows with their own title bars. Adw-DING applies these rules at runtime and leaves your Hyprland configuration files unchanged. See [Hyprland setup](Install.md#hyprland) and [live checks](DEBUGGING.md#hyprland).
-
 Start standalone desktop mode with the installed `adw-ding` launcher, which preloads gtk4-layer-shell before GTK starts. This mode requires gtk4-layer-shell and its introspection data. Add the launcher to your compositor's startup configuration to run it at login. If layer-shell support is unavailable, desktop startup fails; `adw-ding --windowed` provides an explicit windowed mode for testing.
+
+On Hyprland, Adw-DING places the desktop above background wallpapers and accounts for panels when you drag or select icons across monitors. Preferences and shortcuts open as floating windows with their own title bars. Adw-DING applies these rules at runtime and leaves your Hyprland configuration files unchanged. See [Hyprland setup](Install.md#hyprland).
+
+On Omarchy hyprland, Adw-DING forwards left and right double-clicks on empty desktop space to the actions assigned to those gestures in the current Omarchy release.
 
 On GNOME Shell, which lacks layer-shell support, a small companion extension launches adw-ding, integrates its desktop windows with the shell, and passes monitor geometry and usable-area margins to the application. This extension is used both when the application is bundled with the extension and when it is installed separately.
 

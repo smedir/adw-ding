@@ -20,20 +20,6 @@ The window host owns the native window and its mapping, resizing and destruction
 
 For allocated content, GTK's actual allocation is authoritative. `AllocatedGridContent` defers geometry notifications to an idle callback so icon placement does not run inside GTK allocation. `WindowManager` distinguishes external resize requests from allocation reports, and ignores reports from grids that were replaced while the update was waiting. Layer-shell monitor changes reconcile one surface per output; standalone mode keeps its explicitly configured desktops independent of the physical output count.
 
-### Hyprland
-
-Run these read-only checks in the session where Adw-DING is running.
-
-```sh
-hyprctl -j monitors
-hyprctl -j layers
-hyprctl -j clients
-```
-
-- Expect one `adw-ding-desktop` surface per output on the bottom layer. Pinned widgets and their drag previews share `adw-ding-pinned-widget` on the top layer. The desktop rule’s `order = -1` sets reservation priority.
-- Compare the desktop surface origin with the monitor’s logical X/Y plus its left/top reserved space. Test a selection across outputs with a panel on only one screen. Identical panels can hide an offset error.
-- Open both application and widget preferences on a tiled workspace. Check for class `com.desktop.ding`, floating placement and one native title bar. `adw-ding-windows` identifies the rule. It is not a client class. If the class is `gjs`, check the window’s GTK application association.
-
 ### GNOME Shell integration
 
 [`extension.js`](extension.js) delegates to `DingManager` in [`dingManager.js`](dingManager.js). The extension:
@@ -48,6 +34,14 @@ The extension stays enabled in the lock screen's `unlock-dialog` session mode so
 Communication uses session D-Bus interfaces and exported application actions. `GnomeMonitorManager.requestRefresh()` emits `updategeometry`; the extension sends the current geometry and monitor membership through the application's `updateGridWindows` action. Subsequent monitor and margin changes use the same path, with margin notifications coalesced before sending. Application-to-Shell requests use the extension's `com.desktop.dingextension` interface.
 
 When launched directly on GNOME without the extension's UUID argument, the application checks extension state. It can enable the installed extension and exit so the extension launches the desktop, or exit if that extension is already enabled. If the extension is missing or user extensions are globally disabled, it falls back to windowed mode.
+
+### Hyprland integration
+
+Adw-DING uses Hyprland’s monitor layout and the space reserved for panels to keep selection and drag-and-drop aligned across displays. It applies temporary rules to place the desktop above the wallpaper and keep preferences and shortcuts windows floating. These rules leave your Hyprland configuration files unchanged. This is done with a dedicated helper that talks to hyprland over the unix hyprland socket and reads hyprland config changes as well.
+
+### Omarchy integration
+
+On Omarchy, Adw-DING forwards double-clicks on empty desktop space to Omarchy Shell. A left double-click opens the background picker and a right double-click opens the theme picker by forwarding those event to the omarchy shell by executing a dedicated Gio.Subproceess command. A single right-click still opens the Adw-DING menu once GTK finishes counting clicks.
 
 ### Startup and update flow
 
