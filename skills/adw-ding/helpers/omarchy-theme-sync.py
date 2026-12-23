@@ -143,8 +143,6 @@ box > #file-item:hover, box > #file-item.mimic-hovered {{
 }}
 box > #file-item.desktop-icons-selected {{
     background-color: {selected_fill};
-    box-shadow: inset 0 0 0 2px {accent};
-    border-radius: 0;
 }}
 box.desktop-icon-container.keyboard-selected {{
     box-shadow: {focus_ring};
