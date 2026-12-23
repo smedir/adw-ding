@@ -4,7 +4,9 @@
 
 Arrange files across monitors, pin interactive widgets above your apps, and add your own actions to the desktop’s right-click menu.
 
-Prefer a clean workspace? Press a global shortcut to bring back your desktop icons and widgets exactly where you left them. Press it again to hide them. Your windows stay tiled, and you can keep your favorite floating widgets in sight either way.
+Prefer a clean workspace? Use a global shortcut through the GlobalShortcuts portal or a compositor keybinding to bring back your desktop icons and widgets exactly where you left them. Press it again to hide them. Your application windows stay where they are, and you can keep your favorite floating widgets in sight either way.
+
+Works with tiling, floating, scrolling window managers.
 
 [Install Adw-DING](Install.md) · [Explore widgets](Desktop_Widgets.md) · [See all features](FEATURES.md)
 
@@ -31,7 +33,7 @@ Prefer a clean workspace? Press a global shortcut to bring back your desktop ico
   </tr>
   <tr>
     <td width="50%">
-      <a href="media/ding-on-cosmic.png">
+      <a href="media/cosmic-desktop.png">
         <img src="media/cosmic-desktop.png" alt="COSMIC Desktop" width="100%" style="aspect-ratio: 16/10; object-fit: contain;">
       </a>
     </td>
@@ -53,7 +55,7 @@ Built with GTK4 and libadwaita, Adw-DING is developed independently of the origi
 
 | What you want to do | How Adw-DING helps |
 | --- | --- |
-| **Show or hide desktop icons on demand** | Switch between a clean workspace and a desktop full of files with one hotkey. Adw-DING requests **Super+Shift+D** for this [global shortcut](skills/adw-ding/SKILL.md#global-shortcuts-and-desktop-visibility). Check **Show Shortcuts** for your assigned keys. |
+| **Show or hide desktop icons on demand** | Switch between a clean workspace and a desktop full of files with one hotkey. Adw-DING requests **Super+Shift+D** for this [global shortcut](skills/adw-ding/SKILL.md#global-shortcuts-and-desktop-visibility). Use the GlobalShortcuts portal or bind the application action in your compositor. Check **Show Shortcuts** for portal-assigned keys. |
 | **Keep your layout when you undock** | Place icons freely or snap them to a grid. The [Layout Manager](#layout-manager) remembers where your icons and widgets belong when you reconnect a monitor. |
 | **Keep a sticky note handy** | Pin a **Sticky Note** checklist above your apps. With the desktop hidden, use a second shortcut to hide all floating widgets and bring them back when you need them. |
 | **See what’s happening at a glance** | Check today’s events in **Calendar**, local conditions in **Weather**, and the current track in **Media Player**. |
@@ -63,6 +65,56 @@ Built with GTK4 and libadwaita, Adw-DING is developed independently of the origi
 | **Change the look** | [Style labels, highlights and menus](skills/adw-ding/customization.md) with live GTK CSS overrides. The standalone package includes an optional [Omarchy theme helper](skills/adw-ding/omarchy-theming.md). |
 | **Build your own widgets** | Use [HTML, CSS and JavaScript](Desktop_Widgets.md) to create a widget with its own preferences and an optional native backend. |
 | **Control your desktop in plain language** | The standalone package includes [optional agent skills](#ai-agent-integration) for desktop controls, customization and widget creation. |
+
+If the GlobalShortcuts portal is unavailable, configure keyboard shortcuts in your compositor to invoke these gapplications actions directly on the running Adw-DING application. These commands use the session bus directly and do not require the portal.
+
+## Live Appearance Changes, Theming and Customization
+
+- Live theme updates without restarting Adw-DING.
+- Automatic integration with supported desktop themes, including Omarchy.
+- Custom CSS overrides for personalizing desktop icons, widgets and application appearance.
+- Desktop-specific styling while preserving user customizations.
+
+Change label, highlight and menu styling live with [GTK CSS overrides](skills/adw-ding/customization.md). Keep the stock GNOME appearance or use the optional [Omarchy theme helper](skills/adw-ding/omarchy-theming.md) to follow your current theme automatically.
+
+<div align="center">
+
+<table>
+  <tr>
+    <th align="center">Stock GNOME</th>
+    <th align="center">Omarchy</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Settings</strong><br>
+      <a href="media/appearance-gnome-settings.png">
+        <img src="media/appearance-gnome-settings.png" alt="Settings — stock GNOME appearance" height="220">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Settings</strong><br>
+      <a href="media/appearance-omarchy-settings.png">
+        <img src="media/appearance-omarchy-settings.png" alt="Settings — Omarchy appearance" height="220">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Menus</strong><br>
+      <a href="media/appearance-gnome-menus.png">
+        <img src="media/appearance-gnome-menus.png" alt="Menus — stock GNOME appearance" height="220">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Menus</strong><br>
+      <a href="media/appearance-omarchy-menus.png">
+        <img src="media/appearance-omarchy-menus.png" alt="Menus — Omarchy appearance" height="220">
+      </a>
+    </td>
+  </tr>
+</table>
+
+</div>
 
 <details>
 <summary>Follow Omarchy theme changes automatically</summary>
@@ -90,6 +142,8 @@ On Omarchy, run `adw-ding skill install` as your regular user to register the sk
 - “Add a meeting notes template to my right-click menu.”
 - “Show me how to hide the icons but keep my clock above my apps.”
 - “Build a countdown widget for my next project deadline.”
+- "On omarchy, for example, say- 'Match my current theme and apply it', or 'Automatically update adw-ding to match theme when I change themes'"
+- "Revert to stock Adwaita theme"
 
 The [desktop control guide](skills/adw-ding/SKILL.md) covers shortcuts, file operations and preferences. The [appearance guide](skills/adw-ding/appearance.md) explains live GTK styling and [how to undo changes](skills/adw-ding/recovery.md). For custom widgets, start with the [WebWidget development skill](skills/adw-ding-developer/adw-ding-webwidgets/SKILL.md) and [example workflow](Desktop_Widgets.md#ai-assisted-widget-creation).
 
@@ -99,31 +153,24 @@ I've been thinking about what happens to desktop icons when monitors are disconn
 
 My starting principle is simple: **the positions the user chose matter more than positions calculated to accommodate a temporary change**. When a familiar monitor configuration returns, the Layout Manager can restore its remembered arrangement. When the configuration is new, it tries to adapt the positions without losing the recognizable layout or unnecessarily moving icons that are already in the right place. I don't want a separate interface for defining groups and anchors; the positions themselves should provide that information.
 
-The Layout Manager keeps persistent profiles for different monitor configurations, with icon and widget positions stored together in an application-owned `layouts.json` file rather than relying only on individual GVfs position metadata. Monitor identity is kept separate from temporary changes in monitor ordering, primary monitor designation and margins. This also allows the application to distinguish between a familiar configuration returning and a new configuration that needs adaptation.
+The Layout Manager remembers icon and widget positions for each monitor configuration. Not every arrangement can fit unchanged when the available space shrinks, but the aim is to disturb the familiar desktop as little as possible.
 
-Affine coordinate mapping provides the initial placement when geometry changes. Where needed, WebCoLa refines the spatial relationships between icons, and Hungarian assignment finds suitable distinct grid cells while minimizing movement. The existing sequential placement still resolves any remaining conflicts. The stages are selected according to the type of change, rather than running every solver on every update; free positioning does not need grid assignment. Not every arrangement can be preserved exactly when the available space changes, but the aim is to disturb the familiar desktop as little as possible.
-
-[WebCoLa](https://github.com/tgdwyer/WebCola) is a JavaScript library for constraint-based graph layout by Tim Dwyer and contributors. Version 3.4.0 is bundled with Adw-DING, so there is nothing extra to install. The upstream unminified library is used through its API, with its embedded source map removed, formatting for readability, and a wrapper for GJS ESM. The full attribution and license information are in the credits below.
-
-See [Layout_Manager_Design.md](Layout_Manager_Design.md) for the design, profile structure, and details of the layout algorithms.
+See [Layout_Manager_Design.md](Layout_Manager_Design.md) for profile storage, layout algorithms and implementation details.
 
 ## Desktop Widgets
 
-Adw-DING provides a desktop web-widget layer across supported desktops, including GNOME, Hyprland. Widgets use a pure HTML/CSS/JavaScript web stack independent of the desktop environment, with WebKit as their rendering dependency and no desktop-specific toolkit required by the widget frontend. They run in WebKit WebViews with a shared WebContext and a confined `ding-widget://` resource scheme, on per-monitor layers you can toggle above or below icons.
+Widgets are built entirely with HTML, CSS and JavaScript. Their interface is pure web, independent of a particular desktop implementation: the same widget frontend runs across Adw-DING’s supported desktops without GNOME-, Hyprland- or other desktop-specific UI code. Adw-DING supplies the WebKit renderer and handles desktop integration, placement and window behavior. Widgets can also use optional native helpers for local data and services.
 
 - Available widgets include Sticky Note, Media Player, Calendar (Today), Weather, World Clock and Metrics.
-- Widgets support preferences via `widget.json` `prefs` paths (any subdirectory) and per-instance config (overwrites on save).
-- Widgets can now be pinned out of the normal desktop widget container into floating widget windows and returned back again. Pinned widgets keep their monitor-relative placement when moved into the floating layer.
-- Added an option in Settings/Tweaks to keep pinned widgets in windows below all applications, directly over the icon layer, instead of floating dock-like windows. A configurable shortcut moves pinned windows between the two layers.
-- HTML widget hosts detect parent changes between the desktop container and floating windows and recover WebKit rendering by reloading the WebView when needed. Widget authors should therefore persist meaningful state outside transient page memory.
-- The media widgets include on-widget MPRIS transport and volume controls, track multiple players, and display the last interacted player automatically.
-- The Sticky Note widget has local config-backed note storage, rich-text editing, checklist support, links, color themes, and explicit pin/move controls for floating mode.
-- The heavier widgets were tuned to reduce idle CPU use: weather animations are off by default, the Today calendar backend preserves event timezone semantics correctly for local display, and media widgets use a lighter DOM with signal-driven refreshes.
-- The widget runtime is initialized lazily: if no widgets are enabled or instantiated, no WebKit processes are started, no additional resources are used, and there is no added widget attack surface beyond normal DING operation.
+- Each widget instance has its own preferences and saved configuration.
+- Pin widgets in floating windows above your apps, or keep them below applications directly over the desktop icons. A configurable shortcut switches pinned widgets between these layers, and their monitor-relative placement is preserved.
+- Media widgets provide playback and volume controls, track multiple players, and automatically display the last player you interacted with.
+- Sticky Note supports saved notes, rich-text editing, checklists, links and color themes.
+- Weather animations are off by default, and the widget runtime starts only when widgets are used.
 
-The new web-widget layer can optionally launch helper backends defined per widget via `widget.json`. `HtmlWidgetHostWithBackend` spawns those commands directly from the widget bundle and exchanges newline-delimited JSON so widgets can render data produced by applications written in any language. This gives widget authors the power to integrate local system information or custom services well beyond what WebKit alone can access, so treat backend-enabled widgets like local applications and install only from trusted sources.
+Optional helper backends let widgets display local system information or data from custom services. These helpers run as local applications, so install backend-enabled widgets only from sources you trust.
 
-Widgets can still be installed manually by copying folders into the widget directories described in the widget guide, or automatically by using the Add Widget dialog's `Download Latest` button.
+Install widgets by copying folders into the directories described in the [widget guide](Desktop_Widgets.md), or use **Download Latest** in the Add Widget dialog.
 
 Documentation: [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md). An optional shared stylesheet is available in [Widget Helpers/ding-widget.css](Widget%20Helpers/ding-widget.css) and covered in [Widget_API.md](Widget_API.md#optional-helper-stylesheet-ding-widgetcss).
 
@@ -133,7 +180,7 @@ Have an idea for a widget? Use the [AI-assisted widget creation guide](Desktop_W
 
 adw-ding is a Gtk4/libadwaita application with separate backends for standalone Wayland operation and GNOME Shell integration. Both use the same desktop icons, widgets, preferences and Layout Manager.
 
-On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
+On Wayland compositors supporting the layer-shell protocol (`zwlr_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
 
 Start standalone desktop mode with the installed `adw-ding` launcher, which preloads gtk4-layer-shell before GTK starts. This mode requires gtk4-layer-shell and its introspection data. Add the launcher to your compositor's startup configuration to run it at login. If layer-shell support is unavailable, desktop startup fails; `adw-ding --windowed` provides an explicit windowed mode for testing.
 
@@ -141,15 +188,11 @@ On Hyprland, Adw-DING places the desktop above background wallpapers and account
 
 On Omarchy hyprland, Adw-DING forwards left and right double-clicks on empty desktop space to the actions assigned to those gestures in the current Omarchy release.
 
-On GNOME Shell, which lacks layer-shell support, a small companion extension launches adw-ding, integrates its desktop windows with the shell, and passes monitor geometry and usable-area margins to the application. This extension is used both when the application is bundled with the extension and when it is installed separately.
+On GNOME Shell, which lacks layer-shell support, a small companion extension launches adw-ding, integrates its desktop windows with the shell, and passes monitor geometry and usable-area margins to the application. This extension is used both when the application is bundled with the extension and when it is installed separately. The current checkout lists GNOME Shell 50 and 51; use a release compatible with your Shell version. 
 
-Desktop-state mutations now run through a single FIFO async queue, covering file updates, geometry changes, preferences, drag and drop, sorting, and other user-driven actions. File and geometry updates remain independently coalesced before entering the queue, preventing concurrent state races and stale icon positions while keeping the queue alive when a mutation fails.
+See [Internal architecture](DEBUGGING.md#internal-architecture) for update sequencing, GTK initialization and process accounting.
 
-Desktop icon GTK initialization is now lazy: the icon widget tree is only created once placement geometry exists. This reduces teardown churn and avoids building actors before they can be shown.
-
-On systems with a systemd user manager, DING groups the desktop and native widget backends in a dedicated slice for CPU, memory and task accounting. DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. See [how to inspect the running scopes](DEBUGGING.md#desktop-widgets-and-processes).
-
-Desktop integration requires a Wayland session. The current checkout lists GNOME Shell 50 and 51; use a release compatible with your Shell version. See [Install.md](Install.md) for extension and standalone application installation instructions.
+Desktop integration requires a Wayland session. See [Install.md](Install.md) for extension and standalone application installation instructions.
 
 The internal architecture, integration with other extensions, and debugging are discussed in [DEBUGGING.md](DEBUGGING.md).
 
@@ -200,15 +243,12 @@ There are ESLint rules in the repository, if able, please run ESLint on all cont
 
 **Translations**
 
-It is 2025, Machine Translation(MT) and LLM's are pretty good at translating. I have decided to leverage MT to translate all strings in the program into as many languages as supported by free tools to make the app useful to users in multiple languages.  The project uses gettext/ngetext, there are PO/POT files in the repository.
+Adw-DING uses gettext for translations, with [LibreTranslate](https://libretranslate.org) providing machine-translated starting points. These translations can contain mistakes; human review and corrections help make the app clearer in every language.
 
-The project uses [LibreTranslate](https://libretranslate.org) to translate into all supported languages. Libretranslate is installed as a git sub-repository. The script po-autofill.js does the main job. The script generate-po.sh starts a docker container running libretranslate and then calls po-autofill.js, the docker container is killed at the end of the run. The script will not touch manually translated, confirmed strings, it only operates on fuzzy or manual-translation flagged strings.
+Contribute corrections and new translations through [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Please submit translations there rather than editing PO/POT files directly, so they stay consistent and merge cleanly.
 
-The upside is most strings should be translated, needing less time and effort from users to complete than manual translation process. Most translation strings should appear, there should be a very few marked fuzzy.
+When reviewing a machine translation, remove both the `MT: Libretranslate` comment and the `machine-translated` flag so the automation preserves your correction.
 
-The downside is that a lot of strings may have machine translation errors...
-
-Corrections and new translations are welcome,you can help translate Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Translations are only accepted from that web site, it is crowd sourced. Also direct translations accepted to PO/POT files have broken the app and extension in the past and sometimes do not merge cleanly, the Weblate web sites creates clean PO/POT files that don't break gtk4-ding and merge without problems. If manually translating, remove both the manual translation "MT: Libretranslate" comment, as well as the machine-translated flag, otherwise the script will autogenerate the flag if the comment is present. This is because msmerge removes the manual-translation flag and marks strings fuzzy as it does not recognize the flag, in which case translations may not show up.
 <p style="text-align: center;">
 <a href="https://hosted.weblate.org/engage/gtk4-desktop-icons-ng/">
 <img src="https://hosted.weblate.org/widgets/gtk4-desktop-icons-ng/-/gtk4-ding-pot/horizontal-auto.svg" alt="Translation status" />

@@ -28,6 +28,7 @@ provides=("${_shellextension}-${_basename}" "${_shellextension}-${_basename}-git
 
 if [ "$_package_mode" = app ]; then
   pkgname=app-adw-ding
+  url="https://gitlab.com/smedius/desktop-icons-ng"
   pkgdesc="Desktop icons application for Wayland with GNOME Shell 50, 51 integration"
   depends=('gjs' 'gtk4' 'libadwaita' 'gnome-desktop-4' 'gtk4-layer-shell'
            'gnome-autoar' 'gsettings-desktop-schemas' 'nautilus' 'xdg-user-dirs')
