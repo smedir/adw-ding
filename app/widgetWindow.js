@@ -637,6 +637,8 @@ class LayerShellPinnedWidgetWindow extends WidgetWindow {
     _configureLayerWindow(window) {
         const {Edge, Layer} = Gtk4LayerShell;
         Gtk4LayerShell.init_for_window(window);
+        const namespace = this._mainApp.backend.namespaces.widget;
+        Gtk4LayerShell.set_namespace(window, namespace);
         Gtk4LayerShell.set_layer(window, Layer.TOP);
         Gtk4LayerShell.set_anchor(window, Edge.TOP, true);
         Gtk4LayerShell.set_anchor(window, Edge.LEFT, true);

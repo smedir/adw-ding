@@ -105,7 +105,9 @@ Have an idea for a widget? Use the [AI-assisted widget creation guide](Desktop_W
 
 adw-ding is a Gtk4/libadwaita application with separate backends for standalone Wayland operation and GNOME Shell integration. Both use the same desktop icons, widgets, preferences and Layout Manager.
 
-On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a background-layer desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
+On Wayland compositors supporting the layer-shell protocol (`zwp_linux_layer_shell_v1`), adw-ding runs independently without an extension. It automatically selects the layer-shell backend, creates a desktop surface for each monitor, and tracks monitor connections and geometry changes through GDK. Pinned widgets use separate layer-shell windows above applications, with on-demand keyboard interaction and draggable placement.
+
+On Hyprland, Adw-DING places the desktop above background wallpapers and accounts for panels when you drag or select icons across monitors. Preferences and shortcuts open as floating windows with their own title bars. Adw-DING applies these rules at runtime and leaves your Hyprland configuration files unchanged. See [Hyprland setup](Install.md#hyprland) and [live checks](DEBUGGING.md#hyprland).
 
 Start standalone desktop mode with the installed `adw-ding` launcher, which preloads gtk4-layer-shell before GTK starts. This mode requires gtk4-layer-shell and its introspection data. Add the launcher to your compositor's startup configuration to run it at login. If layer-shell support is unavailable, desktop startup fails; `adw-ding --windowed` provides an explicit windowed mode for testing.
 

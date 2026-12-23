@@ -140,6 +140,18 @@ const adWDingApp = GObject.registerClass(
             }
         }
 
+        async stopHyprlandIntegration() {
+            if (!this.hyprlandIntegration)
+                return;
+
+            this.hold();
+            try {
+                await this.hyprlandIntegration.stop();
+            } finally {
+                this.release();
+            }
+        }
+
         _onShutdown() {
             if (this.systemInstall)
                 return;
@@ -259,6 +271,17 @@ const adWDingApp = GObject.registerClass(
             if (!this.desktopManager) {
                 this.desktops = this.newdesktops;
                 const component = this.backend.component;
+
+                const {HyprlandIPC, HyprlandIntegration} = component;
+                if (HyprlandIPC) {
+                    this.hyprlandIPC = new HyprlandIPC();
+                    this.hyprlandIntegration = new HyprlandIntegration(
+                        this.hyprlandIPC,
+                        this.backend.namespaces,
+                        this.get_application_id()
+                    );
+                    this.hyprlandIntegration.start();
+                }
 
                 this.desktopManager = new DesktopManager.DesktopManager(
                     this.Data,

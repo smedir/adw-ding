@@ -20,6 +20,9 @@ import {
     DBusUtils,
     GnomeMonitorManager,
     GtkWindowMonitorManager,
+    loadHyprlandIPC,
+    loadHyprlandIntegration,
+    loadHyprlandMonitorManager,
     GnomeDesktopHost,
     LayerShellWindowHost,
     TestWindowHost,
@@ -63,6 +66,11 @@ const StandaloneWindowBackend = {
 
 const LayerShellDesktopBackend = {
     name: 'layer-shell-desktop',
+    namespaces: Object.freeze({
+        desktop: 'adw-ding-desktop',
+        widget: 'adw-ding-pinned-widget',
+        windows: 'adw-ding-windows',
+    }),
     asDesktop: true,
     checkSupport() {
         try {
@@ -101,6 +109,7 @@ const LayerShellDesktopBackend = {
 };
 
 function detectDesktopEnvironment() {
+    const hyprlandSignature = GLib.getenv('HYPRLAND_INSTANCE_SIGNATURE');
     const desktopNames = (GLib.getenv('XDG_CURRENT_DESKTOP') ||
         GLib.getenv('XDG_SESSION_DESKTOP') ||
         GLib.getenv('DESKTOP_SESSION') || '').toLowerCase().split(':');
@@ -109,7 +118,7 @@ function detectDesktopEnvironment() {
         .find(name => desktopNames.includes(name)) || desktopNames[0];
 
     if (!desktop) {
-        if (GLib.getenv('HYPRLAND_INSTANCE_SIGNATURE'))
+        if (hyprlandSignature)
             desktop = 'hyprland';
         else
             desktop = GLib.getenv('SWAYSOCK') ? 'sway' : 'unknown';
@@ -125,7 +134,9 @@ function detectDesktopEnvironment() {
             sessionType = GLib.getenv('DISPLAY') ? 'x11' : 'unknown';
     }
 
-    return Object.freeze({desktop, sessionType, isOmarchy});
+    return Object.freeze({
+        desktop, sessionType, isOmarchy, hyprlandSignature,
+    });
 }
 
 /**
@@ -169,6 +180,19 @@ async function getDesktopBackend(argv) {
     const backend = detectDesktopBackend(argv);
 
     switch (backend.name) {
+    case 'layer-shell-desktop':
+        if (backend.environment.desktop === 'hyprland' &&
+            backend.environment.hyprlandSignature) {
+            const {HyprlandIPC} = await loadHyprlandIPC();
+            const {HyprlandMonitorManager} =
+                await loadHyprlandMonitorManager();
+            const {HyprlandIntegration} = await loadHyprlandIntegration();
+            backend.component.HyprlandIPC = HyprlandIPC;
+            backend.component.HyprlandIntegration = HyprlandIntegration;
+            backend.component.MonitorManager = HyprlandMonitorManager;
+        }
+        return backend;
+
     case 'gnome-desktop': {
         const startedByExtension = argv.some((arg, index) =>
             (arg === '-U' || arg === '--uuid') &&

@@ -14,11 +14,25 @@ Adw-DING is a GJS application built with GTK4 and libadwaita. The entry point is
 | `layer-shell-desktop` | `GtkWindowMonitorManager`: GDK monitor inventory | `LayerShellWindowHost`: one background surface per output | `AllocatedGridContent`: sizes reported by GTK allocation |
 | `standalone-window` | `GtkWindowMonitorManager`: GDK monitor inventory | `TestWindowHost`: ordinary application windows | `AllocatedGridContent`: sizes reported by GTK allocation |
 
-GNOME selects the GNOME backend by default; other environments select layer shell. `-W` / `--windowed` explicitly selects standalone mode, with application ID `com.desktop.dingtest` instead of `com.desktop.ding`. Desktop mode requires Wayland. The layer-shell backend checks for GTK4 Layer Shell, a Wayland display and compositor protocol support before proceeding. Its windows are anchored to all four output edges on the background layer, with keyboard focus on demand.
+GNOME selects the GNOME backend by default; other environments select layer shell. `-W` / `--windowed` explicitly selects standalone mode, with application ID `com.desktop.dingtest` instead of `com.desktop.ding`. Desktop mode requires Wayland. The layer-shell backend checks for GTK4 Layer Shell, a Wayland display and compositor protocol support before proceeding. Desktop windows anchor to all four output edges with keyboard focus on demand. Hyprland, Sway and COSMIC use the bottom layer. Other layer-shell desktops default to the background layer.
 
 The window host owns the native window and its mapping, resizing and destruction. `GridContent` owns the icon, drawing and widget layers inside that window. `DisplayGrid` owns placement geometry, while the `DrawGrid` → `ControlGrid` → `WidgetGrid` → `DesktopGrid` inheritance chain adds drawing, input/drop controllers, widgets and animated transitions. This keeps platform-specific window behavior separate from shared desktop content.
 
 For allocated content, GTK's actual allocation is authoritative. `AllocatedGridContent` defers geometry notifications to an idle callback so icon placement does not run inside GTK allocation. `WindowManager` distinguishes external resize requests from allocation reports, and ignores reports from grids that were replaced while the update was waiting. Layer-shell monitor changes reconcile one surface per output; standalone mode keeps its explicitly configured desktops independent of the physical output count.
+
+### Hyprland
+
+Run these read-only checks in the session where Adw-DING is running.
+
+```sh
+hyprctl -j monitors
+hyprctl -j layers
+hyprctl -j clients
+```
+
+- Expect one `adw-ding-desktop` surface per output on the bottom layer. Pinned widgets and their drag previews share `adw-ding-pinned-widget` on the top layer. The desktop rule’s `order = -1` sets reservation priority.
+- Compare the desktop surface origin with the monitor’s logical X/Y plus its left/top reserved space. Test a selection across outputs with a panel on only one screen. Identical panels can hide an offset error.
+- Open both application and widget preferences on a tiled workspace. Check for class `com.desktop.ding`, floating placement and one native title bar. `adw-ding-windows` identifies the rule. It is not a client class. If the class is `gjs`, check the window’s GTK application association.
 
 ### GNOME Shell integration
 
