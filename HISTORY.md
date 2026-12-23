@@ -1,4 +1,13 @@
 # History of versions #
+* Adw Version 100.35 for Wayland, Gnome 50, 51
+  * Integrate cleanly with Cosmic ommitting and gnome specefic menus on Cosmic or other DE's. (Sundeep Mediratta)
+  * Add hyperland monitor manager and integration class to cleanly integrate with hyprland with IPC over hyprland unix socket. (Sundeep Mediratta)
+  * Integrate cleanly with Omarchy, sending background desktop double clicks to the omarchy-shell for handling. (Sundeep Mediratta).
+  * Support different themes for different desktip environments. (Sundeep Mediratta)
+  * Integrate cleanly with Omarchy with live theme changes, AI python script helper and AI skills to apply, monitor, and update adw-ding appearance in real time. (Sundeep Mediratta)
+  * Fix rubber band and file rename regressions. (Sundeep Mediratta)
+  * Update History.md, ReadMe.md, app realeae notes and metadata.json
+
 * Adw Version 100.34 for Wayland, Gnome 50, 51
   * Complete refactor into several components that support-
   * Runing Adw-DING as a standalone desktop on Wayland compositors that support GTK4 Layer Shell. The `adw-ding` launcher detects the desktop environment automatically. This allows running the application with graphical desktop on hyprland and sway. (Sundeep Mediratta)

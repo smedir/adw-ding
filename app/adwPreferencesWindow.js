@@ -381,7 +381,11 @@ class AboutDialog {
         );
 
         aboutDialog.set_release_notes(
-            `<p>* Adw version 100.34 for Wayland and GNOME 50, 51</p>
+            `<p>* Adw version 100.35 for Wayland and GNOME 50, 51</p>
+<ul><li>Fix rubberband selection and rename files regression</li>
+<li>Integrate cleanly with cosmic, hyprland and omarchy in additon to gnome with independent theme support for each DE</li>
+<li>Support live themeing and switching</li></ul>
+            <p>* Adw version 100.34 for Wayland and GNOME 50, 51</p>
 <ul><li>Adw-DING now runs without GNOME on Hyprland, Sway and other Wayland desktops that support Layer Shell.</li>
 <li>The launcher detects your desktop automatically. On GNOME, a lightweight companion extension connects the app to GNOME Shell.</li>
 <li>Drag and edit floating pinned widgets on Layer Shell desktops and manage global shortcuts through the desktop portal.</li></ul>

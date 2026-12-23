@@ -5,7 +5,7 @@
     "shell-version": ["50", "51"],
     "url": "https://gitlab.com/smedius/desktop-icons-ng",
     "version": "151",
-    "version-name": "100.34",
+    "version-name": "100.35",
     "session-modes": ["user", "unlock-dialog"],
     "settings-schema": "org.gnome.shell.extensions.gtk4-ding",
     "gettext-domain": "gtk4-ding"

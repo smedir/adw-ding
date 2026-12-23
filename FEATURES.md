@@ -238,6 +238,10 @@ The application functionality and behavior is consistent with the two other very
 
 - [x] Open Omarchy’s background picker with a left double-click on empty desktop space and its theme picker with a right double-click. A single right-click still opens the desktop context menu.
 
+- [x] Integrate cleanly with Omarchy, hyperland with hyperland IPC over unix socket, Cosmic and other DE, excluding gnome specefic menus on those DE with clean DE dectection.
+
+- [x] Support per desktop theming with live changes.
+
 **FIXES**
 
 - [x] Fix Gtk4 Icon Rendering Code to at least render generic correct icons at the correct size.
