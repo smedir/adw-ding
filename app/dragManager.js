@@ -346,10 +346,14 @@ class DragManager {
 
     // Drag Methods
 
-    startRubberband(X, Y) {
+    startRubberband(X, Y, shiftPressed, controlPressed) {
         this.rubberBandInitX = X;
         this.rubberBandInitY = Y;
         this.rubberBand = true;
+        this._rubberBandSubtract = shiftPressed && controlPressed;
+        this._rubberBandInitialSelection = controlPressed
+            ? new Set(this._desktopManager.getCurrentSelection())
+            : null;
         for (let item of this._displayList)
             item.touchedByRubberband = false;
     }
@@ -506,7 +510,15 @@ class DragManager {
                     item.labelRectangle.intersect(this.selectionRectangle)[0];
                 const iconintersect =
                     item.iconRectangle.intersect(this.selectionRectangle)[0];
-                if (labelintersect || iconintersect) {
+                const intersects = labelintersect || iconintersect;
+                if (this._rubberBandInitialSelection) {
+                    // Ctrl toggles and Shift+Ctrl subtracts relative to the initial selection.
+                    const wasSelected = this._rubberBandInitialSelection.has(item);
+                    const selectInside = !this._rubberBandSubtract && !wasSelected;
+                    const shouldSelect = intersects ? selectInside : wasSelected;
+                    if (shouldSelect !== item.isSelected)
+                        item.toggleSelected();
+                } else if (intersects) {
                     item.setSelected();
                     item.touchedByRubberband = true;
                 } else if (item.touchedByRubberband) {
@@ -520,6 +532,7 @@ class DragManager {
         if (this.rubberBand) {
             this.rubberBand = false;
             this.selectionRectangle = null;
+            this._rubberBandInitialSelection = null;
         }
         for (let grid of this._desktops)
             grid.updateOverlay();

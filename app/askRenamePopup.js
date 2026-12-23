@@ -43,8 +43,7 @@ class AskRenamePopup {
         this._fileItem = fileItem;
         this._window = fileItem._grid._window;
 
-        this._popover = new Gtk.Popover();
-        this._popover.set_autohide(false);
+        this._popover = new Gtk.Popover({autohide: true});
 
         let contentBox = new Gtk.Grid({
             row_spacing: 6,
@@ -116,11 +115,6 @@ class AskRenamePopup {
 
         if (menuGtkPosition !== null)
             this._popover.set_position(menuGtkPosition);
-        this._focusTracker = Gtk.EventControllerFocus.new();
-        this._popover.add_controller(this._focusTracker);
-
-        this._focusTrackerID =
-            this._focusTracker.connect('leave', this.close.bind(this));
 
         this._popoverId =
             this._popover.connect('closed', this.close.bind(this));
@@ -209,7 +203,6 @@ class AskRenamePopup {
         this._textArea.disconnect(this._textAreaActivateId);
         this._textArea.disconnect(this._textAreaChangedId);
         this._popover.disconnect(this._popoverId);
-        this._focusTracker.disconnect(this._focusTrackerID);
         this._popover.unparent();
         this._popover = null;
         this._closeCB();
