@@ -174,6 +174,8 @@ In **Keep Arranged**, icons are sorted and sequentially placed. The settled sort
 
 ## 5. Implementation and persistence
 
+[WebCoLa](https://github.com/tgdwyer/WebCola) is a JavaScript library for constraint-based graph layout by Tim Dwyer and contributors. Version 3.4.0 is bundled with Adw-DING, so there is nothing extra to install. The upstream unminified library is used through its API, with its embedded source map removed, formatting for readability, and a wrapper for GJS ESM. Full attribution and license information are in the [README](README.md).
+
 **LayoutManager** owns profile memory, monitor correspondence, coordinate adaptation, occupancy and placement decisions. **DesktopManager** coordinates lifecycle and requests; **DesktopGrid** places icons; **WidgetManager** applies widget frames. I keep algorithm helpers private rather than making a class for every mathematical stage.
 
 Icon and widget updates are reconciled against the same geometry after both finish. The accepted snapshot contains normal individual positions, adapted stacked-individual positions, or settled arranged positions—not intermediate stack-display coordinates. Explicit moves update their items; ordinary reconciliation establishes baselines for new ones.

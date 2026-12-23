@@ -22,7 +22,7 @@ If your distribution needs extra steps, please submit an MR to this file or the 
 
 ## Requirements
 
-Desktop integration requires a **Wayland session**. Outside GNOME, the compositor must support `zwp_linux_layer_shell_v1`. Use the installed `adw-ding` launcher, which preloads GTK4 Layer Shell before GTK starts. If layer shell is unavailable, desktop startup fails; `adw-ding --windowed` explicitly selects a test window.
+Desktop integration requires a **Wayland session**. Outside GNOME, the compositor must support `zwlr_layer_shell_v1`. Use the installed `adw-ding` launcher, which preloads GTK4 Layer Shell before GTK starts. If layer shell is unavailable, desktop startup fails; `adw-ding --windowed` explicitly selects a test window.
 
 ### Application package dependencies
 

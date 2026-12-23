@@ -66,6 +66,10 @@ flowchart TD
 
 File and geometry updates coalesce separately before entering the shared FIFO asynchronous mutation queue. A failed operation does not poison the queue. `WindowManager` compares geometry and monitor membership, updates the active profile, and chooses whether to resize, rebuild or redisplay grids. Identity-only changes can update layout profiles without resizing windows. `DesktopManager` coordinates placement and snapshot/glide/fade transitions around those changes.
 
+Desktop-state mutations share this queue, including preferences, drag and drop, sorting and other user actions as well as file and geometry updates. Serializing these operations prevents concurrent state changes from leaving stale icon positions.
+
+Desktop icon GTK initialization is lazy: the icon widget tree is created only once placement geometry exists. This reduces teardown churn and avoids building actors before they can be shown.
+
 ### Layout Manager
 
 The Layout Manager is intended to preserve a recognizable desktop when monitors disconnect or return, resolutions change, or usable areas and margins are adjusted. It is not just a matter of scaling every coordinate: a desktop also has groups of files, edge positions and spaces that the user expects to find again.
@@ -79,6 +83,12 @@ For the rationale, profile format, stage selection and current limitations, see 
 ### Desktop widgets and processes
 
 The desktop widget layer uses WebKit WebViews for HTML widgets. Each widget has its own view, while the widget host shares a WebKit context and network session. Bundled resources are served through the confined `ding-widget://` scheme. Widgets can have a native backend described in `widget.json`, communicating with the host using JSON messages; such backends run with the user's privileges and must be treated as trusted programs.
+
+Widget hosts reload the WebView when needed after moving between desktop containers and floating windows. Widget authors should persist meaningful state outside transient page memory. Preferences are configured through `widget.json` `prefs` paths, with per-instance configuration overwritten on save. Native helpers are launched directly from the widget bundle by `HtmlWidgetHostWithBackend` and exchange newline-delimited JSON.
+
+The widget runtime initializes only when widgets are used; it does not start WebKit processes when no widgets are instantiated. Media widgets use signal-driven refreshes, and the Today calendar backend preserves event timezones for local display.
+
+When a systemd user manager is available, dedicated slices group the desktop and native widget backends for CPU, memory and task accounting.
 
 In desktop mode, DING selects `app-graphical-com.desktop.ding.slice` when `app-graphical.slice` is active. Otherwise it uses `app-com.desktop.ding.slice` under `app.slice`. The fallback also applies if the systemd query fails or times out. The main scope is `com.desktop.ding-main-<pid>.scope`. Each native backend gets a separate `com.desktop.ding-backend-<widgetId>-<instance8>.scope`, where `<instance8>` is the first eight characters of the instance ID.
 
