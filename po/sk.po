@@ -14,7 +14,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding v100.7\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-17 15:53-0500\n"
-"PO-Revision-Date: 2026-12-10 20:52+0000\n"
+"PO-Revision-Date: 2026-12-24 21:58+0000\n"
 "Last-Translator: Jozef Gaal <preklady@mayday.sk>\n"
 "Language-Team: Slovak <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/sk/>\n"
@@ -23,7 +23,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-Basepath: .\n"
 "X-Poedit-SearchPath-0: .\n"
 
@@ -1200,45 +1200,45 @@ msgid ""
 "name or application ID. If your desktop uses a configuration file, use the "
 "application and action IDs below."
 msgstr ""
+"Pomocou nastavení klávesových skratiek na vašom počítači môžete tieto "
+"skratky vyhľadať podľa názvu alebo ID aplikácie. Ak váš počítač používa "
+"konfiguračný súbor, použite nižšie uvedené ID aplikácií a akcií."
 
 #: app/shortcutManager.js:470
-#, fuzzy
 msgid "Global shortcuts unavailable"
-msgstr "Globálne skratky"
+msgstr "Globálne skratky nie sú dostupné"
 
 #: app/shortcutManager.js:472
 msgid "Registered with the desktop portal"
-msgstr ""
+msgstr "Zaregistrované na portáli plochy"
 
 #: app/shortcutManager.js:474
 msgid "Registering global shortcuts…"
-msgstr ""
+msgstr "Registrácia globálnych klávesových skratiek…"
 
 #: app/shortcutManager.js:483
 msgid "No keybinding reported"
-msgstr ""
+msgstr "Nebola zaznamenaná žiadna klávesová skratka"
 
 #: app/shortcutManager.js:485
 msgid "Not registered"
-msgstr ""
+msgstr "Neregistrované"
 
 #: app/shortcutManager.js:497
 msgid "Retry Setup"
-msgstr ""
+msgstr "Opätovné nastavenie"
 
 #: app/shortcutManager.js:499
-#, fuzzy
 msgid "Configure Global Shortcuts"
-msgstr "Globálne skratky"
+msgstr "Nastaviť globálne skratky"
 
 #: app/shortcutManager.js:501
-#, fuzzy
 msgid "Configuration Information"
-msgstr "Viac informácií"
+msgstr "Informácie o nastavení"
 
 #: app/shortcutManager.js:659
 msgid "The desktop could not open shortcut settings"
-msgstr ""
+msgstr "Nepodarilo sa otvoriť nastavenia skratiek na ploche"
 
 #: app/shortcutManager.js:886
 msgid "Keyboard Shortcuts"
@@ -1249,14 +1249,12 @@ msgid "Reset Shortcuts"
 msgstr "Obnoviť klávesové skratky"
 
 #: app/shortcutManager.js:899
-#, fuzzy
 msgid "Restore default application shortcut assignments"
-msgstr "Prepísať predvolené skratky aplikácií nastavené používateľom"
+msgstr "Obnoviť predvolené priradenia skratiek aplikácií"
 
 #: app/shortcutManager.js:902
-#, fuzzy
 msgid "Reset Application Shortcuts"
-msgstr "Používateľské skratky aplikácií"
+msgstr "Obnoviť skratky aplikácií"
 
 #: app/shortcuts.js:15
 msgid "Show Desktop in Files"
@@ -1343,9 +1341,8 @@ msgid "Toggle Widget Layer"
 msgstr "Prepnúť vrstvu miniaplikácie"
 
 #: app/shortcuts.js:41
-#, fuzzy
 msgid "Switch Pinned Widgets Above or Below Applications"
-msgstr "Zobraziť/skryť pripnuté miniaplikácie pod aplikáciami"
+msgstr "Zmeniť umiestnenie pripnutých miniaplikácií nad alebo pod aplikácie"
 
 #: app/shortcuts.js:47 app/widgetManager.js:1893
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
@@ -1643,9 +1640,8 @@ msgstr ""
 "\n"
 
 #: app/widgetWindow.js:634
-#, fuzzy
 msgid "Desktop Widget"
-msgstr "Zobraziť miniaplikácie na ploche"
+msgstr "Miniaplikácia na ploche"
 
 #: app/utils/dbusUtils.js:68
 msgid "\"${programName}\" is not available"
@@ -1896,13 +1892,12 @@ msgid "Displays Widgets in a layer below the icons if installed"
 msgstr "Zobraziť miniaplikácie vo vrstve pod ikonami, ak sú nainštalované"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
-#, fuzzy
 msgid "User Global Shortcuts"
-msgstr "Globálne skratky"
+msgstr "Globálne skratky používateľa"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
 msgid "Confirmed global shortcuts by action name"
-msgstr ""
+msgstr "Potvrdené globálne skratky podľa názvu akcie"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Hide/Show all desktop windows"
