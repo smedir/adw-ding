@@ -39,7 +39,7 @@ class Variant {
 
 function fixture() {
     const source = fs.readFileSync(path.join(__dirname, '..', 'app/windowManager.js'), 'utf8');
-    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('class WindowManager'))}\nWindowManager`, {
+    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('const GEOMETRY_INDEX'))}\nWindowManager`, {
         GLib: {Variant},
     });
     const manager = Object.create(Manager.prototype);

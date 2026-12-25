@@ -16,8 +16,8 @@ function getRegisteredProfile(manager) {
 const source = read('app/windowManager.js');
 const profileErrors = [];
 const Manager = new Function('GLib', 'console',
-    `return (${source.slice(source.indexOf('class WindowManager'))
-        .trim()});`)(
+    `${source.slice(source.indexOf('const GEOMETRY_INDEX'))}
+    return WindowManager;`)(
     GLib, {error: (...args) => profileErrors.push(args)}
 );
 const desktopSource = read('app/desktopManager.js');
