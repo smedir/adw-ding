@@ -69,7 +69,7 @@ class WindowManager {
     async updateGridWindows(
         updateData, {requestWindowResize = true} = {}
     ) {
-        this._queueGridWindowUpdate(updateData, requestWindowResize);
+        this._mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize);
 
         if (this._gridWindowsUpdatePromise != null) {
             await this._gridWindowsUpdatePromise;
@@ -263,7 +263,9 @@ class WindowManager {
             grid.monitorIndex !== monitorIndex) ?? false;
     }
 
-    _queueGridWindowUpdate(updateData, requestWindowResize) {
+    // Merge incoming geometry, monitor data, and resize intent
+    // into one pending update.
+    _mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize) {
         const pending = this._pendingGridWindowsUpdate;
         const latest = pending ?? this._activeGridWindowsUpdate;
 
