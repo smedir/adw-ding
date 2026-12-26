@@ -22,9 +22,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-17 15:53-0500\n"
-"PO-Revision-Date: 2026-12-13 12:12+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-12-26 17:43+0000\n"
+"Last-Translator: Сергей <ser82@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/ru/>\n"
 "Language: ru\n"
@@ -1237,9 +1236,8 @@ msgid ""
 msgstr ""
 
 #: app/shortcutManager.js:470
-#, fuzzy
 msgid "Global shortcuts unavailable"
-msgstr "Глобальные комбинации клавиш"
+msgstr "Глобальные комбинации клавиш недоступны"
 
 #: app/shortcutManager.js:472
 msgid "Registered with the desktop portal"
@@ -1247,7 +1245,7 @@ msgstr ""
 
 #: app/shortcutManager.js:474
 msgid "Registering global shortcuts…"
-msgstr ""
+msgstr "Регистрация глобальных комбинаций клавиш…"
 
 #: app/shortcutManager.js:483
 msgid "No keybinding reported"
@@ -1255,16 +1253,15 @@ msgstr ""
 
 #: app/shortcutManager.js:485
 msgid "Not registered"
-msgstr ""
+msgstr "Не зарегистрировано"
 
 #: app/shortcutManager.js:497
 msgid "Retry Setup"
 msgstr ""
 
 #: app/shortcutManager.js:499
-#, fuzzy
 msgid "Configure Global Shortcuts"
-msgstr "Глобальные комбинации клавиш"
+msgstr "Настройка глобальных комбинаций клавиш"
 
 #: app/shortcutManager.js:501
 #, fuzzy
