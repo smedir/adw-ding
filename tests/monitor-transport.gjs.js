@@ -95,7 +95,7 @@ manager._desktopManager = {
     layoutManager,
 };
 const applied = [];
-manager._applyGridWindowsUpdate = async data => applied.push(data);
+manager._dispatchGeometryChange = async data => applied.push(data);
 const snapshot = producer._getDesktopGeometry();
 assert(snapshot.get_type_string() === 'av', 'outer envelope changed');
 const decoded = manager._decodeDesktopUpdate(snapshot);
@@ -195,7 +195,7 @@ let failure = null;
     const running = new Promise(resolve => {
         started = resolve;
     });
-    manager._applyGridWindowsUpdate = async data => {
+    manager._dispatchGeometryChange = async data => {
         applied.push(data);
         if (data[0].width === 1280) {
             started();
@@ -212,7 +212,7 @@ let failure = null;
     assert(applied.length === 3 && applied[2][0].width === 1920, 'A-B-A update lost');
     assert(discardedPending === 3, 'A-B-A profile changes kept pending drops');
     assert(profileErrors.length === 0, 'Profile transition reported an error');
-    manager._applyGridWindowsUpdate = async () => {
+    manager._dispatchGeometryChange = async () => {
         throw new Error('partial apply');
     };
     try {
@@ -222,7 +222,7 @@ let failure = null;
         assert(error.message === 'partial apply', 'unexpected failure');
     }
     let recovered = false;
-    manager._applyGridWindowsUpdate = async () => {
+    manager._dispatchGeometryChange = async () => {
         recovered = manager._geometryNeedsRecovery;
     };
     await manager.updateGridWindows(snapshot);
@@ -232,7 +232,7 @@ let failure = null;
         throw new Error('profile failed');
     };
     let rendered = false;
-    manager._applyGridWindowsUpdate = async () => {
+    manager._dispatchGeometryChange = async () => {
         rendered = true;
     };
     await manager.updateGridWindows(changed);
@@ -328,7 +328,7 @@ let failure = null;
         let rebuildError;
         try {
             // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
-            await probe._applyGridWindowsUpdate(nextGeometry);
+            await probe._dispatchGeometryChange(nextGeometry);
         } catch (error) {
             rebuildError = error;
         }
