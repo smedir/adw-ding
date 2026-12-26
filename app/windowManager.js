@@ -65,31 +65,9 @@ class WindowManager {
 
         this._registerWidgetLayerAction();
     }
+    // **************************  Public Methods  *****************/
 
-    async updateGridWindows(
-        updateData, {requestWindowResize = true} = {}
-    ) {
-        this._mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize);
-
-        if (this._gridWindowsUpdatePromise != null) {
-            await this._gridWindowsUpdatePromise;
-            return;
-        }
-
-        this._gridWindowsUpdatePromise = this._processPendingGridUpdates()
-        .finally(() => {
-            this._gridWindowsUpdatePromise = null;
-        });
-
-        await this._gridWindowsUpdatePromise;
-
-        // A request can arrive while the completed promise is settling.
-        if (this._pendingGridWindowsUpdate != null) {
-            const pending = this._pendingGridWindowsUpdate;
-            await this.updateGridWindows(pending.updateData, pending);
-        }
-    }
-
+    // Implicit Geometry update //
     updateGridAllocation(grid, {width, height}) {
         if (!this._desktops.includes(grid) ||
             !Number.isFinite(width) || !Number.isFinite(height) ||
@@ -135,6 +113,100 @@ class WindowManager {
         );
 
         return this.updateGridWindows(payload, {requestWindowResize: false});
+    }
+
+    /*
+     * Public entry point for explicit desktop geometry and monitor membership
+     * updates.
+     *
+     * updateData is a GLib.Variant of type av with two entries.
+     * The first (av of a{sd}) contains a geometry dictionary for each desktop.
+     * The second (a{iaa{sv}}) maps monitor indices to arrays of member
+     * information.
+     */
+
+    async updateGridWindows(
+        updateData, {requestWindowResize = true} = {}
+    ) {
+        this._mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize);
+
+        if (this._gridWindowsUpdatePromise != null) {
+            await this._gridWindowsUpdatePromise;
+            return;
+        }
+
+        this._gridWindowsUpdatePromise = this._processPendingGridUpdates()
+        .finally(() => {
+            this._gridWindowsUpdatePromise = null;
+        });
+
+        await this._gridWindowsUpdatePromise;
+
+        // A request can arrive while the completed promise is settling.
+        if (this._pendingGridWindowsUpdate != null) {
+            const pending = this._pendingGridWindowsUpdate;
+            await this.updateGridWindows(pending.updateData, pending);
+        }
+    }
+
+    resizeExistingGrids(changes, {requestWindowResize = true} = {}) {
+        this._desktops.forEach((desktop, index) => {
+            const monitor = this._desktopList[index];
+            desktop.updateGridDescription(monitor);
+
+            if (changes.windowResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeWindow({requestWindowResize});
+                desktop.resizeGrid();
+            } else if (changes.gridResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeGrid();
+            }
+        });
+    }
+
+    // ************************  Private Methods  *****************/
+
+    // Merge incoming geometry, monitor data, and resize intent
+    // into one pending update.
+    _mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize) {
+        const pending = this._pendingGridWindowsUpdate;
+        const latest = pending ?? this._activeGridWindowsUpdate;
+
+        const incomingGeometry = requestWindowResize
+            ? null
+            : this._getUpdateGeometry(updateData);
+
+        const monitorOnlyUpdate = incomingGeometry?.n_children() === 0;
+        const geometryOnlyUpdate = updateData.n_children() === 1;
+
+        if (monitorOnlyUpdate) {
+            // if no geometry it is a pure monitor membership update,
+            // so we need to complete it with the latest known geometry
+            updateData =
+                this._completeMonitorInventoryUpdate(updateData, latest);
+        } else if (geometryOnlyUpdate) {
+            // add monitor membership to the geometry-only update with the
+            // last known monitor membership
+            updateData = this._completeGeometryOnlyUpdate(updateData, latest);
+        }
+
+        // Keep the latest geometry, but retain any pending external resize.
+        if (pending?.requestWindowResize)
+            requestWindowResize = true;
+
+        const requiresOriginalWindows =
+            !requestWindowResize && !monitorOnlyUpdate &&
+            pending?.originalWindows !== null;
+
+        // Capture the originating windows now so allocation updates can be
+        // rejected if those windows are replaced or reassigned while queued.
+        const originalWindows = requiresOriginalWindows
+            ? this._captureWindowsForStaleUpdateCheck() : null;
+
+        this._pendingGridWindowsUpdate = {
+            updateData, requestWindowResize, originalWindows,
+        };
     }
 
     _positionMonitorGrids(descriptions, members) {
@@ -263,48 +335,7 @@ class WindowManager {
             grid.monitorIndex !== monitorIndex) ?? false;
     }
 
-    // Merge incoming geometry, monitor data, and resize intent
-    // into one pending update.
-    _mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize) {
-        const pending = this._pendingGridWindowsUpdate;
-        const latest = pending ?? this._activeGridWindowsUpdate;
-
-        const incomingGeometry = requestWindowResize
-            ? null
-            : this._getUpdateGeometry(updateData);
-
-        const monitorOnlyUpdate = incomingGeometry?.n_children() === 0;
-        const geometryOnlyUpdate = updateData.n_children() === 1;
-
-        if (monitorOnlyUpdate) {
-            // if no geometry it is a pure monitor membership update,
-            // so we need to complete it with the latest known geometry
-            updateData =
-                this._completeMonitorInventoryUpdate(updateData, latest);
-        } else if (geometryOnlyUpdate) {
-            // add monitor membership to the geometry-only update with the
-            // last known monitor membership
-            updateData = this._completeGeometryOnlyUpdate(updateData, latest);
-        }
-
-        // Keep the latest geometry, but retain any pending external resize.
-        if (pending?.requestWindowResize)
-            requestWindowResize = true;
-
-        const requiresOriginalWindows =
-            !requestWindowResize && !monitorOnlyUpdate &&
-            pending?.originalWindows !== null;
-
-        // Capture the originating windows now so allocation updates can be
-        // rejected if those windows are replaced or reassigned while queued.
-        const originalWindows = requiresOriginalWindows
-            ? this._captureWindowsForStaleUpdateCheck() : null;
-
-        this._pendingGridWindowsUpdate = {
-            updateData, requestWindowResize, originalWindows,
-        };
-    }
-
+    // *************************  Update Processing  *****************/
     async _processPendingGridUpdates() {
         let lastError = null;
 
@@ -316,7 +347,7 @@ class WindowManager {
             try {
                 // eslint-disable-next-line no-await-in-loop
                 await this._desktopManager.runSerializedDesktopMutation(
-                    () => this._applyGridWindowUpdate(request)
+                    () => this._reconcileDesktopState(request)
                 );
                 // A newer successful request can recover an earlier failure.
                 lastError = null;
@@ -331,7 +362,7 @@ class WindowManager {
             throw lastError;
     }
 
-    async _applyGridWindowUpdate(request) {
+    async _reconcileDesktopState(request) {
         const {updateData, requestWindowResize, originalWindows} = request;
 
         // Ignore allocations from windows replaced or reassigned while queued.
@@ -408,7 +439,7 @@ class WindowManager {
         desktopList, geometry, profileChanged, requestWindowResize
     ) {
         try {
-            await this._applyGridWindowsUpdate(
+            await this._dispatchGeometryChange(
                 desktopList, profileChanged, requestWindowResize
             );
         } catch (error) {
@@ -439,7 +470,7 @@ class WindowManager {
     // }
     // Startup/read/redraw requests can additionally set initialRead and omit
     // geometryTransition. Geometry facts do not repeat execution flags.
-    async _applyGridWindowsUpdate(
+    async _dispatchGeometryChange(
         desktopList, profileChanged = false, requestWindowResize = true
     ) {
         const changes = this._computeDesktopChangeInfo(desktopList);
@@ -507,23 +538,6 @@ class WindowManager {
     _handleRedisplay(layoutRequest) {
         return this._desktopManager.redisplayDesktop(layoutRequest);
     }
-
-    resizeExistingGrids(changes, {requestWindowResize = true} = {}) {
-        this._desktops.forEach((desktop, index) => {
-            const monitor = this._desktopList[index];
-            desktop.updateGridDescription(monitor);
-
-            if (changes.windowResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeWindow({requestWindowResize});
-                desktop.resizeGrid();
-            } else if (changes.gridResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeGrid();
-            }
-        });
-    }
-
 
     _updatePrimaryStateAndZoomInfo(newdesktoplist) {
         // Save prior primary state
@@ -746,6 +760,8 @@ class WindowManager {
         };
     }
 
+    // ********  Window Creation, Destruction, Layers and Visibility  ********/
+
     async createGridWindows() {
         if (this.mainApp.hyprlandIntegration)
             await this.mainApp.hyprlandIntegration.ready;
@@ -861,6 +877,15 @@ class WindowManager {
         this._syncShellWidgetLayerRaised(true);
     }
 
+    stopDragHandling() {
+        this._desktops.forEach(desktop => desktop.stopDragHandling());
+    }
+
+    destroyDesktops() {
+        this._desktops.forEach(desktop => desktop.destroy());
+        this._desktops = [];
+    }
+
     _syncShellWidgetLayerRaised(raised = null) {
         const remoteControl = this._desktopManager.DBusUtils
             .RemoteExtensionControl;
@@ -939,14 +964,7 @@ class WindowManager {
         );
     }
 
-    stopDragHandling() {
-        this._desktops.forEach(desktop => desktop.stopDragHandling());
-    }
-
-    destroyDesktops() {
-        this._desktops.forEach(desktop => desktop.destroy());
-        this._desktops = [];
-    }
+    // ************************  Public Properties  *****************/
 
     get monitorMembers() {
         return this._monitorMembers;
