@@ -39,7 +39,7 @@ class Variant {
 
 function fixture() {
     const source = fs.readFileSync(path.join(__dirname, '..', 'app/windowManager.js'), 'utf8');
-    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('class WindowManager'))}\nWindowManager`, {
+    const Manager = vm.runInNewContext(`${source.slice(source.indexOf('const GEOMETRY_INDEX'))}\nWindowManager`, {
         GLib: {Variant},
     });
     const manager = Object.create(Manager.prototype);
@@ -56,7 +56,7 @@ function fixture() {
         layoutManager: {updateMonitorConfiguration() {}},
     };
     const applied = [];
-    manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));
+    manager._dispatchGeometryChange = data => Promise.resolve(applied.push(...data));
     return {manager, applied};
 }
 
@@ -77,7 +77,7 @@ test('a return to the prior geometry while another update runs is applied', asyn
     const running = new Promise(resolve => {
         started = resolve;
     });
-    manager._applyGridWindowsUpdate = async data => {
+    manager._dispatchGeometryChange = async data => {
         applied.push(...data);
         if (data[0] === 'B') {
             started();
@@ -97,10 +97,10 @@ test('a return to the prior geometry while another update runs is applied', asyn
 test('failed updates clear cached geometry and can be retried', async () => {
     const {manager, applied} = fixture();
     await manager.updateGridWindows(new Variant('A'));
-    manager._applyGridWindowsUpdate = () => Promise.reject(new Error('apply failed'));
+    manager._dispatchGeometryChange = () => Promise.reject(new Error('apply failed'));
     await assert.rejects(manager.updateGridWindows(new Variant('B')), /apply failed/);
     assert.equal(manager._lastAppliedGeometry, null);
-    manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));
+    manager._dispatchGeometryChange = data => Promise.resolve(applied.push(...data));
     await manager.updateGridWindows(new Variant('A'));
     assert.deepEqual(applied, ['A', 'A']);
 });
@@ -123,7 +123,7 @@ function realApplyFixture() {
     const Desktop = vm.runInNewContext(`${source.slice(start)}\nDesktopManager`);
     Object.setPrototypeOf(manager._desktopManager, Desktop.prototype);
     manager._desktopManager.windowManager = manager;
-    delete manager._applyGridWindowsUpdate;
+    delete manager._dispatchGeometryChange;
     const area = {
         x: 0, y: 0, width: 1920, height: 1080, zoom: 1,
         scaleFactor: 1, mutterLayoutMode: 1, monitorIndex: 0, primaryMonitor: 0,
@@ -204,12 +204,12 @@ test('membership-only changes cannot suppress recovery after a geometry failure'
     const {manager} = fixture();
     const geometry = [{monitorIndex: 0, width: 1920}];
     await manager.updateGridWindows(snapshot(geometry));
-    manager._applyGridWindowsUpdate = () => {
+    manager._dispatchGeometryChange = () => {
         throw new Error('partial apply');
     };
     await assert.rejects(manager.updateGridWindows(snapshot([{monitorIndex: 0, width: 1280}])));
     let recovered = false;
-    manager._applyGridWindowsUpdate = () => {
+    manager._dispatchGeometryChange = () => {
         recovered = manager._geometryNeedsRecovery;
     };
     await manager.updateGridWindows(snapshot(geometry, {0: [{connector: 'DP-1'}]}));
@@ -219,7 +219,7 @@ test('membership-only changes cannot suppress recovery after a geometry failure'
 test('successful pending recovery resolves the shared drain after an earlier failure', async () => {
     const {manager} = fixture();
     let pending;
-    manager._applyGridWindowsUpdate = data => {
+    manager._dispatchGeometryChange = data => {
         if (data[0] === 'A') {
             pending = manager.updateGridWindows(new Variant('B'));
             throw new Error('first update failed');
@@ -242,7 +242,7 @@ function allocationFixture() {
         zoom: 1, mutterLayoutMode: 1, monitorIndex: index, primaryMonitor: 0,
     }));
     const applied = [];
-    manager._applyGridWindowsUpdate = descriptions => {
+    manager._dispatchGeometryChange = descriptions => {
         manager._desktopList = descriptions;
         applied.push(descriptions);
         return Promise.resolve();
@@ -284,7 +284,7 @@ test('GTK monitor count changes rebuild at the same window size', async () => {
     const options = {requestWindowResize: false};
     await manager.updateGridWindows(update, options);
     let rebuilds = 0;
-    delete manager._applyGridWindowsUpdate;
+    delete manager._dispatchGeometryChange;
 
     manager._desktopManager.redisplayDesktopAfterMonitorChange =
         request => {
@@ -327,8 +327,8 @@ test('allocations received during relayout run afterwards', async () => {
     const {manager, applied} = allocationFixture();
     const grid = manager._desktops[0];
     let finish;
-    const apply = manager._applyGridWindowsUpdate;
-    manager._applyGridWindowsUpdate = async descriptions => {
+    const apply = manager._dispatchGeometryChange;
+    manager._dispatchGeometryChange = async descriptions => {
         await apply(descriptions);
         if (applied.length === 1) {
             await new Promise(resolve => {
@@ -373,8 +373,8 @@ test('allocated logical sizes are not divided by the old zoom', async () => {
 test('allocation reports use the shared queue without requesting a resize', async () => {
     const {manager} = allocationFixture();
     const flags = [];
-    const apply = manager._applyGridWindowsUpdate;
-    manager._applyGridWindowsUpdate = (descriptions, profile, requestResize) => {
+    const apply = manager._dispatchGeometryChange;
+    manager._dispatchGeometryChange = (descriptions, profile, requestResize) => {
         flags.push(requestResize);
         return apply(descriptions);
     };
@@ -390,8 +390,8 @@ test('allocation merging preserves a pending external resize request', async () 
     const {manager, applied} = allocationFixture();
     const flags = [];
     let finish;
-    const apply = manager._applyGridWindowsUpdate;
-    manager._applyGridWindowsUpdate = async (descriptions, profile, resize) => {
+    const apply = manager._dispatchGeometryChange;
+    manager._dispatchGeometryChange = async (descriptions, profile, resize) => {
         flags.push(resize);
         await apply(descriptions);
         if (applied.length === 1) {

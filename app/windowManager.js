@@ -22,6 +22,9 @@ import {Gio, GLib, DesktopWidgetCapability} from '../dependencies/gi.js';
 
 export {WindowManager};
 
+const GEOMETRY_INDEX = 0;
+const MONITOR_MEMBERS_INDEX = 1;
+
 class WindowManager {
     constructor(
         desktopManager, desktopList, asDesktop, primaryIndex, component
@@ -62,11 +65,70 @@ class WindowManager {
 
         this._registerWidgetLayerAction();
     }
+    // **************************  Public Methods  *****************/
+
+    // Implicit Geometry update //
+    updateGridAllocation(grid, {width, height}) {
+        if (!this._desktops.includes(grid) ||
+            !Number.isFinite(width) || !Number.isFinite(height) ||
+            width <= 0 || height <= 0)
+            return Promise.resolve();
+
+        // Merge with the newest queued geometry, including other windows'
+        // reports that have not reached _desktopList yet.
+        const latest = this._pendingGridWindowsUpdate ??
+            this._activeGridWindowsUpdate;
+
+        const desktopList =
+            this._getUpdateGeometry(latest?.updateData)
+            ?.recursiveUnpack() ?? this._desktopList;
+
+        const monitorIndex = grid.monitorIndex;
+
+        if (!desktopList.some(description =>
+            description.monitorIndex === monitorIndex))
+            return Promise.resolve();
+
+        const descriptions = desktopList.map(description =>
+            description.monitorIndex === monitorIndex
+                ? {...description, width, height, zoom: 1, mutterLayoutMode: 1}
+                : description);
+
+        const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
+
+        const members = this._getUpdateMonitorMembers(previous) ??
+            new GLib.Variant('a{iaa{sv}}', {});
+
+        const positioned = this._asDesktop
+            ? this._positionMonitorGrids(
+                descriptions, members.recursiveUnpack()
+            )
+            : descriptions;
+
+        const geometry = positioned.map(description =>
+            new GLib.Variant('a{sd}', description));
+
+        const payload = this._buildGridWindowUpdate(
+            new GLib.Variant('av', geometry), members
+        );
+
+        return this.updateGridWindows(payload, {requestWindowResize: false});
+    }
+
+    /*
+     * Public entry point for explicit desktop geometry and monitor membership
+     * updates.
+     *
+     * updateData is a GLib.Variant of type av with two entries.
+     * The first (av of a{sd}) contains a geometry dictionary for each desktop.
+     * The second (a{iaa{sv}}) maps monitor indices to arrays of member
+     * information.
+     */
 
     async updateGridWindows(
         updateData, {requestWindowResize = true} = {}
     ) {
-        this._queueGridWindowUpdate(updateData, requestWindowResize);
+        this._mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize);
 
         if (this._gridWindowsUpdatePromise != null) {
             await this._gridWindowsUpdatePromise;
@@ -87,62 +149,83 @@ class WindowManager {
         }
     }
 
-    updateGridAllocation(grid, {width, height}) {
-        if (!this._desktops.includes(grid) ||
-            !Number.isFinite(width) || !Number.isFinite(height) ||
-            width <= 0 || height <= 0)
-            return Promise.resolve();
+    resizeExistingGrids(changes, {requestWindowResize = true} = {}) {
+        this._desktops.forEach((desktop, index) => {
+            const monitor = this._desktopList[index];
+            desktop.updateGridDescription(monitor);
 
-        // Merge with the newest queued geometry, including other windows'
-        // reports that have not reached _desktopList yet.
-        const latest = this._pendingGridWindowsUpdate ??
-            this._activeGridWindowsUpdate;
+            if (changes.windowResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeWindow({requestWindowResize});
+                desktop.resizeGrid();
+            } else if (changes.gridResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeGrid();
+            }
+        });
+    }
 
-        const desktopList =
-            latest?.updateData.get_child_value(0).get_variant()
-            .recursiveUnpack() ?? this._desktopList;
+    // ************************  Private Methods  *****************/
 
-        const monitorIndex = grid.monitorIndex;
-        if (!desktopList.some(description =>
-            description.monitorIndex === monitorIndex))
-            return Promise.resolve();
+    // Merge incoming geometry, monitor data, and resize intent
+    // into one pending update.
+    _mergeIntoPendingGridWindowUpdate(updateData, requestWindowResize) {
+        const pending = this._pendingGridWindowsUpdate;
+        const latest = pending ?? this._activeGridWindowsUpdate;
 
-        const descriptions = desktopList.map(description =>
-            description.monitorIndex === monitorIndex
-                ? {...description, width, height, zoom: 1, mutterLayoutMode: 1}
-                : description);
-        const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
+        const incomingGeometry = requestWindowResize
+            ? null
+            : this._getUpdateGeometry(updateData);
 
-        const members = previous?.get_child_value(1).get_variant() ??
-            new GLib.Variant('a{iaa{sv}}', {});
+        const monitorOnlyUpdate = incomingGeometry?.n_children() === 0;
+        const geometryOnlyUpdate = updateData.n_children() === 1;
 
-        const positioned = this._asDesktop
-            ? this._positionMonitorGrids(
-                descriptions, members.recursiveUnpack()
-            )
-            : descriptions;
-        const geometry = positioned.map(description =>
-            new GLib.Variant('a{sd}', description));
+        if (monitorOnlyUpdate) {
+            // if no geometry it is a pure monitor membership update,
+            // so we need to complete it with the latest known geometry
+            updateData =
+                this._completeMonitorInventoryUpdate(updateData, latest);
+        } else if (geometryOnlyUpdate) {
+            // add monitor membership to the geometry-only update with the
+            // last known monitor membership
+            updateData = this._completeGeometryOnlyUpdate(updateData, latest);
+        }
 
-        const payload = new GLib.Variant('av', [
-            new GLib.Variant('av', geometry), members,
-        ]);
+        // Keep the latest geometry, but retain any pending external resize.
+        if (pending?.requestWindowResize)
+            requestWindowResize = true;
 
-        return this.updateGridWindows(payload, {requestWindowResize: false});
+        const requiresOriginalWindows =
+            !requestWindowResize && !monitorOnlyUpdate &&
+            pending?.originalWindows !== null;
+
+        // Capture the originating windows now so allocation updates can be
+        // rejected if those windows are replaced or reassigned while queued.
+        const originalWindows = requiresOriginalWindows
+            ? this._captureWindowsForStaleUpdateCheck() : null;
+
+        this._pendingGridWindowsUpdate = {
+            updateData, requestWindowResize, originalWindows,
+        };
     }
 
     _positionMonitorGrids(descriptions, members) {
         // Cross-window gestures need the logical output offsets. Keep the
         // usable dimensions supplied by GTK, including reserved areas.
         const manager = this._desktopManager.monitorManager;
+
         const origins = descriptions.map(({monitorIndex}) => {
             const {offsetX: x, offsetY: y} = members[monitorIndex]?.[0] ?? {};
+
             if (Number.isFinite(x) && Number.isFinite(y))
                 return {x, y};
 
             return manager.getMonitor(monitorIndex)?.get_geometry();
         });
-        const unique = new Set(origins.map(area => area && `${area.x},${area.y}`));
+
+        const unique =
+            new Set(origins.map(area => area && `${area.x},${area.y}`));
+
         if (origins.every(Boolean) && unique.size === descriptions.length) {
             return descriptions.map((description, index) => ({
                 ...description, x: origins[index].x, y: origins[index].y,
@@ -160,90 +243,99 @@ class WindowManager {
 
     _reconcileMonitorGeometry(descriptions, members, previous = {}) {
         // GDK renumbers surviving outputs when an earlier one disappears.
-        const [placeholder] = this._component.MonitorManager.prepareDesktopList([]);
+        const [placeholder] =
+            this._component.MonitorManager.prepareDesktopList([]);
+
         return Object.keys(members).map(key => {
             const monitorIndex = Number(key);
             const connector = members[key][0]?.connector;
+
             const existing = descriptions.find(description => {
                 const index = description.monitorIndex;
                 const priorConnector = previous[index]?.[0]?.connector;
+
                 return connector && priorConnector
-                    ? connector === priorConnector : index === monitorIndex;
+                    ? connector === priorConnector
+                    : index === monitorIndex;
             });
 
             const grid = {...existing ?? placeholder, monitorIndex};
+
             // Seed new outputs only. GTK owns the usable size after startup.
             if (!existing || !previous[existing.monitorIndex]) {
                 const area = this._desktopManager.monitorManager
                     .getMonitor(monitorIndex)?.get_geometry();
+
                 if (area?.width > 0 && area.height > 0)
                     return {...grid, width: area.width, height: area.height};
             }
+
             return grid;
         });
     }
 
-    _queueGridWindowUpdate(updateData, requestWindowResize) {
-        const pending = this._pendingGridWindowsUpdate;
-
-        const incomingGeometry = requestWindowResize
-            ? null : updateData.get_child_value(0).get_variant();
-
-        const inventoryOnly = incomingGeometry?.n_children() === 0;
-        const latest = pending ?? this._activeGridWindowsUpdate;
-
-        if (inventoryOnly) {
-            const members = updateData.get_child_value(1).get_variant();
-            const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
-            let descriptions = latest?.updateData.get_child_value(0)
-                .get_variant().recursiveUnpack() ?? this._desktopList;
-
-            // Layer-shell needs one surface per output. Windowed mode keeps
-            // its explicitly configured desktops independent of the outputs.
-            if (this._asDesktop) {
-                const inventory = members.recursiveUnpack();
-                const grids = this._reconcileMonitorGeometry(
-                    descriptions, inventory,
-                    previous?.get_child_value(1).get_variant().recursiveUnpack()
-                );
-                descriptions = this._positionMonitorGrids(grids, inventory);
-            }
-
-            const geometry = descriptions.map(description =>
-                new GLib.Variant('a{sd}', description));
-            updateData = new GLib.Variant('av', [
-                new GLib.Variant('av', geometry), members,
-            ]);
-        } else if (updateData.n_children() === 1) {
-            // A geometry-only command leaves monitor membership unchanged.
-            const previous =
-                latest?.updateData ?? this._lastReceivedDesktopUpdate;
-
-            const members = previous?.get_child_value(1).get_variant() ??
-                new GLib.Variant('a{iaa{sv}}', {});
-
-            updateData = new GLib.Variant('av', [
-                updateData.get_child_value(0).get_variant(), members,
-            ]);
-        }
-
-        // Keep the latest geometry, but retain any pending external resize.
-        if (pending?.requestWindowResize)
-            requestWindowResize = true;
-
-        // Allocation reports belong to the windows that produced them.
-        const sourceGrids =
-            requestWindowResize || inventoryOnly ||
-            pending?.sourceGrids === null
-                ? null : this._desktops.map(grid => ({
-                    grid, monitorIndex: grid.monitorIndex,
-                }));
-
-        this._pendingGridWindowsUpdate = {
-            updateData, requestWindowResize, sourceGrids,
-        };
+    _getUpdateGeometry(updateData) {
+        return updateData?.get_child_value(GEOMETRY_INDEX).get_variant();
     }
 
+    _getUpdateMonitorMembers(updateData) {
+        return updateData?.get_child_value(MONITOR_MEMBERS_INDEX).get_variant();
+    }
+
+    _buildGridWindowUpdate(geometry, members) {
+        // Keep both fields as Variants for duplicate comparisons downstream.
+        return new GLib.Variant('av', [geometry, members]);
+    }
+
+    _completeMonitorInventoryUpdate(updateData, latest) {
+        const members = this._getUpdateMonitorMembers(updateData);
+        const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
+
+        let descriptions = this._getUpdateGeometry(latest?.updateData)
+            ?.recursiveUnpack() ?? this._desktopList;
+
+        // Layer-shell needs one surface per output. Windowed mode keeps
+        // its explicitly configured desktops independent of the outputs.
+        if (this._asDesktop) {
+            const inventory = members.recursiveUnpack();
+            const grids = this._reconcileMonitorGeometry(
+                descriptions, inventory,
+                this._getUpdateMonitorMembers(previous)?.recursiveUnpack()
+            );
+            descriptions = this._positionMonitorGrids(grids, inventory);
+        }
+
+        const geometry = new GLib.Variant('av', descriptions.map(description =>
+            new GLib.Variant('a{sd}', description)));
+
+        return this._buildGridWindowUpdate(geometry, members);
+    }
+
+    _completeGeometryOnlyUpdate(updateData, latest) {
+        // A geometry-only command leaves monitor membership unchanged.
+        const previous = latest?.updateData ?? this._lastReceivedDesktopUpdate;
+
+        const members = this._getUpdateMonitorMembers(previous) ??
+            new GLib.Variant('a{iaa{sv}}', {});
+
+        return this._buildGridWindowUpdate(
+            this._getUpdateGeometry(updateData), members
+        );
+    }
+
+    _captureWindowsForStaleUpdateCheck() {
+        return this._desktops.map(grid => ({
+            grid, monitorIndex: grid.monitorIndex,
+        }));
+    }
+
+    _allocationWindowsHaveChanged(originalWindows) {
+        return originalWindows?.some(({grid, monitorIndex}) =>
+            !this._desktops.includes(grid) ||
+            grid.monitorIndex !== monitorIndex) ?? false;
+    }
+
+    // *************************  Update Processing  *****************/
     async _processPendingGridUpdates() {
         let lastError = null;
 
@@ -255,7 +347,7 @@ class WindowManager {
             try {
                 // eslint-disable-next-line no-await-in-loop
                 await this._desktopManager.runSerializedDesktopMutation(
-                    () => this._applyGridWindowUpdate(request)
+                    () => this._reconcileDesktopState(request)
                 );
                 // A newer successful request can recover an earlier failure.
                 lastError = null;
@@ -270,13 +362,11 @@ class WindowManager {
             throw lastError;
     }
 
-    async _applyGridWindowUpdate(request) {
-        const {updateData, requestWindowResize, sourceGrids} = request;
+    async _reconcileDesktopState(request) {
+        const {updateData, requestWindowResize, originalWindows} = request;
 
-        // Ignore allocations from windows replaced while the request waited.
-        if (sourceGrids?.some(({grid, monitorIndex}) =>
-            !this._desktops.includes(grid) ||
-            grid.monitorIndex !== monitorIndex))
+        // Ignore allocations from windows replaced or reassigned while queued.
+        if (this._allocationWindowsHaveChanged(originalWindows))
             return;
 
         if (!this._geometryNeedsRecovery &&
@@ -294,7 +384,7 @@ class WindowManager {
 
         const previousMembers = requestWindowResize
             ? null
-            : this._lastReceivedDesktopUpdate?.get_child_value(1).get_variant();
+            : this._getUpdateMonitorMembers(this._lastReceivedDesktopUpdate);
 
         const monitorCountChanged = !requestWindowResize &&
             (previousMembers?.n_children() ?? 0) !==
@@ -349,7 +439,7 @@ class WindowManager {
         desktopList, geometry, profileChanged, requestWindowResize
     ) {
         try {
-            await this._applyGridWindowsUpdate(
+            await this._dispatchGeometryChange(
                 desktopList, profileChanged, requestWindowResize
             );
         } catch (error) {
@@ -365,8 +455,11 @@ class WindowManager {
     _decodeDesktopUpdate(updateData) {
         // av [geometry: av of a{sd}, members: a{iaa{sv}}]. Extract the
         // existing geometry Variant directly; unpack only after it differs.
-        const geometry = updateData.get_child_value(0).get_variant();
-        const monitorMembers = updateData.get_child_value(1).get_variant().recursiveUnpack();
+        const geometry = this._getUpdateGeometry(updateData);
+
+        const monitorMembers =
+            this._getUpdateMonitorMembers(updateData).recursiveUnpack();
+
         return {geometry, monitorMembers};
     }
 
@@ -377,7 +470,7 @@ class WindowManager {
     // }
     // Startup/read/redraw requests can additionally set initialRead and omit
     // geometryTransition. Geometry facts do not repeat execution flags.
-    async _applyGridWindowsUpdate(
+    async _dispatchGeometryChange(
         desktopList, profileChanged = false, requestWindowResize = true
     ) {
         const changes = this._computeDesktopChangeInfo(desktopList);
@@ -445,23 +538,6 @@ class WindowManager {
     _handleRedisplay(layoutRequest) {
         return this._desktopManager.redisplayDesktop(layoutRequest);
     }
-
-    resizeExistingGrids(changes, {requestWindowResize = true} = {}) {
-        this._desktops.forEach((desktop, index) => {
-            const monitor = this._desktopList[index];
-            desktop.updateGridDescription(monitor);
-
-            if (changes.windowResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeWindow({requestWindowResize});
-                desktop.resizeGrid();
-            } else if (changes.gridResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeGrid();
-            }
-        });
-    }
-
 
     _updatePrimaryStateAndZoomInfo(newdesktoplist) {
         // Save prior primary state
@@ -574,7 +650,7 @@ class WindowManager {
             (allocationUpdate && !this._desktops.length);
 
         const previousMembers = allocationUpdate
-            ? this._lastReceivedDesktopUpdate?.get_child_value(1).get_variant()
+            ? this._getUpdateMonitorMembers(this._lastReceivedDesktopUpdate)
             : null;
 
         const monitorCountChanged =
@@ -683,6 +759,8 @@ class WindowManager {
             redisplay,
         };
     }
+
+    // ********  Window Creation, Destruction, Layers and Visibility  ********/
 
     async createGridWindows() {
         if (this.mainApp.hyprlandIntegration)
@@ -799,6 +877,15 @@ class WindowManager {
         this._syncShellWidgetLayerRaised(true);
     }
 
+    stopDragHandling() {
+        this._desktops.forEach(desktop => desktop.stopDragHandling());
+    }
+
+    destroyDesktops() {
+        this._desktops.forEach(desktop => desktop.destroy());
+        this._desktops = [];
+    }
+
     _syncShellWidgetLayerRaised(raised = null) {
         const remoteControl = this._desktopManager.DBusUtils
             .RemoteExtensionControl;
@@ -877,14 +964,7 @@ class WindowManager {
         );
     }
 
-    stopDragHandling() {
-        this._desktops.forEach(desktop => desktop.stopDragHandling());
-    }
-
-    destroyDesktops() {
-        this._desktops.forEach(desktop => desktop.destroy());
-        this._desktops = [];
-    }
+    // ************************  Public Properties  *****************/
 
     get monitorMembers() {
         return this._monitorMembers;
