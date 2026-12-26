@@ -21,7 +21,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-17 15:53-0500\n"
-"PO-Revision-Date: 2026-12-10 20:51+0000\n"
+"PO-Revision-Date: 2026-12-26 00:33+0000\n"
 "Last-Translator: Adam Lewicki <xtremo3@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/pl/>\n"
@@ -31,7 +31,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -174,7 +174,7 @@ msgstr "Przyciągaj ikony do siatki"
 
 #: app/adwPreferencesWindow.js:755
 msgid "Show desktop widgets"
-msgstr "Widżety pulpitu"
+msgstr "Pokaż widżety pulpitu"
 
 #: app/adwPreferencesWindow.js:760
 msgid "New Desktop Folder"
@@ -1231,45 +1231,45 @@ msgid ""
 "name or application ID. If your desktop uses a configuration file, use the "
 "application and action IDs below."
 msgstr ""
+"Użyj ustawień skrótów klawiszowych środowiska graficznego, aby odnaleźć te "
+"skróty po nazwie lub identyfikatorze aplikacji. Jeśli środowisko używa pliku "
+"konfiguracyjnego, użyj poniższych identyfikatorów aplikacji i akcji."
 
 #: app/shortcutManager.js:470
-#, fuzzy
 msgid "Global shortcuts unavailable"
-msgstr "Globalne skróty klawiszowe"
+msgstr "Globalne skróty klawiszowe niedostępne"
 
 #: app/shortcutManager.js:472
 msgid "Registered with the desktop portal"
-msgstr ""
+msgstr "Zarejestrowano w portalu pulpitu"
 
 #: app/shortcutManager.js:474
 msgid "Registering global shortcuts…"
-msgstr ""
+msgstr "Rejestrowanie globalnych skrótów…"
 
 #: app/shortcutManager.js:483
 msgid "No keybinding reported"
-msgstr ""
+msgstr "Nie zgłoszono przypisania klawisza"
 
 #: app/shortcutManager.js:485
 msgid "Not registered"
-msgstr ""
+msgstr "Nie zarejestrowano"
 
 #: app/shortcutManager.js:497
 msgid "Retry Setup"
-msgstr ""
+msgstr "Ponów konfigurację"
 
 #: app/shortcutManager.js:499
-#, fuzzy
 msgid "Configure Global Shortcuts"
-msgstr "Globalne skróty klawiszowe"
+msgstr "Skonfiguruj globalne skróty"
 
 #: app/shortcutManager.js:501
-#, fuzzy
 msgid "Configuration Information"
-msgstr "Więcej informacji"
+msgstr "Informacje o konfiguracji"
 
 #: app/shortcutManager.js:659
 msgid "The desktop could not open shortcut settings"
-msgstr ""
+msgstr "Środowisko graficzne nie mogło otworzyć ustawień skrótów klawiszowych"
 
 #: app/shortcutManager.js:886
 msgid "Keyboard Shortcuts"
@@ -1280,14 +1280,12 @@ msgid "Reset Shortcuts"
 msgstr "Resetuj skróty klawiszowe"
 
 #: app/shortcutManager.js:899
-#, fuzzy
 msgid "Restore default application shortcut assignments"
-msgstr "Nadpisanie domyślnych skrótów programów ustawionych przez użytkownika"
+msgstr "Przywróć domyślne przypisania skrótów aplikacji"
 
 #: app/shortcutManager.js:902
-#, fuzzy
 msgid "Reset Application Shortcuts"
-msgstr "Skróty programów użytkownika"
+msgstr "Zresetuj skróty aplikacji"
 
 #: app/shortcuts.js:15
 msgid "Show Desktop in Files"
@@ -1374,9 +1372,8 @@ msgid "Toggle Widget Layer"
 msgstr "Przełącz warstwę widżetów"
 
 #: app/shortcuts.js:41
-#, fuzzy
 msgid "Switch Pinned Widgets Above or Below Applications"
-msgstr "Przełącz przypięte widżety poniżej aplikacji"
+msgstr "Przełącz przypięte widżety powyżej lub poniżej aplikacji"
 
 #: app/shortcuts.js:47 app/widgetManager.js:1893
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
@@ -1676,9 +1673,8 @@ msgstr ""
 "\n"
 
 #: app/widgetWindow.js:634
-#, fuzzy
 msgid "Desktop Widget"
-msgstr "Widżety pulpitu"
+msgstr "Widżet pulpitu"
 
 #: app/utils/dbusUtils.js:68
 msgid "\"${programName}\" is not available"
@@ -1920,20 +1916,19 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
 msgid "Show Desktop Widgets"
-msgstr "Widżety pulpitu"
+msgstr "Pokaż widżety pulpitu"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
 msgstr "Wyświetla widżety na warstwie pod ikonami, jeśli są zainstalowane"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
-#, fuzzy
 msgid "User Global Shortcuts"
-msgstr "Globalne skróty klawiszowe"
+msgstr "Globalne skróty użytkownika"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
 msgid "Confirmed global shortcuts by action name"
-msgstr ""
+msgstr "Potwierdzone globalne skróty według nazwy akcji"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Hide/Show all desktop windows"
