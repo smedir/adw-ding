@@ -329,11 +329,20 @@ class FileItemIcon extends DesktopIconItem {
         }
 
         try {
-            await Gio.AppInfo.launch_default_for_uri_async(
-                this.file.get_uri(),
-                context,
-                null
-            );
+             if (this.file.query_file_type(Gio.FileQueryInfoFlags.NONE, null) === Gio.FileType.DIRECTORY) {
+                let folderPath = this.file.get_path();
+                let proc = new Gio.Subprocess({
+                    argv: ['nautilus', '-w', folderPath],
+                    flags: Gio.SubprocessFlags.NONE,
+                });
+                proc.init(null);
+            } else {
+                await Gio.AppInfo.launch_default_for_uri_async(
+                    this.file.get_uri(),
+                    context,
+                    null
+                );
+            }
         } catch (e) {
             if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_SUPPORTED)) {
                 const title = _('Opening File Failed');
