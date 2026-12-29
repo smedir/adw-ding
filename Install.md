@@ -181,7 +181,11 @@ unzip "$HOME/.local/share/com.desktop.ding/extension.zip" -d "$extension_dir"
 
 For a system source install, use `/usr/local/share/com.desktop.ding/extension.zip` (or `/usr/share/com.desktop.ding/extension.zip`) as the source instead. The companion ZIP includes its compiled schema and an `app` symlink; use an extractor that preserves that symlink, such as `unzip`. Move an existing full extension install out of the way first rather than extracting over it.
 
-Log out and back in, then enable `gtk4-ding@smedius.gitlab.com`. The extension owns application startup on GNOME. Running `adw-ding` will try to enable an installed, disabled companion; if it is already enabled, the command exits and leaves startup to the extension. If GNOME cannot find the companion, the app prints installation guidance and opens a test window. Globally disabled GNOME extensions also cause a windowed fallback.
+Log out and back in, then enable `gtk4-ding@smedius.gitlab.com`. On GNOME,
+`adw-ding` enables the companion if needed and leaves desktop startup to it.
+If the companion is missing, GNOME Shell prompts you to install it from
+extensions.gnome.org. The app opens a test window if you cancel, installation
+or activation fails, or GNOME extensions are globally disabled.
 
 ### Starting on another Wayland compositor
 

@@ -14,7 +14,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gio, Gdk, GdkWayland, GLib, Gtk4LayerShell} from '../dependencies/gi.js';
+import {
+    Gio, Gdk, GdkWayland, GLib, Gtk4LayerShell
+} from '../dependencies/gi.js';
 
 import {
     DBusUtils,
@@ -127,7 +129,8 @@ function detectDesktopEnvironment() {
             desktop = GLib.getenv('SWAYSOCK') ? 'sway' : 'unknown';
     }
 
-    const isOmarchy = desktop === 'hyprland' && Boolean(GLib.getenv('OMARCHY_PATH'));
+    const isOmarchy = desktop === 'hyprland' &&
+        Boolean(GLib.getenv('OMARCHY_PATH'));
 
     const themeName = isOmarchy ? 'omarchy' : desktop;
     const themeFile = supportedDesktops.includes(desktop)
@@ -182,6 +185,73 @@ function detectDesktopBackend(argv = []) {
     return {...backend, environment};
 }
 
+function startWindowed(environment) {
+    console.log('Starting in windowed mode');
+    return {...StandaloneWindowBackend, environment};
+}
+
+function logExtensionInstallInstructions() {
+    const bundle = Gio.File.new_for_uri(import.meta.url)
+        .get_parent().get_parent().get_child('extension.zip');
+
+    if (!bundle.query_exists(null)) {
+        console.log(
+            'Install the DING GNOME Shell extension to use desktop mode'
+        );
+
+        return;
+    }
+
+    const directory = GLib.build_filenamev([
+        GLib.get_user_data_dir(), 'gnome-shell', 'extensions', extensionUuid,
+    ]);
+
+    const target = GLib.shell_quote(directory);
+    console.log('Install the included skeleton extension with:');
+
+    console.log(
+        `mkdir -p ${target} && ` +
+        `unzip ${GLib.shell_quote(bundle.get_path())} -d ${target}`
+    );
+
+    console.log(
+        'Then log out and back in, and enable DING in the Extensions app'
+    );
+}
+
+async function requestExtensionInstall(extensions) {
+    console.log(
+        'GNOME Shell does not report the DING extension; ' +
+        'desktop mode on GNOME requires it'
+    );
+
+    console.log('Requesting DING installation from extensions.gnome.org...');
+
+    try {
+        const result = await extensions.installRemoteExtension(extensionUuid);
+
+        if (result === 'successful') {
+            console.log(
+                'DING extension installed; rechecking its state in GNOME Shell'
+            );
+
+            return true;
+        }
+
+        if (result === 'cancelled') {
+            console.log('DING extension installation cancelled by the user');
+            return false;
+        }
+
+        console.warn(`DING extension installation failed: ${result}`);
+    } catch (error) {
+        console.warn('DING extension installation failed:', error);
+    }
+
+    logExtensionInstallInstructions();
+    return false;
+}
+
 // A null backend means the extension owns startup and this process should exit.
 async function getDesktopBackend(argv) {
     const backend = detectDesktopBackend(argv);
@@ -214,59 +284,81 @@ async function getDesktopBackend(argv) {
         if (startedByExtension)
             return backend;
 
-        console.log('*** DING was not started by the GNOME Shell extension ***');
+        console.log(
+            '*** DING was not started by the GNOME Shell extension ***'
+        );
+
+        const settings = new Gio.Settings({schema_id: 'org.gnome.shell'});
+
+        if (settings.get_boolean('disable-user-extensions')) {
+            console.log(
+                'GNOME extensions are disabled; please enable extensions ' +
+                'to start in desktop mode'
+            );
+
+            return startWindowed(backend.environment);
+        }
 
         const extensions = new DBusUtils.GnomeShellExtensions();
-        const info = await extensions.getExtensionInfo(extensionUuid);
+        let extensionInfo;
 
-        if (!info) {
-            const extensionBundle = Gio.File.new_for_uri(import.meta.url)
-                .get_parent().get_parent().get_child('extension.zip');
+        try {
+            extensionInfo = await extensions.getExtensionInfo(extensionUuid);
 
-            console.log('GNOME Shell does not report the DING extension; desktop mode requires it');
+            if (!extensionInfo) {
+                if (!await requestExtensionInstall(extensions))
+                    return startWindowed(backend.environment);
 
-            if (extensionBundle.query_exists(null)) {
-                const extensionDir = GLib.build_filenamev([
-                    GLib.get_user_data_dir(), 'gnome-shell', 'extensions', extensionUuid,
-                ]);
+                extensionInfo =
+                    await extensions.getExtensionInfo(extensionUuid);
 
-                console.log('Install the included skeleton extension with:');
-
-                console.log(`mkdir -p ${GLib.shell_quote(extensionDir)} && ` +
-                    `unzip ${GLib.shell_quote(extensionBundle.get_path())} ` +
-                    `-d ${GLib.shell_quote(extensionDir)}`);
-
-                console.log('Then log out and back in, and enable DING in the Extensions app');
-            } else {
-                console.log('Install the DING GNOME Shell extension to use desktop mode');
+                if (!extensionInfo) {
+                    console.warn('Shell could not find the installed DING');
+                    logExtensionInstallInstructions();
+                    return startWindowed(backend.environment);
+                }
             }
-
-            console.log('Starting in windowed mode');
-            return {...StandaloneWindowBackend, environment: backend.environment};
+        } catch (error) {
+            console.warn('Could not query the DING extension state:', error);
+            return startWindowed(backend.environment);
         }
 
-        const shellSettings = new Gio.Settings({schema_id: 'org.gnome.shell'});
-        if (shellSettings.get_boolean('disable-user-extensions')) {
-            console.log('GNOME extensions are disabled; please enable extensions to start in desktop mode');
-            console.log('Starting in windowed mode');
-            return {...StandaloneWindowBackend, environment: backend.environment};
-        }
+        if (extensionInfo.state === 1) {
+            console.log(
+                'On GNOME, in desktop mode, this app is launched by the ' +
+                'DING extension'
+            );
 
-        if (info.state === 1) { // GNOME Shell's enabled state
-            console.log('On Gnome, in desktop mode, this app is lauched by the DING extension');
-            console.log('Only one instance of this app should be running in desktop mode');
-            console.log('DING extension is already enabled and should be running this app in desktop mode; exiting this app');
+            console.log(
+                'Only one instance of this app should be running in ' +
+                'desktop mode'
+            );
+
+            console.log(
+                'DING extension is already enabled and should be running ' +
+                'this app in desktop mode; exiting this app'
+            );
+
             return null;
         }
 
-        console.log('Trying to enable the DING extension to launch this app in desktop mode...');
+        console.log(
+            'Trying to enable the DING extension to launch this app ' +
+            'in desktop mode...'
+        );
 
-        if (!await extensions.enableExtension(extensionUuid))
-            throw new Error('Could not enable the DING extension');
+        try {
+            if (await extensions.enableExtension(extensionUuid)) {
+                console.log('DING extension enabled; exiting this app');
+                return null;
+            }
 
-        console.log('DING extension enabled; exiting this app');
+            console.warn('GNOME Shell declined to enable the DING extension');
+        } catch (error) {
+            console.warn('Could not enable the DING extension:', error);
+        }
 
-        return null;
+        return startWindowed(backend.environment);
     }
     default:
         return backend;

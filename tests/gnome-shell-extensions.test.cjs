@@ -12,7 +12,13 @@ test('GNOME extension discovery, installation and activation', t => {
         }
     }
 
-    const env = {...process.env, GIO_USE_VFS: 'local'};
+    const env = {
+        ...process.env,
+        GIO_USE_VFS: 'local',
+        GSETTINGS_BACKEND: 'memory',
+        XDG_CURRENT_DESKTOP: 'GNOME',
+    };
+
     delete env.DISPLAY;
     delete env.WAYLAND_DISPLAY;
     delete env.DBUS_SESSION_BUS_ADDRESS;
