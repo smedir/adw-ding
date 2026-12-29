@@ -28,7 +28,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-17 15:53-0500\n"
-"PO-Revision-Date: 2026-12-17 17:51+0000\n"
+"PO-Revision-Date: 2026-12-28 22:12+0000\n"
 "Last-Translator: Captain Falcon <reayard@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/de/>\n"
@@ -184,7 +184,7 @@ msgstr "Symbole am Raster ausrichten"
 
 #: app/adwPreferencesWindow.js:755
 msgid "Show desktop widgets"
-msgstr "Desktop-Widgets"
+msgstr "Desktop-Widgets anzeigen"
 
 #: app/adwPreferencesWindow.js:760
 msgid "New Desktop Folder"
@@ -1296,48 +1296,49 @@ msgid ""
 "name or application ID. If your desktop uses a configuration file, use the "
 "application and action IDs below."
 msgstr ""
+"Verwenden Sie die Einstellungen für Tastenkürzel Ihres Desktops, um diese "
+"Tastenkürzel anhand ihres Namens oder ihrer Anwendungs-ID zu finden. Falls "
+"Ihr Desktop eine Konfigurationsdatei verwendet, nutzen Sie die unten "
+"aufgeführten Anwendungs- und Aktions-IDs."
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:470
-#, fuzzy
 msgid "Global shortcuts unavailable"
-msgstr "Globale Tastenkürzel"
+msgstr "Globale Tastenkürzel nicht verfügbar"
 
 #: app/shortcutManager.js:472
 msgid "Registered with the desktop portal"
-msgstr ""
+msgstr "Im Desktop-Portal registriert"
 
 #: app/shortcutManager.js:474
 msgid "Registering global shortcuts…"
-msgstr ""
+msgstr "Globale Tastenkürzel werden registriert…"
 
 #: app/shortcutManager.js:483
 msgid "No keybinding reported"
-msgstr ""
+msgstr "Keine Tastenbelegung gemeldet"
 
 #: app/shortcutManager.js:485
 msgid "Not registered"
-msgstr ""
+msgstr "Nicht registriert"
 
 #: app/shortcutManager.js:497
 msgid "Retry Setup"
-msgstr ""
+msgstr "Einrichtung erneut versuchen"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:499
-#, fuzzy
 msgid "Configure Global Shortcuts"
-msgstr "Globale Tastenkürzel"
+msgstr "Globale Tastenkürzel konfigurieren"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:501
-#, fuzzy
 msgid "Configuration Information"
-msgstr "Mehr Informationen"
+msgstr "Konfigurationsinformationen"
 
 #: app/shortcutManager.js:659
 msgid "The desktop could not open shortcut settings"
-msgstr ""
+msgstr "Der Desktop konnte die Einstellungen für Tastenkürzel nicht öffnen"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:886
@@ -1349,15 +1350,12 @@ msgid "Reset Shortcuts"
 msgstr "Alle Tastenkürzel zurücksetzen"
 
 #: app/shortcutManager.js:899
-#, fuzzy
 msgid "Restore default application shortcut assignments"
-msgstr ""
-"Überschreiben der vom Benutzer festgelegten Standardanwendungsverknüpfungen"
+msgstr "Standard-Tastenkürzel der Anwendung wiederherstellen"
 
 #: app/shortcutManager.js:902
-#, fuzzy
 msgid "Reset Application Shortcuts"
-msgstr "Benutzeranwendungsverknüpfungen"
+msgstr "Tastenkürzel der Anwendung zurücksetzen"
 
 #: app/shortcuts.js:15
 msgid "Show Desktop in Files"
@@ -1451,9 +1449,8 @@ msgid "Toggle Widget Layer"
 msgstr "Widget-Ebene umschalten"
 
 #: app/shortcuts.js:41
-#, fuzzy
 msgid "Switch Pinned Widgets Above or Below Applications"
-msgstr "Angeheftete Widgets unterhalb von Anwendungen ein-/ausblenden"
+msgstr "Angeheftete Widgets oberhalb oder unterhalb von Anwendungen platzieren"
 
 #: app/shortcuts.js:47 app/widgetManager.js:1893
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
@@ -1763,9 +1760,8 @@ msgstr ""
 "\n"
 
 #: app/widgetWindow.js:634
-#, fuzzy
 msgid "Desktop Widget"
-msgstr "Desktop-Widgets"
+msgstr "Desktop-Widget"
 
 #: app/utils/dbusUtils.js:68
 msgid "\"${programName}\" is not available"
@@ -2017,7 +2013,7 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
 msgid "Show Desktop Widgets"
-msgstr "Desktop-Widgets"
+msgstr "Desktop-Widgets anzeigen"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
@@ -2025,13 +2021,12 @@ msgstr "Widgets in Ebene unterhalb der Icons anzeigen falls installiert"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
-#, fuzzy
 msgid "User Global Shortcuts"
-msgstr "Globale Tastenkürzel"
+msgstr "Globale Tastenkürzel des Benutzers"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
 msgid "Confirmed global shortcuts by action name"
-msgstr ""
+msgstr "Bestätigte globale Tastenkürzel nach Aktionsname"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Hide/Show all desktop windows"
