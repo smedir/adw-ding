@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const {test} = require('node:test');
 
 function fixture(startingUp = false) {
+    const executables = new Set(['/usr/bin/adw-ding']);
     let nextId = 1;
     const sources = new Map();
     const signals = new Map();
@@ -88,12 +89,13 @@ function fixture(startingUp = false) {
             }
 
             set_cwd() {}
-            spawnv() {
+            spawnv(argv) {
+                this.argv = argv;
                 return this.promise;
             }
         },
         GnomeShellVersion: 51, appID: 'test', appPath: '/test',
-        Enums: {DESKTOP_MARGIN_COALESCE_MS: 450},
+        DESKTOP_MARGIN_COALESCE_MS: 450,
         Main: {layoutManager},
         Meta: {is_wayland_compositor: () => true},
         GLib: {
@@ -101,7 +103,7 @@ function fixture(startingUp = false) {
             SOURCE_REMOVE: false,
             find_program_in_path: () => null,
             FileTest: {IS_REGULAR: 1, IS_EXECUTABLE: 8},
-            file_test: () => false,
+            file_test: file => executables.has(file),
             build_filenamev: parts => parts.join('/'),
             get_home_dir: () => '/tmp',
             get_monotonic_time: () => 0,
@@ -144,7 +146,7 @@ function fixture(startingUp = false) {
     manager._acquireDBusName = () => 0;
     return {
         manager, sources, signals, events, layoutManager, clients,
-        finishCleanup, runSource,
+        finishCleanup, runSource, executables,
         get launchCalls() {
             return launchCalls;
         },
@@ -212,8 +214,12 @@ test('disabling Shell integration cancels a pending margin update', () => {
     assert.deepEqual(f.sent, []);
 });
 
-async function startActiveManager() {
+async function startActiveManager(installed = true) {
     const f = fixture();
+
+    if (!installed)
+        f.executables.clear();
+
     delete f.manager._launchDesktop;
     f.manager.enable();
     await f.finishCleanup();
@@ -383,5 +389,38 @@ for (const outcome of ['resolve', 'reject']) {
         f.manager.disable();
         await settleClient(f.clients[1]);
         assert.equal(f.sources.size + f.signals.size, 0);
+    });
+}
+
+for (const outcome of ['system', 'zip', 'missing', 'cancel', 'reject']) {
+    test(`installer exit handles ${outcome}`, async () => {
+        const f = await startActiveManager(false);
+        const installer = f.clients[0];
+
+        assert.equal(installer.argv[2], `${f.manager.path}/dinginstaller.js`);
+        installer.subprocess.get_successful = () => outcome !== 'cancel';
+
+        const executable = outcome === 'system'
+            ? '/usr/bin/adw-ding' : `${f.manager.path}/app/adw-ding.js`;
+
+        if (outcome === 'system' || outcome === 'zip')
+            f.executables.add(executable);
+
+        const result = outcome === 'reject' ? 'reject' : 'resolve';
+        await settleClient(installer, result);
+
+        if (outcome === 'cancel' || outcome === 'reject')
+            assert.equal(f.sources.size, 0);
+        else
+            f.runSource(f.manager.launchDesktop);
+
+        if (f.executables.size) {
+            assert.equal(f.clients[1].argv[0], executable);
+        } else {
+            await f.manager._launchDesktop();
+            assert.equal(f.clients.length, 1);
+        }
+
+        f.manager.disable();
     });
 }

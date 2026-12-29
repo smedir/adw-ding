@@ -17,60 +17,77 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
-
-import * as Enums from './app/enums.js';
-import * as  adwPreferencesWindow from './app/adwPreferencesWindow.js';
+import GLib from 'gi://GLib';
 
 import {ExtensionPreferences, gettext as _} from
     'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-const fileProto = imports.system.version >= 17200
-    ? Gio.File.prototype : Gio._LocalFilePrototype;
-Gio._promisify(fileProto, 'replace_contents_async');
-
 const appID = 'com.desktop.ding';
+const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
+const action = 'changeDesktopIconSettings';
 
 export default class dingPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        const desktopSettings = this.getSettings();
-        const GioSSS = Gio.SettingsSchemaSource;
-        const schemaSource = GioSSS.get_default();
-        const schemaGtk = schemaSource.lookup(Enums.SCHEMA_GTK, true);
-        const gtkSettings = new Gio.Settings({settings_schema: schemaGtk});
-        const schemaNautilus = schemaSource.lookup(Enums.SCHEMA_NAUTILUS, true);
-        const version = this.metadata['version-name'];
+        const page = new Adw.PreferencesPage({
+            title: _('Desktop Icons adw-ding'),
+            icon_name: 'preferences-system-symbolic',
+        });
 
-        let nautilusSettings;
+        const group = new Adw.PreferencesGroup();
 
-        if (!schemaNautilus) {
-            nautilusSettings = null;
-        } else {
-            nautilusSettings =
-                new Gio.Settings({settings_schema: schemaNautilus});
-        }
+        const status = new Adw.StatusPage({
+            title: _('Opening preferences…'),
+        });
 
-        const resource =
-            Gio.Resource.load(`${this.path}/app/${appID}.data.gresource`);
+        group.add(status);
+        page.add(group);
+        window.add(page);
 
-        resource._register();
-
-        const preferencesWindow =
-            new adwPreferencesWindow.AdwPreferencesWindow(
-                desktopSettings,
-                nautilusSettings,
-                gtkSettings,
-                version
-            );
-
-        window.connect(
-            'close-request',
-            () => {
-                resource._unregister();
-                preferencesWindow.destroy();
-            }
+        const actions = Gio.DBusActionGroup.get(
+            Gio.DBus.session, appID, appPath
         );
 
-        preferencesWindow.getAdwPreferencesWindow(window);
+        // The initial list of actions arrives asynchronously.
+        let timeout = 0;
+
+        const open = () => {
+            if (!actions.has_action(action) ||
+                !actions.get_action_enabled(action))
+                return;
+
+            actions.activate_action(action, null);
+            window.close();
+        };
+
+        const changed = actions.connect(`action-added::${action}`, open);
+
+        const enabled = actions.connect(
+            `action-enabled-changed::${action}`, open
+        );
+
+        window.connect('close-request', () => {
+            actions.disconnect(changed);
+            actions.disconnect(enabled);
+
+            if (timeout)
+                GLib.source_remove(timeout);
+
+            return false;
+        });
+
+        timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
+            timeout = 0;
+            status.title = _('Preferences unavailable');
+
+            status.description = _(
+                'Start Desktop Icons adw-ding to access its preferences.'
+            );
+
+            return GLib.SOURCE_REMOVE;
+        });
+
+        open();
     }
 }

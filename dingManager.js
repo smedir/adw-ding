@@ -33,7 +33,6 @@ import * as WindowTypeManager from './windowTypeManager.js';
 import * as GnomeShellOverride from './gnomeShellOverride.js';
 import * as VisibleArea from './visibleArea.js';
 import * as FileUtils from './utils/fileUtils.js';
-import {Enums} from './dependencies/localFiles.js';
 
 const GnomeShellVersion = parseInt(Config.PACKAGE_VERSION.split('.')[0]);
 
@@ -51,6 +50,7 @@ Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
 Gio._promisify(fileProto, 'load_bytes_async');
 
+const DESKTOP_MARGIN_COALESCE_MS = 450;
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
@@ -131,6 +131,8 @@ class DingManager {
             console.error('Gtk4 DING extension requires a Wayland session');
             return;
         }
+
+        this._installerAttempted = false;
 
         if (!this.settings)
             this.settings = this._getSettings();
@@ -469,7 +471,7 @@ class DingManager {
         // Both margin signals feed the same timer. Read geometry after the
         // notifications settle so DING receives the latest work area.
         this._desktopMarginUpdateId = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, Enums.DESKTOP_MARGIN_COALESCE_MS, () => {
+            GLib.PRIORITY_DEFAULT, DESKTOP_MARGIN_COALESCE_MS, () => {
                 this._desktopMarginUpdateId = 0;
                 this._updateDesktopGeometry();
                 return GLib.SOURCE_REMOVE;
@@ -644,7 +646,7 @@ class DingManager {
 
     /**
      *
-     * @param {integer} reloadTime Relaunch time after crash in ms
+     * @param {integer|null} reloadTime Delay in ms, or null to stop
      * @param {LaunchSubprocess} client Process owner requesting the relaunch
      */
     _doRelaunch(reloadTime, client) {
@@ -655,6 +657,11 @@ class DingManager {
         this.windowTypeManager.set_wayland_client(null);
         if (this.launchDesktop)
             GLib.source_remove(this.launchDesktop);
+
+        if (reloadTime === null) {
+            this.launchDesktop = 0;
+            return;
+        }
 
         this.launchDesktop =
             GLib.timeout_add(
@@ -676,23 +683,37 @@ class DingManager {
      */
     async _launchDesktop() {
         console.log('Launching Adw-DING process');
-        let launcher = GLib.find_program_in_path('adw-ding');
-        if (!launcher) {
-            const localLauncher = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'adw-ding']);
-            if (GLib.file_test(localLauncher, GLib.FileTest.IS_REGULAR) &&
-                GLib.file_test(localLauncher, GLib.FileTest.IS_EXECUTABLE))
-                launcher = localLauncher;
+        const launcher = [
+            '/usr/bin/adw-ding',
+            '/usr/local/bin/adw-ding',
+            GLib.find_program_in_path('adw-ding'),
+            GLib.build_filenamev([
+                GLib.get_home_dir(), '.local', 'bin', 'adw-ding',
+            ]),
+            GLib.build_filenamev([this.path, 'app', 'adw-ding.js']),
+        ].find(path => path &&
+            GLib.file_test(path, GLib.FileTest.IS_REGULAR) &&
+            GLib.file_test(path, GLib.FileTest.IS_EXECUTABLE));
+
+        const isInstaller = !launcher;
+
+        if (isInstaller && this._installerAttempted)
+            return;
+
+        const argv = [];
+
+        if (isInstaller) {
+            this._installerAttempted = true;
+
+            const installer = GLib.build_filenamev([
+                this.path, 'dinginstaller.js',
+            ]);
+
+            argv.push('gjs', '-m', installer);
+        } else {
+            argv.push(launcher);
         }
-        if (!launcher) {
-            console.log('adw-ding not found in PATH or ~/.local/bin; launching the bundled app');
-            launcher = GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
-        }
-        if (!launcher) {
-            console.error('adw-ding not found in PATH, ~/.local/bin, or bundled app');
-            launcher = GLib.build_filenamev([this.path, 'app', 'dinginstaller.js']);
-        }
-        let argv = [];
-        argv.push(launcher);
+
         // Specify that it must work as true desktop
         argv.push('-E');
         // The current Gnome Shell Version for correct operation of clipboard
@@ -720,6 +741,12 @@ class DingManager {
         } catch (e) {
             if (this.waylandClient !== client)
                 return;
+
+            if (isInstaller) {
+                this._doRelaunch(null, client);
+                console.error(e);
+                return;
+            }
 
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(
@@ -756,9 +783,9 @@ class DingManager {
         )
             return;
 
-
-        if (subprocess.get_if_exited())
-            subprocess.get_exit_status();
+        // Recheck the system and local launchers only after installer success.
+        if (isInstaller)
+            reloadTime = subprocess.get_successful() ? 500 : null;
 
         this._doRelaunch(reloadTime, client);
     }

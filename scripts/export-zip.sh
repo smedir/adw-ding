@@ -4,7 +4,7 @@
 # ----------------------------------------------------
 #
 # Usage:
-# ./export-zip.sh - builds extension & create zip inside repository
+# ./scripts/export-zip.sh [--ego] - full GitLab release or EGO installer
 
 set -euo pipefail
 
@@ -40,8 +40,14 @@ cd "${LOCAL_PREFIX}" || exit
 cp -r "${SCHEMADIR}" .
 rm -f "./schemas/gschemas.compiled"
 cp -r "${EXTENSIONS_DIR}"/* .
-zip -qr "${UUID}.zip" ./*.js ./*.json ./locale ./schemas ./app ./utils ./dependencies
-mv -f "${UUID}.zip" "${DIST_DIR}/"
+if [[ "${1:-}" == "--ego" ]]; then
+  zip -qr "${UUID}.ego.zip" ./*.js ./*.json ./locale ./schemas ./utils
+  mv -f "${UUID}.ego.zip" "${DIST_DIR}/"
+else
+  zip -qr "${UUID}.zip" ./*.js ./*.json ./locale ./schemas \
+    ./app ./utils ./dependencies
+  mv -f "${UUID}.zip" "${DIST_DIR}/"
+fi
 cd "${REPO_DIR}" || exit
 
 # Clean

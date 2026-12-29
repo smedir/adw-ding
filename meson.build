@@ -20,6 +20,8 @@ package_dir = install_extension ? extensions_dir : join_paths(datadir, app_id)
 
 extension_files = files(
   'dingManager.js',
+  'dinginstaller.js',
+  'dinginstallerHelper.js',
   'windowTypeManager.js',
   'extension.js',
   'metadata.json',
