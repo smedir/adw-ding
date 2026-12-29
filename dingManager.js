@@ -687,6 +687,10 @@ class DingManager {
             console.log('adw-ding not found in PATH or ~/.local/bin; launching the bundled app');
             launcher = GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
         }
+        if (!launcher) {
+            console.error('adw-ding not found in PATH, ~/.local/bin, or bundled app');
+            launcher = GLib.build_filenamev([this.path, 'app', 'dinginstaller.js']);
+        }
         let argv = [];
         argv.push(launcher);
         // Specify that it must work as true desktop
