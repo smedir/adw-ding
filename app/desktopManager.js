@@ -909,41 +909,21 @@ class DesktopManager {
     }
 
 
-    _rememberSettledDesktopLayout(layoutRequest = null) {
-        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
-            return;
-
+    _rememberSettledDesktopLayout(layoutRequest) {
+        const {operationFlags = {}} = layoutRequest;
         const intentionalIconUris = this._displayList.filter(fileItem =>
-            fileItem.pendingPlacementReason === 'user-drop'
+            !fileItem.isStackMarker &&
+            fileItem.pendingPlacementReason === 'user-drop' &&
+            (!this.Prefs.keepStacked || fileItem.isSpecial)
         ).map(fileItem => fileItem.uri);
+        const editedIconUris = operationFlags.snapToGrid && !this.Prefs.keepStacked
+            ? this._displayList.map(fileItem => fileItem.uri)
+            : intentionalIconUris;
 
-        const operationFlags = layoutRequest?.operationFlags ?? {};
-        let capturedIconUris = intentionalIconUris;
+        if (this.Prefs.keepArranged && !this.Prefs.keepStacked && this.allIconsOnGrid)
+            this.layoutManager.rememberAdaptedLayout(this.captureLayout());
 
-        if (this.Prefs.keepStacked)
-            capturedIconUris = [];
-        else if (operationFlags.snapToGrid)
-            capturedIconUris = this._displayList.map(fileItem => fileItem.uri);
-
-        if (!operationFlags.skipAutomaticReferenceRewrite &&
-            layoutRequest?.individualIconPositions) {
-            this.layoutManager.rememberAdaptedLayout(
-                this.layoutManager.captureLayout(
-                    this._desktops, this.widgetManager.exportPlacements(),
-                    layoutRequest.individualIconPositions, false, [],
-                    !this.Prefs.freePositionIcons
-                ), this._currentLayoutItems()
-            );
-        } else if (!operationFlags.skipAutomaticReferenceRewrite &&
-            !this.Prefs.keepStacked && (!layoutRequest ||
-            this.Prefs.keepArranged || operationFlags.applyAffine ||
-            operationFlags.applyWebCola || operationFlags.applyHungarian)) {
-            this.layoutManager.rememberAdaptedLayout(
-                this.captureLayout(capturedIconUris), this._currentLayoutItems()
-            );
-        }
-
-        if (this.reconcileLayout(capturedIconUris)) {
+        if (this.reconcileLayout(editedIconUris)) {
             for (const fileItem of this._displayList) {
                 if (intentionalIconUris.includes(fileItem.uri) &&
                     fileItem.dropCoordinates === null)
@@ -1078,11 +1058,9 @@ class DesktopManager {
                 this._compositeStackList
                 ? this._compositeStackList : this._displayList;
 
-            layoutRequest.individualIconPositions =
-                this.layoutManager.prepareStackedIconPositions(
-                    individualFiles,
-                    this._getIconPlacementContext(layoutRequest)
-                );
+            this.layoutManager.prepareStackedIconPositions(
+                individualFiles, this._getIconPlacementContext(layoutRequest)
+            );
             // Stack presentation must not overwrite these individual records.
             this._doStacks({...operationFlags});
             return;
@@ -1118,32 +1096,28 @@ class DesktopManager {
         }
     }
 
-    captureLayout(editedIconUris = []) {
+    captureLayout(editedIconUris = [], rendered = false) {
         const originalIcons = this._compositeStackList ??
-            (this.Prefs.keepArranged ? this._displayList : null);
+            (this.Prefs.keepArranged && !rendered ? this._displayList : null);
+
+        // The stack list can remain active until the queued unstack finishes
+        // after Keep Stacked is turned off.
+        const stacked = this.Prefs.keepStacked ||
+            Boolean(this._compositeStackList);
 
         return this.layoutManager.captureLayout(
-            this._desktops, this.widgetManager.exportPlacements(),
-            originalIcons, this.Prefs.keepStacked ||
-                Boolean(this._compositeStackList), editedIconUris,
-            !this.Prefs.freePositionIcons
+            this._desktops,
+            this.Prefs.showDesktopWidgets === false
+                ? this.layoutManager.createWidgetAffinePlacements(this._desktops)
+                : this.widgetManager.exportPlacements(),
+            originalIcons, stacked, editedIconUris,
+            !this.Prefs.freePositionIcons,
+            stacked ? this.preferredDisplayDesktop : null
         );
     }
 
     rememberLayout() {
         this.reconcileLayout();
-    }
-
-    _currentLayoutItems() {
-        // Collapsed icons and hidden widgets still have saved positions.
-        const icons = this._compositeStackList ?? this._displayList;
-        const widgets = this.Prefs.widgetState?.instances;
-
-        return {
-            icons: new Set(icons.map(icon => icon.uri)),
-            widgets: Array.isArray(widgets)
-                ? new Set(widgets.map(widget => widget.instanceId)) : null,
-        };
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
@@ -1157,7 +1131,7 @@ class DesktopManager {
                 return false;
 
             this.layoutManager.reconcileLayout(
-                snapshot, iconUris, widgetIds, authority, this._currentLayoutItems()
+                snapshot, iconUris, widgetIds, authority
             );
             return true;
         } catch (error) {
@@ -1501,20 +1475,13 @@ class DesktopManager {
             const arrangedFiles = this._displayList.filter(item =>
                 this.Prefs.sortSpecialFolders || !item.isSpecial);
 
-            // Explicit arrangement accepts rendered positions. Ordinary
-            // capture continues to use the underlying original composition.
-            const snapshot = this.layoutManager.captureLayout(
-                this._desktops, this.widgetManager.exportPlacements(),
-                null, false, [], !this.Prefs.freePositionIcons
-            );
+            const snapshot = this.captureLayout([], true);
 
             if (!snapshot)
                 return;
 
-            this.layoutManager.reconcileLayout(
-                snapshot, arrangedFiles.map(item => item.uri), [], 'user',
-                this._currentLayoutItems()
-            );
+            this.layoutManager.reconcileLayout(snapshot,
+                arrangedFiles.map(item => item.uri));
             this.layoutManager.applyRememberedIconPositions(
                 arrangedFiles, this._desktops
             );

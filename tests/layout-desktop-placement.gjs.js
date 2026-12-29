@@ -102,17 +102,13 @@ print('Established monitors retained; new/arranged items use preference');
 // Stage selection happens before placement; stages run in a fixed order.
 const stageManager = Object.create(LayoutManager.prototype);
 stageManager._currentMonitorConfiguration = {key: 'target', monitors: []};
-stageManager._rememberedLayouts = new Map([['source', {
+stageManager._rememberedLayouts = new Map([['target', {
     monitors: {m0: {width: 1920, height: 1080, members: []}},
     placements: {icons: {}},
 }]]);
-stageManager._profileTransition = {
-    source: {
-        profileKey: 'source',
-        layout: stageManager._rememberedLayouts.get('source'),
-    },
-    requiresTransformation: true,
-};
+stageManager._savedLayoutMatchesTargetUsableArea = () => false;
+stageManager._savedLayoutGridCountsMatch = () => false;
+stageManager._savedLayoutMatchesTargetGrid = () => false;
 const stageEvents = [];
 stageManager.applyRememberedIconPositions = () => stageEvents.push('restore');
 stageManager._transformLayout = () => stageEvents.push('affine');
@@ -121,7 +117,7 @@ stageManager._snapFilePositionsToGrid = () => stageEvents.push('hungarian');
 const stagePreferences = {freePositionIcons: false};
 const stageRequest = {operationFlags: {initialRead: true}};
 const selectedRequest = stageManager.selectLayoutAdaptations(
-    stageRequest, [], stagePreferences
+    stageRequest, [{}], stagePreferences
 );
 stageManager.placeFilesOnDesktop([], {
     ...selectedRequest, desktops: [], preferences: stagePreferences,

@@ -21,9 +21,7 @@ function gridMethod(name, path = 'app/displayGrid.js') {
 let savedState;
 const manager = new LayoutManager({
     getLayoutsStateFile: () => 'memory',
-    readJsonFile: async () => ({
-        version: 2, profiles: [], lastActiveProfileKeysByNamespace: {},
-    }),
+    readJsonFile: async () => ({version: 3, profiles: []}),
     writeJsonFile: async (_file, state) => {
         savedState = state;
     },
@@ -83,19 +81,19 @@ manager.prepareDropPositions([firstDrop, secondDrop], [desktop]);
 await manager._savePendingProfiles();
 const savedIcons = savedState.profiles.find(profile =>
     profile.key === keyA).placements.icons;
-assert(savedIcons.first.x === 220 && savedIcons.first.y === 220 &&
-    savedIcons.second.x === 220 && savedIcons.second.y === 220 &&
+assert(!Object.hasOwn(savedIcons, 'first') &&
+    !Object.hasOwn(savedIcons, 'second') &&
     savedIcons.known.x === 10 && desktop._fileItems.size === 0,
-'Saving unplaced drop destinations changed an unrelated position');
+'Unplaced drops altered the saved icon positions');
 assert(firstDrop.dropCoordinates.join() === '320,260' &&
     secondDrop.dropCoordinates.join() === '320,260',
-'Saving unplaced drop destinations consumed their live coordinates');
+'Preparing unplaced drops consumed their live coordinates');
 const originals = [known, firstDrop, secondDrop, automatic];
 for (const file of originals)
     file.savedCoordinates = [800, 500];
 const stacked = manager.captureLayout([desktop], {}, originals, true);
 assert(stacked.placements.icons.known.x === 10 &&
-    stacked.placements.icons.first.x === 220 &&
+    !Object.hasOwn(stacked.placements.icons, 'first') &&
     !Object.hasOwn(stacked.placements.icons, 'automatic'),
 'Stack display contaminated individual position memory');
 known.savedCoordinates = [150, 100];
@@ -104,7 +102,7 @@ const edited = manager.captureLayout(
 );
 manager.reconcileLayout(edited, ['known']);
 assert(manager.rememberedLayout.placements.icons.known.x === 50 &&
-    manager.rememberedLayout.placements.icons.first.x === 220,
+    !Object.hasOwn(manager.rememberedLayout.placements.icons, 'first'),
 'Special-icon edit did not preserve other profile positions');
 
 // Unstack restores known positions, then the same sequential algorithm places
@@ -139,15 +137,16 @@ assert(JSON.stringify(manager.rememberedLayout) === settledA,
     'Changed margins replaced remembered individual positions');
 desktop.normalizedWidth = 800;
 
-assert(manager.updateMonitorConfiguration([geometry(600)], members),
-    'Profile transition was not reported');
+assert(!manager.updateMonitorConfiguration([geometry(600)], members),
+    'Resolution change was reported as a profile transition');
 desktop.normalizedWidth = 600;
-const unseen = manager.captureLayout([desktop], {}, originals, true);
-assert(Object.keys(unseen.placements.icons).length === 0,
-    'Unseen profile inherited stacked display positions');
-manager.reconcileLayout(unseen);
-assert(manager.rememberedLayout.key !== keyA,
-    'Different geometry reused the old profile');
+const resized = manager.captureLayout([desktop], {}, originals, true);
+assert(resized.placements.icons.known.x ===
+    manager.rememberedLayout.placements.icons.known.x * 600 / 800,
+'Stacked capture did not map the original position to the resized desktop');
+manager.reconcileLayout(resized);
+assert(manager.rememberedLayout.key === keyA,
+    'Different geometry did not reuse the old profile');
 manager.updateMonitorConfiguration([geometry(800)], members);
 desktop.normalizedWidth = 800;
 assert(JSON.stringify(manager.rememberedLayout) === settledA,
@@ -167,8 +166,8 @@ manager.prepareDropPositions([changedMarginDrop], [desktop]);
 manager.applyRememberedIconPositions([changedMarginDrop], [desktop]);
 assert(changedMarginDrop.dropCoordinates.join() === '450,180' &&
     changedMarginDrop.savedCoordinates === null &&
-    manager.rememberedLayout.placements.icons['changed-margin-drop'].x === 400,
-'The pending drop lost its live or reference coordinates');
+    JSON.stringify(manager.rememberedLayout) === settledA,
+'The pending drop changed the reference or lost its live coordinates');
 desktop.normalizedWidth = 800;
 print('Pending drops retain live coordinates until placement');
 

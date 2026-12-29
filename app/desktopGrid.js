@@ -1569,9 +1569,10 @@ class WidgetGrid extends ControlGrid {
                 this._getWidgetSnappedPosition(newLocalX, newLocalY);
         }
 
-        this._desktopManager.widgetManager.setInstanceFrame(instanceId, newLocalX, newLocalY);
-
-        this._desktopManager.reconcileLayout([], [instanceId]);
+        if (this._desktopManager.widgetManager.setInstanceFrame(
+            instanceId, newLocalX, newLocalY
+        ))
+            this._desktopManager.reconcileLayout([], [instanceId]);
 
         if (this._selectedWidget === instanceId) {
             this._desktopManager.widgetManager

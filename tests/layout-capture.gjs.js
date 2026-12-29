@@ -39,42 +39,6 @@ const getInstanceGlobalFrame = loadMethod(
 const captureLayout = loadMethod('app/desktopManager.js', 'captureLayout');
 const layoutManager = Object.create(LayoutManager.prototype);
 
-const iconOnGrid = loadMethod('app/desktopIconItem.js', 'get isOnGrid');
-const allIconsOnGrid = loadMethod('app/desktopManager.js', 'get allIconsOnGrid');
-const waitingIcon = {
-    _grid: null,
-    get isOnGrid() {
-        return iconOnGrid.call(this);
-    },
-    _resolveIconPlaced: loadMethod('app/desktopIconItem.js', '_resolveIconPlaced'),
-};
-waitingIcon.iconPlaced = new Promise(resolve => {
-    waitingIcon.iconPlacedPromiseResolve = resolve;
-});
-loadMethod('app/desktopIconItem.js', 'iconCannotBeShown').call(waitingIcon);
-await waitingIcon.iconPlaced;
-const gridCheckManager = {
-    Prefs: {keepArranged: true},
-    _displayList: [waitingIcon],
-    get allIconsOnGrid() {
-        return allIconsOnGrid.call(this);
-    },
-    captureLayout() {
-        throw new Error('Cannot capture before all displayed icons are on the grid');
-    },
-    reconcileLayout: loadMethod('app/desktopManager.js', 'reconcileLayout'),
-};
-assert(!gridCheckManager.reconcileLayout() && !gridCheckManager.allIconsOnGrid,
-    'A resolved placement promise allowed an incomplete save');
-loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(
-    gridCheckManager, {operationFlags: {}}
-);
-loadMethod('app/desktopManager.js', '_rememberArrangedLayout').call(
-    gridCheckManager
-);
-waitingIcon._grid = {};
-assert(gridCheckManager.allIconsOnGrid, 'Placed icons did not pass the grid check');
-
 // Special-icon drags establish their originals in every presentation mode.
 const moveIcons = loadMethod(
     'app/dragManager.js', '_doMoveWithDragAndDrop'
@@ -281,7 +245,7 @@ snapshot.monitors[widgets.first.monitor].members[0].connector = 'DP-1';
 // Acceptance is explicit, copied, immutable and separate from disk profiles.
 layoutManager._rememberedLayouts = new Map();
 layoutManager._lastActiveProfileKeysByNamespace = {};
-layoutManager._rememberLayout(snapshot);
+layoutManager.reconcileLayout(snapshot);
 const remembered = layoutManager.rememberedLayout;
 assert(remembered.placements.icons['file:///desktop/b'].authority ===
     'baseline', 'Initial positions must not invent manual authority');
@@ -290,7 +254,7 @@ assert(Object.isFrozen(remembered.placements.widgets.first),
 snapshot.placements.icons['file:///desktop/b'].x = 999;
 assert(remembered.placements.icons['file:///desktop/b'].x === 234.5,
     'Memory aliases capture');
-layoutManager._rememberLayout(snapshot);
+layoutManager.reconcileLayout(snapshot);
 assert(layoutManager.rememberedLayout === remembered,
     'Repeated capture replaced remembered arrangement');
 layoutManager._clearDestinationMonitorIndices();
@@ -301,7 +265,7 @@ assert(layoutManager.rememberedLayout === null,
     'Another configuration selected the wrong memory');
 let rejectedStaleCapture = false;
 try {
-    layoutManager._rememberLayout(snapshot);
+    layoutManager.reconcileLayout(snapshot);
 } catch (error) {
     rejectedStaleCapture = true;
 }
@@ -600,16 +564,18 @@ restoreManager._addFilesToDesktop = files => {
         'Unstacking lost restored original positions');
 };
 restoreManager.Prefs.keepStacked = false;
-restoreManager.allIconsOnGrid = true;
-restoreManager._currentLayoutItems = () => null;
 restoreManager._rememberSettledDesktopLayout = loadMethod(
     'app/desktopManager.js', '_rememberSettledDesktopLayout'
 );
 restoreManager.captureLayout = () => ({placements: {icons: {}}});
-restoreManager.reconcileLayout = () => false;
+restoreManager.reconcileLayout = () => {
+    restorationEvents.push('reconcile-unstack');
+    return false;
+};
 unstack.call(restoreManager);
-assert(restorationEvents.includes('remember-unstack'),
-    'Adapted unstack positions were not accepted before reconciliation');
+assert(restorationEvents.includes('reconcile-unstack') &&
+    !restorationEvents.includes('remember-unstack'),
+'Unstack did not leave the save decision to reconciliation');
 assert(restoreManager._displayList[0] === originalIcon &&
     restoreManager._compositeStackList === null,
 'Unstack retained stack view');
@@ -677,7 +643,7 @@ const baseline = {
         widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
     },
 };
-editManager._rememberLayout(baseline);
+editManager.reconcileLayout(baseline);
 const originalBaseline = editManager.rememberedLayout;
 const edits = {
     key: 'edits', namespace: 'desktop',
@@ -697,38 +663,67 @@ assert(edited.placements.icons.a.x === 110 &&
     edited.placements.icons.a.monitor === 'm0', 'Icon edit not retained');
 assert(edited.placements.widgets.w.x === 150 &&
     edited.placements.widgets.w.authority === 'user', 'Widget edit not retained');
-assert(edited.placements.icons.b.x === 30 &&
+assert(edited.placements.icons.b.x === 999 &&
     edited.placements.icons.b.authority === 'baseline',
-'Unedited icon was overwritten by an observed position');
+'The settled arrangement did not include the unedited icon');
 assert(originalBaseline.placements.icons.a.x === 10 &&
     edits.placements.icons.a.monitor === 'm9', 'Edit mutated input data');
 assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
 assert(editManager._pendingSave !== undefined,
     'Accepted edit did not queue persistence');
-print('Per-item intentional edits preserve baseline, references and immutability');
+print('Intentional edits accept the complete settled arrangement');
 
-// Settled reads add new items, preserve absent ones and do not adopt adaptations.
+// Releasing the draw promise does not make an unplaced icon safe to save.
 const settledRead = JSON.parse(JSON.stringify(edits));
 delete settledRead.placements.icons.a;
 settledRead.placements.icons.b.x = 888;
 settledRead.placements.icons.c = {monitor: 'm9', x: 70, y: 80};
-editManager.reconcileLayout(settledRead);
+const iconOnGrid = loadMethod('app/desktopIconItem.js', 'get isOnGrid');
+const allIconsOnGrid = loadMethod('app/desktopManager.js', 'get allIconsOnGrid');
+const waitingIcon = {
+    _grid: null,
+    get isOnGrid() {
+        return iconOnGrid.call(this);
+    },
+    _resolveIconPlaced: loadMethod('app/desktopIconItem.js', '_resolveIconPlaced'),
+};
+waitingIcon.iconPlaced = new Promise(resolve => {
+    waitingIcon.iconPlacedPromiseResolve = resolve;
+});
+loadMethod('app/desktopIconItem.js', 'iconCannotBeShown').call(waitingIcon);
+await waitingIcon.iconPlaced;
+const settledManager = {
+    _displayList: [{isOnGrid: true}, waitingIcon],
+    get allIconsOnGrid() {
+        return allIconsOnGrid.call(this);
+    },
+    captureLayout: () => settledRead,
+    layoutManager: editManager,
+    reconcileLayout: loadMethod('app/desktopManager.js', 'reconcileLayout'),
+};
+assert(!settledManager.reconcileLayout() && !settledManager.allIconsOnGrid,
+    'A resolved draw promise allowed an incomplete save');
+assert(editManager.rememberedLayout === edited,
+    'An addition replaced an incomplete arrangement');
+settledManager.Prefs = {keepArranged: true};
+loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(
+    settledManager, {operationFlags: {}}
+);
+assert(editManager.rememberedLayout === edited,
+    'Keep Arranged saved with an icon off-grid');
+settledRead.placements.icons.a = {...edits.placements.icons.a};
+waitingIcon._grid = {};
+assert(settledManager.reconcileLayout(), 'Settled placement did not allow saving');
 const reconciled = editManager.rememberedLayout;
 assert(reconciled.placements.icons.a.x === 110 &&
-    reconciled.placements.icons.a.authority === 'user',
-'Missing item lost its remembered intentional placement');
-assert(reconciled.placements.icons.b.x === 30,
-    'Read promoted automatic placement over an existing position');
-assert(reconciled.placements.icons.c.x === 70 &&
-    reconciled.placements.icons.c.authority === 'baseline' &&
-    reconciled.placements.icons.c.monitor === 'm0',
-'New item did not establish a baseline on the remembered monitor');
-settledRead.placements.icons.a = {monitor: 'm9', x: 777, y: 777};
+    reconciled.placements.icons.b.x === 888 &&
+    reconciled.placements.icons.c.x === 70 &&
+    reconciled.placements.icons.c.authority === 'baseline',
+'New placement did not accept the complete arrangement');
+settledRead.placements.icons.b.x = 333;
 editManager.reconcileLayout(settledRead);
 assert(editManager.rememberedLayout === reconciled,
-    'Returning item or unchanged read replaced memory');
-assert(editManager._pendingSave !== undefined,
-    'New-file reconciliation did not queue saving');
+    'Rediscovering placed icons replaced the reference');
 
 // Drawing does not accept memory; its caller saves after display completes.
 const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
@@ -740,7 +735,6 @@ const readItem = {
     },
 };
 const readManager = {
-    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: false},
     layoutManager: {
         selectLayoutAdaptations: request => ({
@@ -878,6 +872,18 @@ consumePending.call(pendingMonitor, returningItem, 'returned');
 assert(returningItem.pendingPlacementReason === 'recovered' &&
     returningItem.savedCoordinates[0] === 100,
 'Undo recovery was confused with a new intentional destination');
+returningItem.uri = 'returned';
+const recoverySource = recoveryManager.rememberedLayout;
+recoveryManager._adaptIconPositions([returningItem], {
+    desktops: [recoveryDesktop], sourceLayout: recoverySource,
+    operationFlags: {restorePositions: true},
+});
+recoveryManager._normalizeSourceIconCoordinates(
+    [returningItem], recoverySource, recoveryManager.sourceMonitorIndices,
+    recoveryDesktop
+);
+assert(returningItem.savedCoordinates.join() === '100,200,0.1,0.2,7',
+    'Canonical placement preparation discarded the pending undo position');
 const copiedItem = {forgetSavedCoordinates() {}};
 consumePending.call(pendingMonitor, copiedItem, 'copy (copy)');
 assert(copiedItem.pendingPlacementReason === 'user-drop' &&
@@ -1029,7 +1035,11 @@ assert(pinnedFeedback.length === 0,
     'Missing surface established a remembered local position');
 print('Pinned feedback reconciles accepted frames, skips unchanged/suppressed');
 
-editManager.reconcileLayout(edits, [], ['w'], 'established');
+editManager.reconcileLayout({
+    ...edits, placements: {
+        ...edits.placements, icons: settledRead.placements.icons,
+    },
+}, [], ['w'], 'established');
 assert(editManager.rememberedLayout.placements.widgets.w.authority ===
     'established', 'Accepted feedback did not retain established authority');
 assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
@@ -1047,15 +1057,17 @@ const arrangedItem = {
 };
 const arrangedSpecial = {uri: 'b', isSpecial: true};
 const arrangementManager = {
-    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: false, sortSpecialFolders: false},
+    allIconsOnGrid: false,
     _compositeStackList: null,
     _displayList: [arrangedItem, arrangedSpecial],
+    captureLayout,
     _desktops: [{
         ...recoveryDesktop,
         exportIconPlacements: () => ({
             a: {x: 640, y: 300},
             b: {x: 999, y: 999},
+            c: {x: 70, y: 80},
         }),
     }],
     layoutManager: editManager,
@@ -1064,14 +1076,19 @@ const arrangementManager = {
 const rememberArrangement = loadMethod(
     'app/desktopManager.js', '_rememberArrangedLayout'
 );
+const beforeArrangement = editManager.rememberedLayout;
+rememberArrangement.call(arrangementManager);
+assert(editManager.rememberedLayout === beforeArrangement,
+    'Explicit arrangement saved with an icon off-grid');
+arrangementManager.allIconsOnGrid = true;
 rememberArrangement.call(arrangementManager);
 assert(editManager.rememberedLayout.placements.icons.a.x === 640 &&
     editManager.rememberedLayout.placements.icons.a.authority === 'user',
 'Explicit arrangement did not establish rendered coordinates');
 assert(arrangedItem._savedCoordinates[0] === -360,
     'Arrangement did not update the underlying in-memory position');
-assert(editManager.rememberedLayout.placements.icons.b.x === 30,
-    'Arrangement replaced an exempt special icon');
+assert(editManager.rememberedLayout.placements.icons.b.authority === 'baseline',
+    'Arrangement claimed user authority for an exempt special icon');
 const beforeStackedSort = editManager.rememberedLayout;
 arrangementManager.Prefs.keepStacked = true;
 rememberArrangement.call(arrangementManager);
@@ -1502,6 +1519,27 @@ assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
     .join(',') === '50,60' &&
     pendingIncoming._positionsForNewFiles['new.txt'].join(',') === '50,60',
 'Incoming native/remote drop destinations were not retained in memory');
+
+pendingIncoming.currentSelection = pendingIncoming.currentWorkingList;
+pendingIncoming._positionsForExistingFiles.stale = [30, 40];
+pendingIncoming.rememberSelectedFilePositionsForUndo = loadMethod(
+    'app/desktopDropOperations.js', 'rememberSelectedFilePositionsForUndo'
+);
+const dragStart = loadMethod('app/dragManager.js', 'onDragBegin');
+dragStart.call({
+    _desktopManager: {dropOperations: pendingIncoming},
+    onReleaseButton() {},
+    _stopGnomeShellDrag() {},
+}, pendingIncoming.currentSelection[0]);
+assert(Object.keys(pendingIncoming._positionsForExistingFiles).join() ===
+    'existing.txt' &&
+    pendingIncoming._positionsForExistingFiles['existing.txt'].join() ===
+        '10,20,0.1,0.2,7',
+'Drag start did not replace the previous recovery positions');
+assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
+    .join() === '50,60' &&
+    pendingIncoming._positionsForNewFiles['new.txt'].join() === '50,60',
+'Drag start cleared incoming drop destinations');
 
 // Widget settings never supply frames, even if an old file contains them.
 const widgetDesktop = {
@@ -2553,83 +2591,28 @@ loadMethod('app/desktopManager.js', '_doStacks').call(presentationManager);
 assert(presentationEvents.join(',') === 'place,stack,place',
     'Presentation preparation skipped or duplicated sequential placement');
 
-// The final stacked snapshot uses prepared originals and current widget frames.
-const individualPositions = [{
-    uri: 'a', savedCoordinates: [100, 200],
-    _monitorIndex: 7,
-}];
-const stackedAcceptance = [];
-loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
-    allIconsOnGrid: true, _currentLayoutItems: () => null,
-    Prefs: {keepStacked: true, freePositionIcons: false},
-    _desktops: [], _displayList: [{uri: 'marker', isStackMarker: true}],
-    widgetManager: {exportPlacements: () => ({w: {x: 20, y: 30}})},
-    layoutManager: {
-        captureLayout(_desktops, currentWidgets, originals, stacked) {
-            assert(originals === individualPositions && !stacked &&
-                currentWidgets.w.x === 20,
-            'Final snapshot substituted stack-display coordinates');
-            stackedAcceptance.push('capture');
-            return {};
-        },
-        rememberAdaptedLayout() {
-            stackedAcceptance.push('remember');
-        },
-    },
-    reconcileLayout() {
-        stackedAcceptance.push('reconcile');
-    },
-}, {individualIconPositions: individualPositions, operationFlags: {}});
-assert(stackedAcceptance.join(',') === 'capture,remember,reconcile',
-    'Combined stacked acceptance did not precede ordinary reconciliation');
-print('Sort/stack presentation defers saving to combined acceptance');
-
-// Automatic adaptations reconcile edits without replacing an existing reference.
+// Manual settlement delegates the persistence decision to reconciliation.
 for (const keepStacked of [false, true]) {
+    const fileItem = {
+        uri: 'moved', isSpecial: true, pendingPlacementReason: 'user-drop',
+        dropCoordinates: null,
+    };
     const events = [];
-    const target = {
-        allIconsOnGrid: true,
-        Prefs: {keepStacked, keepArranged: false, freePositionIcons: true},
-        _desktops: [], _displayList: [{uri: 'moved', pendingPlacementReason: 'user-drop'}],
-        widgetManager: {exportPlacements: () => ({})},
+    loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
+        Prefs: {keepStacked, keepArranged: false},
+        _displayList: [fileItem],
         layoutManager: {
-            captureLayout: () => {
-                throw new Error('A protected reference must not be captured for replacement');
-            },
-            rememberAdaptedLayout: () => {
-                throw new Error('A protected reference must not be replaced');
+            rememberAdaptedLayout() {
+                throw new Error('Manual redraw bypassed reconciliation');
             },
         },
         reconcileLayout(uris) {
             events.push(uris);
             return true;
         },
-    };
-    loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(target, {
-        individualIconPositions: keepStacked ? individualPositions : null,
-        operationFlags: {applyAffine: true, skipAutomaticReferenceRewrite: true},
-    });
-    assert(events.length === 1 && (keepStacked || events[0][0] === 'moved'),
-        'Reference protection must still reconcile settled intentional edits');
+    }, {operationFlags: {applyAffine: true}});
+    assert(events.length === 1 && events[0][0] === 'moved' &&
+        fileItem.pendingPlacementReason === null,
+    'Settled manual placement did not reconcile the consumed drop');
 }
-print('Automatic adaptations preserve references in normal and stacked modes');
-
-const newProfileEvents = [];
-loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
-    allIconsOnGrid: true, _currentLayoutItems: () => null,
-    Prefs: {keepStacked: false, keepArranged: false},
-    _displayList: [],
-    captureLayout: () => ({key: 'new-profile'}),
-    layoutManager: {
-        rememberAdaptedLayout(newSnapshot) {
-            newProfileEvents.push(newSnapshot.key);
-        },
-    },
-    reconcileLayout() {
-        newProfileEvents.push('reconcile');
-        return true;
-    },
-}, {operationFlags: {applyAffine: true, skipAutomaticReferenceRewrite: false}});
-assert(newProfileEvents.join(',') === 'new-profile,reconcile',
-    'A new profile must still establish and reconcile its initial reference');
-print('New profiles establish their initial reference');
+print('Manual settlement delegates reference protection to reconciliation');

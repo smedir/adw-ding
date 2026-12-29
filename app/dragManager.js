@@ -469,12 +469,14 @@ class DragManager {
 
     _doMoveWithDragAndDrop(deltaX, deltaY, keepArranged) {
         const fileItems = [];
+        const previousPositions = new Map();
 
         this._displayList.filter(item => item.isSelected).forEach(item => {
             if (!keepArranged || item.isSpecial) {
                 fileItems.push(item);
                 item.removeFromGrid({callOnDestroy: false});
                 const [x, y] = item.getCoordinates().slice(0, 3);
+                previousPositions.set(item, [x, y]);
                 item.temporarySavedPosition = [x + deltaX, y + deltaY];
             }
         });
@@ -483,7 +485,9 @@ class DragManager {
         this._desktopManager._addFilesToDesktop(fileItems);
 
         this._desktopManager.reconcileLayout(
-            fileItems.map(item => item.uri)
+            fileItems.filter(item => item.savedCoordinates?.some(
+                (coordinate, index) => coordinate !== previousPositions.get(item)[index]
+            )).map(item => item.uri)
         );
     }
 

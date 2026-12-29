@@ -82,7 +82,7 @@ class DesktopDropOperations {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
-        this._resetPendingFilePositions();
+        this._positionsForExistingFiles = Object.create(null);
         fileList = fileList ?? this.currentSelection;
         if (!fileList)
             return;

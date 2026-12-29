@@ -455,8 +455,8 @@ class WidgetManager {
         const explicitlyPositioned = Number.isFinite(opts.x) &&
             Number.isFinite(opts.y);
 
-        this._desktopManager.reconcileLayout([], explicitlyPositioned
-            ? [instance.instanceId] : []);
+        this._desktopManager.reconcileLayout([], [instance.instanceId],
+            explicitlyPositioned ? 'user' : 'baseline');
 
         return instance;
     }
@@ -485,11 +485,11 @@ class WidgetManager {
     setInstanceFrame(instanceId, x, y, width = null, height = null) {
         const inst = this._instances.get(instanceId);
         if (!inst)
-            return;
+            return false;
 
         const surface = this._surfaces.get(inst.monitorIndex);
         if (!surface)
-            return;
+            return false;
 
         const {grid} = surface;
 
@@ -512,7 +512,7 @@ class WidgetManager {
 
         // Avoid repositioning when the effective frame has not changed.
         if (!normXChanged && !normYChanged && !sizeChanged)
-            return;
+            return false;
 
         inst.normX = normX;
         inst.normY = normY;
@@ -531,6 +531,7 @@ class WidgetManager {
             return;
 
         this._positionInstanceActor(inst);
+        return true;
     }
 
     updatePinnedWindowPosition(instanceId, globalX, globalY) {

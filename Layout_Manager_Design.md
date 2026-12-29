@@ -180,7 +180,7 @@ In **Keep Arranged**, icons are sorted and sequentially placed. The settled sort
 
 Icon and widget updates are reconciled against the same geometry after both finish. The accepted snapshot contains normal individual positions, adapted stacked-individual positions, or settled arranged positions—not intermediate stack-display coordinates. Explicit moves update their items; ordinary reconciliation establishes baselines for new ones.
 
-`layouts.json` uses the version-2 position format and records monitor-local pixels, usable dimensions, snap-to-grid state, grid counts and the last settled profile per namespace. An unchanged arrangement does not queue a write. Changes use a **500 ms delayed write**, with explicit flushes when necessary; disk writes do not block display.
+`layouts.json` uses schema version 3 and records monitor-local pixels, usable dimensions, snap-to-grid state and grid counts for each desktop folder and physical monitor configuration. An unchanged arrangement does not queue a write. Changes use a **500 ms delayed write**, with explicit flushes when necessary; disk writes do not block display.
 
 I have not implemented persistent inferred groups, anchors or cached adaptation graphs. Those were possible extensions in the original proposal, not part of the current position format. If I add them later, they must be optional and must never replace the saved individual positions as the source of truth.
 
@@ -357,3 +357,244 @@ remembered state or last-active-profile bookkeeping changes.
 Explicit icon arrangements respect the special-folder sorting preference.
 Widget creation, removal and pinning also update widget state separately from
 layout-position reconciliation.
+
+## 13. Continued design for resolution-independent desktop placement
+
+Sections 1–12 describe the current layout manager.
+
+I spent considerable time thinking about resolution-independent desktop placement and examining other implementations, particularly MacDesk and its approach to anchoring icons to the top-right corner, similar to macOS.
+
+After considering the merits and limitations of these approaches, I arrived at the following design decisions, which define how resolution-independent placement will work in Adw-DING.
+
+Hopefully, users will never need to understand the underlying architecture. A sophisticated implementation is justified when it produces a simpler user experience. The complexity should be borne by the software, not by the user.
+
+### Overarching philosophy
+
+**The desktop is an evolving spatial arrangement. Its geometry adapts to the environment, but its evolution is governed by the user.**
+
+#### Architechture
+
+I want to separate three previously intertwined concepts:
+
+| Concept | Authority |
+| --- | --- |
+| Desktop identity | Physical monitor configuration |
+| Desktop adaptation | Current geometry and placement algorithms |
+| Desktop evolution | Active placement and persistence policy |
+
+This preserves the sophistication of WebCoLa while simplifying the storage architecture considerably.
+
+This avoids replacing a sophisticated spatial layout engine with a simpler proportional positioning system merely to achieve resolution independence.
+
+Resolution independence is done through a change in persistence architecture rather than simplifying the spatial layout algorithm.
+
+**Resolution independence is achieved at the profile level, not at the coordinate level.**
+
+### Design principles
+
+- **One monitor configuration, one evolving canonical arrangement.**
+  All resolutions of the same physical monitor configuration share one
+  desktop arrangement.
+
+- **Physical monitor identity determines the profile. Geometry determines the adaptation. The placement policy determines canonical placement.**
+  The profile key excludes resolution. Monitor identification and
+  correspondence use the existing matching rules.
+
+- **Manual placement is user-driven. Keep Arranged is policy-driven.**
+  Each mode has its own rules for establishing canonical geometry.
+
+- **The placement policy applies to the entire desktop.**
+  Icons and widgets may use different positioning mechanisms. Both follow the
+  active mode's persistence policy.
+
+- **Switching placement policies changes who controls the arrangement, not which arrangement is authoritative.**
+  Switching from Manual placement to Keep Arranged establishes the sorted
+  desktop as canonical at the current geometry. Switching back to Manual
+  placement starts from the last settled Keep Arranged layout. The profile
+  holds a single arrangement across both modes. Enabling Keep Arranged
+  replaces the previous manual arrangement, and that replacement is
+  intentional. There is no separate layout or recovery snapshot to restore.
+
+### Keep Arranged
+
+- **Keep arranged: The user establishes the policy, and the policy establishes the arrangement.**
+  The selected sort order and the current grid determine where icons appear.
+  The current settled desktop arrangement is always canonical, regardless of
+  what triggered the change.
+
+- **Save the desktop as it looks once placement settles.**
+  After a resolution change, refresh, restart or user action, the current
+  geometry and the positions of all icons and widgets become the saved
+  layout. Whenever that layout differs from the saved copy, the full layout
+  is written to disk once every icon in the display list has a grid position.
+  Widget deletion follows the Manual placement rule in both modes. The widget
+  is removed immediately, and the next qualifying layout save drops its saved
+  position.
+
+- **Widgets adapt from their most recently saved positions.**
+  When a resolution change results in a save, the new layout includes the
+  adapted widget positions. Switching to another resolution and back can
+  leave a widget in a different spot without a manual move.
+
+### Manual placement
+
+- **Manual placement: The solver proposes and the user disposes.**
+  WebCoLa proposes a temporary adaptation when the environment changes. The
+  user may accept it, refine it, or correct it. A qualifying placement event
+  makes the complete settled desktop and its current geometry canonical.
+
+- **The desktop evolves as a whole, rather than as a collection of independently positioned objects.**
+  Moving an icon establishes new spatial relationships within the arrangement
+  the user actually sees. Saving the complete arrangement preserves those
+  relationships.
+
+- **All geometric adaptations follow the same persistence rules.**
+  Changes to resolution, margins, scaling, orientation or icon size produce
+  temporary adaptations, even when the user changes one of these settings
+  deliberately. A qualifying placement event, such as moving an icon,
+  successfully placing a new icon, deliberately rearranging the desktop, or
+  moving or resizing a widget, makes the complete settled arrangement and
+  current geometry canonical only if every icon in the display list has a
+  grid position.
+
+- **Deletion changes what belongs on the desktop, not how the desktop is organized.**
+  A deletion leaves the saved layout intact until the next qualifying save.
+  That save replaces the saved icon and widget placements with the current
+  arrangement, dropping deleted items. The same rule covers deletions through
+  Adw-DING, a file manager, a shell command or any other process.
+
+- **Addition expands desktop organization.**
+  Successfully placing a genuinely new icon makes the current arrangement
+  and geometry canonical once every icon in the display list has a grid
+  position, regardless of how the file was created. A new icon establishes
+  spatial relationships within the current arrangement. Mapping it back into
+  an older canonical geometry would reintroduce inverse placement, collision
+  resolution and reconciliation complexity, potentially losing those
+  relationships. The accepted drawback is that an automatically created file
+  during a temporary resolution change may promote that geometry to canonical
+  without explicit user placement intent. Rediscovering an icon with an
+  established placement in the active profile never counts as an addition.
+
+- **Newness is a property of the arrangement, not the filesystem.**
+  An icon is new to the active profile if it has no established placement in
+  that profile. Automatic placement uses the configured start corner and
+  the existing placement algorithm. If a profile activation successfully
+  places a new icon and every icon in the display list has a grid position,
+  the complete settled layout and current geometry become canonical. The
+  same rule applies whenever a new icon is placed. Reconciliation uses the
+  placements in the active profile and is limited to that profile.
+
+- **An incomplete adaptation may be edited, but it cannot acquire canonical authority.**
+  In either placement mode, an icon in the display list that cannot fit on the
+  grid blocks a save, including an icon awaiting first placement. Collapsed
+  stack members are outside the display list and do not count toward this
+  check. While a save is blocked, intentional moves remain temporary and the
+  saved arrangement and geometry are preserved. This avoids inverse placement,
+  which complicates reconciliation and can introduce unintended spatial drift.
+
+- **Refreshes and restarts preserve the canonical arrangement on their own.**
+
+- **Every adaptation originates from the canonical arrangement, never from another adaptation.**
+  Without a qualifying placement event, twenty consecutive resolution
+  changes have the same result as switching directly to the final
+  resolution.
+
+- **There is no permanently privileged resolution.**
+  The reference geometry evolves with the desktop. An accidental initial
+  resolution has no lasting significance once the user establishes an
+  arrangement at another resolution.
+
+- **Time alone does not establish placement authority.**
+  A user could spend six months at an alternate resolution without changing
+  the canonical arrangement. A single intentional icon move can establish a
+  new one.
+
+- **Exact restoration between mutations, intelligent adaptation after mutations.**
+  Returning to the canonical geometry restores its arrangement exactly. Once
+  the user establishes a new canonical generation, previous geometries are
+  adapted from that generation.
+
+- **Passive drift is prohibited; evolutionary drift is intentional.**
+  Starting from the saved arrangement on each adaptation prevents automatic
+  changes from accumulating. The layout evolves when a placement event
+  establishes a new arrangement.
+
+- **Preserve spatial relationships rather than merely proportional coordinates.**
+  The layout pipeline keeps the existing affine transformation, WebCoLa
+  edge anchoring and neighbourhood relationships, and Hungarian grid
+  assignment. These stages preserve the organization of the desktop as
+  the available space changes.
+
+### Profile identity and storage
+
+- **Different physical monitor configurations maintain independent evolutionary histories.**
+  Each monitor grouping has its own canonical arrangement, governed by the
+  same evolution and adaptation rules.
+
+- **Orientation is an environmental condition, not a separate desktop identity.**
+  **Extreme geometric changes should challenge the adaptation algorithm, not
+  complicate the persistence architecture.** Portrait and landscape share
+  the same profile. Extreme aspect ratios are a test of adaptation quality.
+
+- **Store authoritative arrangements, not environmental history.**
+  Deterministic adaptation makes persistent resolution-specific caches
+  unnecessary. A temporary cache can speed up placement, and the saved
+  arrangement remains authoritative.
+
+- **Keep persistence simple and spatially coherent.**
+  The profile stores the arrangement at the geometry where it was
+  established. A single geometry applies to the whole arrangement and
+  changes with it, so there is no inverse placement or synchronization
+  between resolution profiles.
+
+### Settled design decisions
+
+The placement and geometry rules below apply to **Manual placement** unless
+specified otherwise. Profile identity, storage and the capacity check apply
+to both modes.
+
+| Area | Policy |
+| --- | --- |
+| Profile identity | One profile per desktop folder and physical monitor configuration, independent of resolution. |
+| Canonical geometry | Evolves with qualifying placement events. |
+| Resolution changes | Temporarily adapt the canonical arrangement. |
+| Orientation changes | Temporarily adapt the canonical arrangement within the same profile. |
+| Margin changes | Temporarily adapt the canonical arrangement. |
+| Scaling changes | Temporarily adapt the canonical arrangement. |
+| Icon size changes | Temporarily adapt the canonical arrangement, including when the user changes the setting. |
+| Intentional icon movement | Establishes a new canonical arrangement when every icon in the display list has a grid position. |
+| Enable Snap to Grid | Counts as an explicit arrangement. Save the snapped layout once every displayed icon has a grid position. |
+| Intentional widget movement and resizing | Establishes a new canonical arrangement under the same placement condition. |
+| New icons | An icon is new if it has no established placement in the active profile. Successful first placement establishes a new canonical arrangement when every icon in the display list has a grid position. |
+| Deletion | Drop deleted items when the next qualifying save replaces the placement maps. |
+| Insufficient capacity | Block saves in either mode if any icon in the display list lacks a grid position, including an icon awaiting first placement. |
+| Keep Arranged | Write the complete settled layout at the current geometry when it differs from the saved copy and every icon in the display list has a grid position. |
+| Switching placement policies | Enabling Keep Arranged makes the sorted desktop canonical at the current geometry. Returning to Manual placement starts from that last settled layout. |
+| Profile activation | When activation successfully places a new icon and every icon in the display list has a grid position, make the settled arrangement and current geometry canonical. |
+| Restart and refresh | Preserve the canonical geometry unless a qualifying placement event occurs. |
+| Resolution-specific caches | Deterministic adaptation makes persistent resolution-specific caches unnecessary. |
+| Inverse placement | Avoid entirely. |
+
+### Initialization and migration
+
+Version 3 uses `layouts.json`. On upgrade, each version-2 desktop folder
+and physical monitor configuration contributes one settled arrangement.
+Where several resolutions share a configuration, use its last settled
+profile if the old file identifies one. Otherwise use the first settled
+profile in file order. Positions and reference geometry migrate together.
+
+The upgraded profiles are written back to `layouts.json`. Configurations
+without a saved arrangement start with normal placement.
+
+### Architectural trade-offs
+
+The fundamental trade-off is between positional fidelity at individual resolutions and continuity of desktop organization across resolutions.
+
+- **Resolution-specific profiles** preserve exact arrangements at individual resolutions, but organizational changes made at one resolution are not reflected at another. Over time, these arrangements may become increasingly divergent. The files remain current, but their spatial organization becomes historical.
+- **Resolution-independent profiles** maintain a single evolving arrangement. Resolution changes alone produce no cumulative drift. However, placement changes at different resolutions may introduce spatial mutations, particularly when alternating between substantially different geometries.
+
+Users who frequently switch resolutions and reorganize their desktops at each may be better served by resolution-specific profiles. However, I believe most users perceive their desktop as a single organized space rather than a collection of resolution-specific arrangements.
+
+The chosen architecture therefore prioritizes organizational continuity over independent positional fidelity.
+
+Some spatial mutation is the accepted cost of maintaining a single, evolving desktop. The effectiveness of the spatial adaptation algorithm determines whether meaningful spatial relationships survive successive mutations.
